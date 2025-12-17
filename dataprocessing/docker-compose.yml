@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  # 1. PostgreSQL - Kho dữ liệu chính (Structured Data)
+  postgres:
+    image: postgres:15
+    container_name: food_demand_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: Ducanh0405
+      POSTGRES_DB: datastorm
+    ports:
+      - "5435:5432"  
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  # 2. Neo4j - Cơ sở dữ liệu đồ thị (Graph Data)
+  neo4j:
+    image: neo4j:5.12.0
+    container_name: food_demand_neo4j
+    environment:
+      NEO4J_AUTH: neo4j/password123
+      NEO4J_PLUGINS: '["graph-data-science", "apoc"]' # Cài sẵn plugin cho Graph ML
+    ports:
+      - "7474:7474" # HTTP Browser
+      - "7687:7687" # Bolt port (cho Python connect)
+    volumes:
+      - neo4j_data:/data
+
+  # (Optional) 3. PgAdmin - Giao diện quản lý Postgres
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: pgadmin_dashboard
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "8080:80"
+    depends_on:
+      - postgres
+
+volumes:
+  pg_data:
+  neo4j_data:

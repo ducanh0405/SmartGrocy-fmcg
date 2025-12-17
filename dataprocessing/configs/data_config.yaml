@@ -1,0 +1,14 @@
+raw_path: "data/0_raw/transactions.csv"
+processed_path: "data/1_parquet/transactions.parquet"
+schema:
+  store_id: "Categorical"
+  item_id: "Categorical"
+  sales: "Int16"
+  price: "Float32"
+
+cleaning:
+  # Cắt bỏ giá trị ngoại lai ở phân vị thứ 99 (99th percentile)
+  outlier_threshold: 0.99 
+  # Có cho phép số lượng bán âm không? (False = Gán về 0)
+  allow_negative_sales: false
+

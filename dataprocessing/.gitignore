@@ -1,0 +1,28 @@
+# Data
+data/
+*.parquet
+*.csv
+*.feather
+*.tsv
+*.xlsx
+
+# Local/generated artifacts
+logs/
+*.log
+metrics.csv
+dummy_sales.csv
+
+# Virtual env
+venv/
+.env
+
+# IDE/OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
