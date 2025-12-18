@@ -14,6 +14,7 @@ dummy_sales.csv
 
 # Virtual env
 venv/
+@venv_py311/
 .env
 
 # IDE/OS
