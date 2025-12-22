@@ -1,0 +1,32 @@
+{
+  "description": "Configuration for automated data consistency checks",
+  "data_paths": [
+    "data/sample/sample_fmcg_sales_cleaned_1percent_timebased.parquet",
+    "data/2_cleaned/fmcg_sales_cleaned.parquet"
+  ],
+  "alert_thresholds": {
+    "critical_issues": 1,
+    "warning_issues": 10
+  },
+  "email_alerts": {
+    "enabled": false,
+    "smtp_server": "smtp.gmail.com",
+    "smtp_port": 587,
+    "smtp_username": "your-email@gmail.com",
+    "smtp_password": "your-app-password",
+    "recipients": [
+      "data-team@company.com",
+      "manager@company.com"
+    ]
+  },
+  "reporting": {
+    "report_directory": "reports",
+    "history_file": "reports/consistency_history.json",
+    "retention_days": 90
+  },
+  "schedule": {
+    "enabled": true,
+    "frequency": "daily",
+    "time": "06:00"
+  }
+}

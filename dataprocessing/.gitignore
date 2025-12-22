@@ -1,29 +1,94 @@
-# Data
-data/
-*.parquet
-*.csv
-*.feather
-*.tsv
-*.xlsx
+# Production Data Structure
+# Keep processed data, ignore raw/large files
+data/0_raw/**/*.csv    # Ignore large raw CSVs
+data/0_raw/**/*.xlsx   # Ignore Excel files
+*.log                  # Log files
+*.tmp                  # Temp files
 
-# Local/generated artifacts
-logs/
-*.log
-metrics.csv
-dummy_sales.csv
+# Keep these data directories
+!data/sample/          # Keep sample data for testing
+!data/3_features/      # Keep processed features
+!data/2_cleaned/       # Keep cleaned data
 
-# Virtual env
+# Virtual Environment
 venv/
-@venv_py311/
+env/
+ENV/
+.venv/
 .env
+ENV_TEMPLATE.md
 
-# IDE/OS
-.idea/
+# Credentials & Secrets
+configs/credentials.yaml
+*.key
+*.pem
+secrets/
+
+# Python Cache & Artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# IDE & OS Files
 .vscode/
+.idea/
+*.swp
+*.swo
+*~
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
 
-# Python
-__pycache__/
-*.pyc
-.ipynb_checkpoints/
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Test & Development Files
+test_*.py
+*_test.py
+demo_*.py
+*_demo.py
+*_test.py
+note.md
+pipeline_health_check.py
+
+# Logs (keep directory structure)
+logs/*.log
+!logs/.gitkeep
+
+# Reports (keep recent ones)
+reports/*.txt
+reports/*.json
+!reports/daily_summary_*.txt  # Keep recent summaries
+
+# Database Files
+*.db
+*.sqlite
+*.sqlite3
+
+# Docker
+.dockerignore
+
+# dbt
+dbt_modules/
+target/

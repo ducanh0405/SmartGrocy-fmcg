@@ -1,0 +1,38 @@
+# Define data sources for the FMCG sales project
+
+sources:
+  - name: fmcg_raw
+    description: Raw FMCG sales data loaded from ETL pipeline
+    schema: public  # Schema where raw tables are located
+    tables:
+      - name: fmcg_sales_incremental
+        description: Main FMCG sales transactions table with 1.1M+ records
+        columns:
+          - name: date
+            description: Sales transaction date
+            tests:
+              - not_null
+          - name: store_id
+            description: Unique store identifier
+            tests:
+              - not_null
+          - name: sku_id
+            description: Unique product SKU identifier
+            tests:
+              - not_null
+          - name: units_sold
+            description: Number of units sold in transaction
+            tests:
+              - not_null
+          - name: gross_sales
+            description: Gross sales amount before discounts
+          - name: net_sales
+            description: Net sales amount after discounts
+            tests:
+              - not_null
+          - name: year
+            description: Year of sale
+          - name: month
+            description: Month of sale
+          - name: day
+            description: Day of month of sale
