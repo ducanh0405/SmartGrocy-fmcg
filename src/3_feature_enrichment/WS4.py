@@ -526,7 +526,7 @@ class PromotionalWorkstream(BaseWorkstream):
 
 def main():
     """Main execution function for WS4 promotional features."""
-    print("💰 WS4: Promotional Feature Engineering")
+    print(" WS4: Promotional Feature Engineering")
     print("=" * 42)
 
     # Initialize workstream
@@ -549,9 +549,9 @@ def main():
             # Save results
             success = ws.save_features(df_features)
             if success:
-                ws._log("✅ WS4 promotional feature engineering completed successfully!")
+                ws._log(" WS4 promotional feature engineering completed successfully!")
             else:
-                ws._log("❌ Failed to save features", 'ERROR')
+                ws._log(" Failed to save features", 'ERROR')
         else:
             ws._log("Sample data not found - run with your DataFrame", 'WARNING')
 

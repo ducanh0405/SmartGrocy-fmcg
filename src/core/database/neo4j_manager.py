@@ -80,7 +80,7 @@ class Neo4jManager:
                 self.is_connected = True
                 self.connection_start_time = time.time()
 
-                logger.info("✅ Successfully connected to Neo4j")
+                logger.info(" Successfully connected to Neo4j")
                 return
 
             except Exception as e:
@@ -88,7 +88,7 @@ class Neo4jManager:
                 if attempt < self.max_retry_attempts - 1:
                     time.sleep(self.retry_delay * (2 ** attempt))  # Exponential backoff
                 else:
-                    logger.error(f"❌ Failed to connect to Neo4j after {self.max_retry_attempts} attempts")
+                    logger.error(f" Failed to connect to Neo4j after {self.max_retry_attempts} attempts")
                     raise ConnectionError(f"Cannot connect to Neo4j at {self.uri}: {e}")
 
     def _ensure_connection(self) -> None:
@@ -169,13 +169,13 @@ class Neo4jManager:
             with self._get_session() as session:
                 test_result = session.execute_read(test_query)
                 if test_result == 1:
-                    logger.info("✅ Neo4j connectivity verified")
+                    logger.info(" Neo4j connectivity verified")
                     return True
                 else:
-                    logger.error("❌ Neo4j connectivity test failed - unexpected response")
+                    logger.error(" Neo4j connectivity test failed - unexpected response")
                     return False
         except Exception as e:
-            logger.error(f"❌ Neo4j connectivity test failed: {e}")
+            logger.error(f" Neo4j connectivity test failed: {e}")
             return False
 
     def create_schema(self) -> None:
@@ -198,7 +198,7 @@ class Neo4jManager:
         - (:Store)-[:IN_REGION]->(:Region)
         - (:Product)-[:SUPPLIED_BY]->(:Supplier)
         """
-        logger.info("🏗️ Creating Neo4j schema for FMCG forecasting...")
+        logger.info(" Creating Neo4j schema for FMCG forecasting...")
 
         # Create constraints
         constraints = [
@@ -234,7 +234,7 @@ class Neo4jManager:
             except Exception as e:
                 logger.warning(f"Index creation failed (may already exist): {e}")
 
-        logger.info("✅ Schema created successfully with constraints and indices")
+        logger.info(" Schema created successfully with constraints and indices")
 
     def load_products(self, products_df: pd.DataFrame, batch_size: int = 1000) -> int:
         """
@@ -247,7 +247,7 @@ class Neo4jManager:
         Returns:
             Number of products loaded
         """
-        logger.info(f"📦 Loading {len(products_df)} products in batches of {batch_size}...")
+        logger.info(f" Loading {len(products_df)} products in batches of {batch_size}...")
 
         # Ensure required columns exist
         required_cols = ['sku_id', 'category']
@@ -292,7 +292,7 @@ class Neo4jManager:
                 logger.error(f"Failed to load product batch {i//batch_size + 1}: {e}")
                 continue
 
-        logger.info(f"✅ Loaded {total_loaded} products total")
+        logger.info(f" Loaded {total_loaded} products total")
         return total_loaded
 
     def load_stores(self, stores_df: pd.DataFrame) -> int:
@@ -305,7 +305,7 @@ class Neo4jManager:
         Returns:
             Number of stores loaded
         """
-        logger.info(f"🏪 Loading {len(stores_df)} stores...")
+        logger.info(f" Loading {len(stores_df)} stores...")
 
         # Ensure required columns exist
         required_cols = ['store_id']
@@ -339,7 +339,7 @@ class Neo4jManager:
         try:
             result = self._execute_with_retry(query, {"stores": stores_data}, write=True)
             stores_loaded = result.consume().counters.nodes_created
-            logger.info(f"✅ Loaded {stores_loaded} stores")
+            logger.info(f" Loaded {stores_loaded} stores")
             return stores_loaded
         except Exception as e:
             logger.error(f"Failed to load stores: {e}")
@@ -356,7 +356,7 @@ class Neo4jManager:
         Returns:
             Number of transactions loaded
         """
-        logger.info(f"💰 Loading {len(transactions_df)} transactions in batches of {batch_size}...")
+        logger.info(f" Loading {len(transactions_df)} transactions in batches of {batch_size}...")
 
         # Ensure required columns exist
         required_cols = ['date', 'store_id', 'sku_id', 'units_sold']
@@ -410,7 +410,7 @@ class Neo4jManager:
                 logger.error(f"Failed to load transaction batch {i//batch_size + 1}: {e}")
                 continue
 
-        logger.info(f"✅ Loaded {total_loaded} transactions total")
+        logger.info(f" Loaded {total_loaded} transactions total")
         return total_loaded
 
     def create_product_relationships(self) -> Dict[str, int]:
@@ -422,7 +422,7 @@ class Neo4jManager:
         Returns:
             Dictionary with counts of relationships created
         """
-        logger.info("🔗 Creating product relationships...")
+        logger.info(" Creating product relationships...")
 
         relationships_created = {}
 
@@ -445,7 +445,7 @@ class Neo4jManager:
             result = self._execute_with_retry(complements_query, write=True)
             record = result.single()
             relationships_created['complements'] = record['complements_created'] if record else 0
-            logger.info(f"✅ Created {relationships_created['complements']} COMPLEMENTS relationships")
+            logger.info(f" Created {relationships_created['complements']} COMPLEMENTS relationships")
         except Exception as e:
             logger.error(f"Failed to create COMPLEMENTS relationships: {e}")
             relationships_created['complements'] = 0
@@ -465,7 +465,7 @@ class Neo4jManager:
             result = self._execute_with_retry(substitutes_query, write=True)
             record = result.single()
             relationships_created['substitutes'] = record['substitutes_created'] if record else 0
-            logger.info(f"✅ Created {relationships_created['substitutes']} SUBSTITUTES relationships")
+            logger.info(f" Created {relationships_created['substitutes']} SUBSTITUTES relationships")
         except Exception as e:
             logger.error(f"Failed to create SUBSTITUTES relationships: {e}")
             relationships_created['substitutes'] = 0
@@ -481,7 +481,7 @@ class Neo4jManager:
         Returns:
             Dictionary with counts of relationships created
         """
-        logger.info("🏪 Creating store relationships...")
+        logger.info(" Creating store relationships...")
 
         relationships_created = {}
 
@@ -508,7 +508,7 @@ class Neo4jManager:
             result = self._execute_with_retry(nearby_query, write=True)
             record = result.single()
             relationships_created['nearby'] = record['nearby_created'] if record else 0
-            logger.info(f"✅ Created {relationships_created['nearby']} NEARBY relationships")
+            logger.info(f" Created {relationships_created['nearby']} NEARBY relationships")
         except Exception as e:
             logger.error(f"Failed to create NEARBY relationships: {e}")
             relationships_created['nearby'] = 0
@@ -527,7 +527,7 @@ class Neo4jManager:
             result = self._execute_with_retry(region_query, write=True)
             record = result.single()
             relationships_created['in_region'] = record['regions_created'] if record else 0
-            logger.info(f"✅ Created {relationships_created['in_region']} IN_REGION relationships")
+            logger.info(f" Created {relationships_created['in_region']} IN_REGION relationships")
         except Exception as e:
             logger.error(f"Failed to create IN_REGION relationships: {e}")
             relationships_created['in_region'] = 0
@@ -700,11 +700,11 @@ class Neo4jManager:
         Returns:
             True if successful
         """
-        logger.warning("🧹 Clearing all data from Neo4j database...")
+        logger.warning(" Clearing all data from Neo4j database...")
 
         try:
             self._execute_with_retry("MATCH (n) DETACH DELETE n", write=True)
-            logger.info("✅ Database cleared successfully")
+            logger.info(" Database cleared successfully")
             return True
         except Exception as e:
             logger.error(f"Failed to clear database: {e}")
@@ -715,7 +715,7 @@ class Neo4jManager:
         if self.driver:
             self.driver.close()
             self.is_connected = False
-            logger.info("🔌 Neo4j connection closed")
+            logger.info(" Neo4j connection closed")
 
     def __enter__(self):
         """Context manager entry."""

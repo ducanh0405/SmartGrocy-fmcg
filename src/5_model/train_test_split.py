@@ -44,13 +44,13 @@ def prepare_train_test_data(
     Returns:
         X_train, X_test, y_train, y_test, metadata
     """
-    print("🎯 PREPARING TRAIN/TEST DATA FOR MODELING")
+    print(" PREPARING TRAIN/TEST DATA FOR MODELING")
     print("=" * 60)
 
     # Load master table
     print(f"Loading master table: {master_table_path}")
     df = pd.read_parquet(master_table_path)
-    print(f"✅ Loaded {df.shape[0]:,} rows × {df.shape[1]} columns")
+    print(f" Loaded {df.shape[0]:,} rows × {df.shape[1]} columns")
 
     # Use config settings if available
     if config:
@@ -79,12 +79,12 @@ def prepare_train_test_data(
         X_test = test_df.drop(target_column, axis=1)
         y_test = test_df[target_column]
 
-        print(f"✅ Loaded temporal split:")
+        print(f" Loaded temporal split:")
         print(f"   Train: {len(X_train):,} samples, {len(X_train.columns)} features")
         print(f"   Test: {len(X_test):,} samples, {len(X_test.columns)} features")
 
     except FileNotFoundError:
-        print("⚠️  Temporal split files not found, falling back to inline temporal split...")
+        print("  Temporal split files not found, falling back to inline temporal split...")
 
         # Fallback: create temporal split from master table
         if target_column not in df.columns:
@@ -168,13 +168,13 @@ def prepare_train_test_data(
         train_data.to_parquet(train_path, index=False)
         test_data.to_parquet(test_path, index=False)
 
-        print(f"💾 Saved train data: {train_path} ({len(train_data)} rows)")
-        print(f"💾 Saved test data: {test_path} ({len(test_data)} rows)")
+        print(f" Saved train data: {train_path} ({len(train_data)} rows)")
+        print(f" Saved test data: {test_path} ({len(test_data)} rows)")
 
         metadata['train_data_path'] = str(train_path)
         metadata['test_data_path'] = str(test_path)
 
-    print("\n✅ TRAIN/TEST DATA PREPARATION COMPLETED")
+    print("\n TRAIN/TEST DATA PREPARATION COMPLETED")
     print(f"   Train set: {len(X_train)} samples")
     print(f"   Test set: {len(X_test)} samples")
     print(".1f")
@@ -209,8 +209,8 @@ def load_train_test_data(
     X_test = test_df.drop(target_column, axis=1)
     y_test = test_df[target_column]
 
-    print(f"✅ Loaded train: {len(X_train)} samples, {len(X_train.columns)} features")
-    print(f"✅ Loaded test: {len(X_test)} samples, {len(X_test.columns)} features")
+    print(f" Loaded train: {len(X_train)} samples, {len(X_train.columns)} features")
+    print(f" Loaded test: {len(X_test)} samples, {len(X_test.columns)} features")
 
     return X_train, X_test, y_train, y_test
 

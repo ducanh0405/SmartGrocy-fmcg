@@ -50,10 +50,10 @@ class CorrelationAnalyzer:
             Clean correlation matrix
         """
         if self.logger:
-            self.logger.info("\n📊 ROBUST CORRELATION ANALYSIS")
+            self.logger.info("\n ROBUST CORRELATION ANALYSIS")
             self.logger.info("=" * 80)
         else:
-            print("\n📊 ROBUST CORRELATION ANALYSIS")
+            print("\n ROBUST CORRELATION ANALYSIS")
             print("=" * 80)
 
         # Reset preprocessing stats
@@ -78,9 +78,9 @@ class CorrelationAnalyzer:
             inf_count = inf_mask.sum().sum()
             if inf_count > 0:
                 if self.logger:
-                    self.logger.warning(f"⚠️  Replacing {inf_count} infinite values")
+                    self.logger.warning(f"  Replacing {inf_count} infinite values")
                 else:
-                    print(f"⚠️  Replacing {inf_count} infinite values")
+                    print(f"  Replacing {inf_count} infinite values")
 
                 numeric_df = numeric_df.replace([np.inf, -np.inf], np.nan)
                 self.preprocessing_stats['infinite_values_replaced'] = inf_count
@@ -93,10 +93,10 @@ class CorrelationAnalyzer:
 
             if high_nan_cols:
                 if self.logger:
-                    self.logger.warning(f"⚠️  Dropping {len(high_nan_cols)} columns with >{nan_threshold*100}% NaN")
+                    self.logger.warning(f"  Dropping {len(high_nan_cols)} columns with >{nan_threshold*100}% NaN")
                     self.logger.warning(f"   Columns: {high_nan_cols}")
                 else:
-                    print(f"⚠️  Dropping {len(high_nan_cols)} columns with >{nan_threshold*100}% NaN")
+                    print(f"  Dropping {len(high_nan_cols)} columns with >{nan_threshold*100}% NaN")
                     print(f"   Columns: {high_nan_cols}")
 
                 numeric_df = numeric_df.drop(columns=high_nan_cols)
@@ -107,9 +107,9 @@ class CorrelationAnalyzer:
             remaining_nan = numeric_df.isna().sum().sum()
             if remaining_nan > 0:
                 if self.logger:
-                    self.logger.warning(f"⚠️  Imputing {remaining_nan} remaining NaN values")
+                    self.logger.warning(f"  Imputing {remaining_nan} remaining NaN values")
                 else:
-                    print(f"⚠️  Imputing {remaining_nan} remaining NaN values")
+                    print(f"  Imputing {remaining_nan} remaining NaN values")
 
                 numeric_df = numeric_df.fillna(numeric_df.median())
                 self.preprocessing_stats['nan_values_imputed'] = remaining_nan
@@ -121,10 +121,10 @@ class CorrelationAnalyzer:
 
             if zero_var_cols:
                 if self.logger:
-                    self.logger.warning(f"⚠️  Removing {len(zero_var_cols)} zero-variance columns")
+                    self.logger.warning(f"  Removing {len(zero_var_cols)} zero-variance columns")
                     self.logger.warning(f"   Columns: {zero_var_cols}")
                 else:
-                    print(f"⚠️  Removing {len(zero_var_cols)} zero-variance columns")
+                    print(f"  Removing {len(zero_var_cols)} zero-variance columns")
                     print(f"   Columns: {zero_var_cols}")
 
                 numeric_df = numeric_df.drop(columns=zero_var_cols)
@@ -135,18 +135,18 @@ class CorrelationAnalyzer:
 
         # 6. Calculate correlation
         if self.logger:
-            self.logger.info(f"\n✅ Calculating {method} correlation for {numeric_df.shape} features...")
+            self.logger.info(f"\n Calculating {method} correlation for {numeric_df.shape} features...")
         else:
-            print(f"\n✅ Calculating {method} correlation for {numeric_df.shape} features...")
+            print(f"\n Calculating {method} correlation for {numeric_df.shape} features...")
 
         try:
             corr_matrix = numeric_df.corr(method=method)
             self.last_correlation_matrix = corr_matrix
         except Exception as e:
             if self.logger:
-                self.logger.error(f"❌ Error calculating correlation: {e}")
+                self.logger.error(f" Error calculating correlation: {e}")
             else:
-                print(f"❌ Error calculating correlation: {e}")
+                print(f" Error calculating correlation: {e}")
 
             # Return identity matrix as fallback
             corr_matrix = pd.DataFrame(
@@ -160,16 +160,16 @@ class CorrelationAnalyzer:
 
         if validation_results['is_valid']:
             if self.logger:
-                self.logger.info("\n✅ Correlation matrix is VALID")
+                self.logger.info("\n Correlation matrix is VALID")
             else:
-                print("\n✅ Correlation matrix is VALID")
+                print("\n Correlation matrix is VALID")
         else:
             if self.logger:
-                self.logger.warning("\n❌ Correlation matrix has issues - check data quality")
+                self.logger.warning("\n Correlation matrix has issues - check data quality")
                 for issue in validation_results['issues']:
                     self.logger.warning(f"   - {issue}")
             else:
-                print("\n❌ Correlation matrix has issues - check data quality")
+                print("\n Correlation matrix has issues - check data quality")
                 for issue in validation_results['issues']:
                     print(f"   - {issue}")
 

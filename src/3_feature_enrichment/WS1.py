@@ -400,7 +400,7 @@ class TemporalWorkstream(BaseWorkstream):
         rolling_features = []
         for window in windows:
             # Rolling mean
-            col_name_mean = f'{target_col}_rolling_mean_{window}'
+            col_name_mean = f'{target_col}_rolling_mean_{window}d'
             df[col_name_mean] = (
                 df.groupby(['store_id', 'sku_id'])[target_col]
                 .transform(lambda x: x.rolling(window=window, min_periods=1).mean())
@@ -408,7 +408,7 @@ class TemporalWorkstream(BaseWorkstream):
             rolling_features.append(col_name_mean)
 
             # Rolling std
-            col_name_std = f'{target_col}_rolling_std_{window}'
+            col_name_std = f'{target_col}_rolling_std_{window}d'
             df[col_name_std] = (
                 df.groupby(['store_id', 'sku_id'])[target_col]
                 .transform(lambda x: x.rolling(window=window, min_periods=2).std())

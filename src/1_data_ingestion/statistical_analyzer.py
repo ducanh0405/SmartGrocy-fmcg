@@ -379,9 +379,9 @@ class HierarchicalAnalyzer(FMCGStatisticalAnalyzer):
                 consistency_ratio = store_sales / store_product_sales
                 print(f"Store vs Store-Product Sales Ratio: {consistency_ratio:.4f}")
                 if abs(consistency_ratio - 1.0) < 0.01:
-                    print("  ✓ Sales figures are consistent")
+                    print("   Sales figures are consistent")
                 else:
-                    print("  ⚠ Sales figures show inconsistency")
+                    print("   Sales figures show inconsistency")
 
         except Exception as e:
             print(f"  Error in consistency check: {e}")

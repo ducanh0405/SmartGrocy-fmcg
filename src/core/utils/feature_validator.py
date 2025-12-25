@@ -60,10 +60,10 @@ class FeatureValidator:
             Tuple of aligned (X_train_aligned, X_test_aligned) DataFrames
         """
         if self.logger:
-            self.logger.info("🔍 FEATURE CONSISTENCY VALIDATION")
+            self.logger.info(" FEATURE CONSISTENCY VALIDATION")
             self.logger.info("=" * 80)
         else:
-            print("\n🔍 FEATURE CONSISTENCY VALIDATION")
+            print("\n FEATURE CONSISTENCY VALIDATION")
             print("=" * 80)
 
         # Get feature lists
@@ -90,25 +90,25 @@ class FeatureValidator:
         # Report mismatches
         if only_in_train:
             if self.logger:
-                self.logger.warning(f"⚠️  Features ONLY in train: {len(only_in_train)}")
+                self.logger.warning(f"  Features ONLY in train: {len(only_in_train)}")
                 self.logger.warning(f"   {sorted(list(only_in_train))[:10]}..." if len(only_in_train) > 10 else f"   {sorted(list(only_in_train))}")
             else:
-                print(f"\n⚠️  Features ONLY in train: {len(only_in_train)}")
+                print(f"\n  Features ONLY in train: {len(only_in_train)}")
                 print(f"   {sorted(list(only_in_train))[:10]}..." if len(only_in_train) > 10 else f"   {sorted(list(only_in_train))}")
 
         if only_in_test:
             if self.logger:
-                self.logger.warning(f"⚠️  Features ONLY in test: {len(only_in_test)}")
+                self.logger.warning(f"  Features ONLY in test: {len(only_in_test)}")
                 self.logger.warning(f"   {sorted(list(only_in_test))[:10]}..." if len(only_in_test) > 10 else f"   {sorted(list(only_in_test))}")
             else:
-                print(f"\n⚠️  Features ONLY in test: {len(only_in_test)}")
+                print(f"\n  Features ONLY in test: {len(only_in_test)}")
                 print(f"   {sorted(list(only_in_test))[:10]}..." if len(only_in_test) > 10 else f"   {sorted(list(only_in_test))}")
 
         # ALIGNMENT STRATEGY: Use only common features
         if self.logger:
-            self.logger.info(f"\n✅ Common features: {len(common_features)}")
+            self.logger.info(f"\n Common features: {len(common_features)}")
         else:
-            print(f"\n✅ Common features: {len(common_features)}")
+            print(f"\n Common features: {len(common_features)}")
 
         common_features_list = sorted(list(common_features))
 
@@ -143,20 +143,20 @@ class FeatureValidator:
                 json.dump(self.feature_metadata, f, indent=2)
 
             if self.logger:
-                self.logger.info(f"\n✅ Feature metadata saved to {metadata_path}")
+                self.logger.info(f"\n Feature metadata saved to {metadata_path}")
             else:
-                print(f"\n✅ Feature metadata saved to {metadata_path}")
+                print(f"\n Feature metadata saved to {metadata_path}")
 
         if alignment_successful:
             if self.logger:
-                self.logger.info(f"\n✅ ALIGNED: Both datasets now have {len(common_features_list)} features")
+                self.logger.info(f"\n ALIGNED: Both datasets now have {len(common_features_list)} features")
             else:
-                print(f"\n✅ ALIGNED: Both datasets now have {len(common_features_list)} features")
+                print(f"\n ALIGNED: Both datasets now have {len(common_features_list)} features")
         else:
             if self.logger:
-                self.logger.error("\n❌ ALIGNMENT FAILED: Feature sets still inconsistent")
+                self.logger.error("\n ALIGNMENT FAILED: Feature sets still inconsistent")
             else:
-                print("\n❌ ALIGNMENT FAILED: Feature sets still inconsistent")
+                print("\n ALIGNMENT FAILED: Feature sets still inconsistent")
 
         return X_train_aligned, X_test_aligned
 
@@ -233,23 +233,23 @@ class FeatureValidator:
                     self.feature_metadata = json.load(f)
 
                 if self.logger:
-                    self.logger.info(f"✅ Loaded previous alignment metadata from {metadata_path}")
+                    self.logger.info(f" Loaded previous alignment metadata from {metadata_path}")
                 else:
-                    print(f"✅ Loaded previous alignment metadata from {metadata_path}")
+                    print(f" Loaded previous alignment metadata from {metadata_path}")
 
                 return True
             else:
                 if self.logger:
-                    self.logger.warning(f"⚠️  Alignment metadata not found: {metadata_path}")
+                    self.logger.warning(f"  Alignment metadata not found: {metadata_path}")
                 else:
-                    print(f"⚠️  Alignment metadata not found: {metadata_path}")
+                    print(f"  Alignment metadata not found: {metadata_path}")
 
                 return False
 
         except Exception as e:
             if self.logger:
-                self.logger.error(f"❌ Error loading alignment metadata: {e}")
+                self.logger.error(f" Error loading alignment metadata: {e}")
             else:
-                print(f"❌ Error loading alignment metadata: {e}")
+                print(f" Error loading alignment metadata: {e}")
 
             return False

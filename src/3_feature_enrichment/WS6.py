@@ -102,14 +102,14 @@ class SelectionWorkstream(BaseWorkstream):
 
         # Optimized feature selection parameters for 12 cores and maximum speed
         self.selection_config = {
-            'correlation_threshold': 0.05,  # More selective (was 0.03)
+            'correlation_threshold': 0.02,  # Even more selective
             'variance_threshold': 0.01,    # More selective (was 0.005)
             'mutual_info_top_k': 40,       # Reduced (was 60)
             'permutation_importance_threshold': 0.01,  # More selective (was 0.005)
-            'max_features': 65,            # Reduced from 100 to meet 60-70 target
-            'sample_size': 50000,          # Reduced for speed (was 75000)
+            'max_features': 35,            # Even more aggressive reduction
+            'sample_size': 75000,          # Increased for better accuracy
             'rf_estimators': 30,           # Reduced for speed (was 50)
-            'correlation_sample_size': 100000,  # Reduced (was 150000)
+            'correlation_sample_size': 150000,  # Increased for better correlation analysis
             'parallel_jobs': 12,           # Use all cores
             'memory_efficient': True,      # Enable memory optimization
             'fast_mode': True              # Enable speed optimizations
@@ -159,6 +159,13 @@ class SelectionWorkstream(BaseWorkstream):
         self._log(f"Selected {len(self.selected_features)} features")
         self._log(f"Execution time: {self.execution_time:.2f} seconds")
 
+        # Save results
+        save_success = self.save_results(df_scaled)
+        if save_success:
+            self._log(" Feature selection results saved successfully")
+        else:
+            self._log(" Failed to save feature selection results")
+
         return df_scaled
 
     def _group_features(self, df: pd.DataFrame) -> Dict[str, List[str]]:
@@ -206,7 +213,7 @@ class SelectionWorkstream(BaseWorkstream):
         over_scaled = [col for col in df.columns if col.count('_scaled') > 1]
         if over_scaled:
             df = df.drop(columns=over_scaled)
-            self._log(f"🧹 Removed {len(over_scaled)} over-scaled features")
+            self._log(f" Removed {len(over_scaled)} over-scaled features")
 
         # 2. Remove redundant/specific features but keep important temporal features
         redundant_features = [
@@ -221,7 +228,7 @@ class SelectionWorkstream(BaseWorkstream):
 
         if redundant_features:
             df = df.drop(columns=redundant_features)
-            self._log(f"🧹 Removed {len(redundant_features)} redundant features")
+            self._log(f" Removed {len(redundant_features)} redundant features")
 
         # 3. Keep expanding features unless proven leaky (correlation > 0.98)
         expanding_features = [col for col in df.columns if 'expanding' in col.lower()]
@@ -234,15 +241,15 @@ class SelectionWorkstream(BaseWorkstream):
                     corr = abs(df[col].corr(df['units_sold']))
                     if corr > 0.98:  # Very high threshold
                         leaky_features.append(col)
-                        self._log(f"🚨 Confirmed data leakage: {col} (corr={corr:.3f})")
+                        self._log(f" Confirmed data leakage: {col} (corr={corr:.3f})")
                     else:
-                        self._log(f"✅ Keeping expanding feature: {col} (corr={corr:.3f})")
+                        self._log(f" Keeping expanding feature: {col} (corr={corr:.3f})")
                 except:
                     pass
 
             if leaky_features:
                 df = df.drop(columns=leaky_features)
-                self._log(f"🧹 Removed {len(leaky_features)} confirmed leaky features")
+                self._log(f" Removed {len(leaky_features)} confirmed leaky features")
 
         final_cols = df.columns.tolist()
         removed_count = len(original_cols) - len(final_cols)
@@ -353,7 +360,7 @@ class SelectionWorkstream(BaseWorkstream):
         feature_list_path = Path('data/3_features/selected_features.json')
 
         if feature_list_path.exists():
-            self._log("📂 Loading previously selected features...")
+            self._log(" Loading previously selected features...")
             try:
                 with open(feature_list_path, 'r') as f:
                     saved_features = json.load(f)
@@ -364,18 +371,18 @@ class SelectionWorkstream(BaseWorkstream):
                 missing_features = [f for f in selected_features if f not in df.columns]
 
                 if missing_features:
-                    self._log(f"⚠️  {len(missing_features)} previously selected features not found in current data")
+                    self._log(f"  {len(missing_features)} previously selected features not found in current data")
                     self._log(f"   Missing: {missing_features[:5]}...")
 
-                self._log(f"✅ Using {len(available_features)} previously selected features")
+                self._log(f" Using {len(available_features)} previously selected features")
                 return df[available_features]
 
             except Exception as e:
-                self._log(f"⚠️  Error loading saved features: {e}")
+                self._log(f"  Error loading saved features: {e}")
                 self._log("   Performing new feature selection...")
 
         # First-time selection
-        self._log("🆕 Performing feature selection (first time)...")
+        self._log(" Performing feature selection (first time)...")
 
         # Get all features (excluding target and ID columns)
         id_columns = ['date', 'store_id', 'sku_id']
@@ -449,9 +456,9 @@ class SelectionWorkstream(BaseWorkstream):
             with open(feature_list_path, 'w') as f:
                 json.dump(feature_metadata, f, indent=2)
 
-            self._log(f"✅ Saved selected features to {feature_list_path}")
+            self._log(f" Saved selected features to {feature_list_path}")
 
-        self._log(f"✅ Feature selection complete: {len(selected_features)} ML features + {len([col for col in id_columns if col in df.columns])} ID columns")
+        self._log(f" Feature selection complete: {len(selected_features)} ML features + {len([col for col in id_columns if col in df.columns])} ID columns")
 
         return df[final_features]
 
@@ -660,7 +667,7 @@ class SelectionWorkstream(BaseWorkstream):
         # Check for already scaled features (potential multiple scaling)
         already_scaled = [col for col in df.columns if '_scaled' in col and col.count('_scaled') > 1]
         if already_scaled:
-            self._log(f"⚠️ Warning: Found {len(already_scaled)} features with multiple '_scaled' suffixes", 'WARNING')
+            self._log(f" Warning: Found {len(already_scaled)} features with multiple '_scaled' suffixes", 'WARNING')
             for col in already_scaled[:5]:  # Show first 5
                 self._log(f"   - {col}", 'WARNING')
 
@@ -949,7 +956,7 @@ class SelectionWorkstream(BaseWorkstream):
 
 def main():
     """Main execution function for WS6 feature selection."""
-    print("🎯 WS6: Feature Selection & Scaling")
+    print(" WS6: Feature Selection & Scaling")
     print("=" * 45)
 
     # Initialize workstream
@@ -989,9 +996,9 @@ def main():
         # Save results
         success = ws.save_results(df_selected)
         if success:
-            ws._log("✅ WS6 feature selection and scaling completed successfully!")
+            ws._log(" WS6 feature selection and scaling completed successfully!")
         else:
-            ws._log("❌ Failed to save results", 'ERROR')
+            ws._log(" Failed to save results", 'ERROR')
 
     except Exception as e:
         ws._log(f"Error in main execution: {e}", 'ERROR')

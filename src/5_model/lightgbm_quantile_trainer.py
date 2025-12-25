@@ -43,7 +43,7 @@ class QuantileTrainerConfig(BaseModel):
 
     quantiles: List[float] = Field(default=[0.05, 0.25, 0.5, 0.75, 0.95])
     chunk_size: int = Field(default=100000, description="Chunk size for memory-efficient training")
-    max_memory_gb: float = Field(default=8.0, description="Maximum memory usage in GB")
+    max_memory_gb: float = Field(default=20.0, description="Maximum memory usage in GB")
 
     # Optimized LightGBM parameters for 12 cores
     lgb_params: Dict[str, Any] = Field(default_factory=lambda: {

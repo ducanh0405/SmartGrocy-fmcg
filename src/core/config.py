@@ -52,7 +52,7 @@ class DataPaths(BaseModel):
 
     # Raw data paths
     raw_data_dir: Path = Field(default=Path("data/0_raw"), description="Raw data directory")
-    raw_parquet_file: str = Field(default="data/fmcg_sales_3years_1M_rows.parquet", description="Main raw data file")
+    raw_parquet_file: str = Field(default="data/0_raw/data/fmcg_sales_3years_1M_rows.parquet", description="Main raw data file")
     csv_transactions: str = Field(default="transactions.csv", description="CSV transactions file")
 
     # Processed data paths
@@ -113,7 +113,7 @@ class PipelineConfig(BaseModel):
     verbose_logging: bool = Field(default=True, description="Enable verbose logging")
 
     # Performance settings
-    max_memory_gb: float = Field(default=8.0, description="Maximum memory usage in GB")
+    max_memory_gb: float = Field(default=20.0, description="Maximum memory usage in GB")
     n_jobs: int = Field(default=-1, description="Number of parallel jobs (-1 for all cores)")
     chunk_size: int = Field(default=100000, description="Chunk size for large data processing")
 
@@ -169,9 +169,9 @@ class FeatureEngineeringConfig(BaseModel):
 class ModelConfig(BaseModel):
     """Machine learning model configuration."""
 
-    # Model selection
-    model_type: ModelType = Field(default=ModelType.RANDOM_FOREST, description="Primary model type")
-    ensemble_models: List[ModelType] = Field(default=[ModelType.RANDOM_FOREST, ModelType.XGBOOST], description="Models for ensemble")
+    # Model selection - Optimized for high performance
+    model_type: ModelType = Field(default=ModelType.XGBOOST, description="Primary model type - XGBoost for best performance")
+    ensemble_models: List[ModelType] = Field(default=[ModelType.XGBOOST, ModelType.LIGHTGBM, ModelType.RANDOM_FOREST], description="Models for ensemble - XGBoost first")
 
     # Random Forest parameters
     rf_n_estimators: int = Field(default=200, description="Random Forest number of trees")
@@ -179,16 +179,36 @@ class ModelConfig(BaseModel):
     rf_min_samples_split: int = Field(default=50, description="Random Forest min samples split")
     rf_min_samples_leaf: int = Field(default=20, description="Random Forest min samples leaf")
 
-    # XGBoost parameters
-    xgb_n_estimators: int = Field(default=200, description="XGBoost number of trees")
-    xgb_max_depth: int = Field(default=6, description="XGBoost maximum depth")
-    xgb_learning_rate: float = Field(default=0.1, description="XGBoost learning rate")
-    xgb_subsample: float = Field(default=0.8, description="XGBoost subsample ratio")
+    # XGBoost parameters - Optimized for 20GB RAM + 12 cores
+    xgb_n_estimators: int = Field(default=1000, description="XGBoost number of trees - high capacity")
+    xgb_max_depth: int = Field(default=10, description="XGBoost maximum depth - deeper trees")
+    xgb_learning_rate: float = Field(default=0.05, description="XGBoost learning rate - conservative")
+    xgb_subsample: float = Field(default=0.8, description="XGBoost subsample ratio - regularization")
+    xgb_colsample_bytree: float = Field(default=0.8, description="XGBoost feature sampling ratio")
+    xgb_min_child_weight: int = Field(default=1, description="XGBoost minimum leaf weight")
+    xgb_gamma: float = Field(default=0.1, description="XGBoost minimum loss reduction")
+    xgb_reg_alpha: float = Field(default=0.1, description="XGBoost L1 regularization")
+    xgb_reg_lambda: float = Field(default=1.0, description="XGBoost L2 regularization")
+    xgb_tree_method: str = Field(default="hist", description="XGBoost tree construction method")
+    xgb_max_bin: int = Field(default=256, description="XGBoost maximum binning")
+    xgb_grow_policy: str = Field(default="depthwise", description="XGBoost tree growth policy")
+    xgb_n_jobs: int = Field(default=12, description="XGBoost parallel jobs - max cores")
+    xgb_early_stopping_rounds: int = Field(default=50, description="XGBoost early stopping")
 
-    # LightGBM parameters
-    lgb_n_estimators: int = Field(default=200, description="LightGBM number of trees")
-    lgb_max_depth: int = Field(default=10, description="LightGBM maximum depth")
-    lgb_learning_rate: float = Field(default=0.1, description="LightGBM learning rate")
+    # LightGBM parameters - Optimized for 20GB RAM + 12 cores
+    lgb_n_estimators: int = Field(default=800, description="LightGBM number of trees - high capacity")
+    lgb_max_depth: int = Field(default=12, description="LightGBM maximum depth - optimized")
+    lgb_learning_rate: float = Field(default=0.05, description="LightGBM learning rate - conservative")
+    lgb_num_leaves: int = Field(default=255, description="LightGBM number of leaves - more capacity")
+    lgb_subsample: float = Field(default=0.8, description="LightGBM subsample ratio")
+    lgb_colsample_bytree: float = Field(default=0.8, description="LightGBM feature sampling")
+    lgb_min_child_samples: int = Field(default=20, description="LightGBM minimum samples per leaf")
+    lgb_reg_alpha: float = Field(default=0.1, description="LightGBM L1 regularization")
+    lgb_reg_lambda: float = Field(default=1.0, description="LightGBM L2 regularization")
+    lgb_n_jobs: int = Field(default=12, description="LightGBM parallel jobs - max cores")
+    lgb_device: str = Field(default="cpu", description="LightGBM device - CPU optimized")
+    lgb_max_bin: int = Field(default=255, description="LightGBM maximum binning")
+    lgb_early_stopping_round: int = Field(default=50, description="LightGBM early stopping")
 
     # CatBoost parameters
     cb_iterations: int = Field(default=200, description="CatBoost number of iterations")
@@ -335,6 +355,18 @@ class FMCGConfig(BaseModel):
         memory = psutil.virtual_memory()
         memory_total_gb = memory.total / (1024 ** 3)
         memory_available_gb = memory.available / (1024 ** 3)
+
+        # Fallback for systems where psutil reports 0 memory (Windows issue)
+        if memory_total_gb <= 0:
+            try:
+                # Try to get memory from os.sysconf
+                import os
+                memory_total_gb = os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') / (1024 ** 3)
+                memory_available_gb = memory_total_gb * 0.8  # Estimate available
+            except:
+                # Last resort: assume 8GB for modern systems
+                memory_total_gb = 8.0
+                memory_available_gb = 6.0
 
         # Disk information (use current working directory disk)
         try:
@@ -908,7 +940,7 @@ if __name__ == "__main__":
     config = get_config()
 
     if args.auto_configure:
-        print("🤖 Auto-configuring system...")
+        print(" Auto-configuring system...")
         config = auto_configure_system()
 
     elif args.create_production:
@@ -938,7 +970,7 @@ if __name__ == "__main__":
             cpu, memory, time_min = map(float, args.set_limits)
             set_runtime_limits(int(cpu), memory, int(time_min))
         except ValueError:
-            print("❌ Invalid limits format. Use: CPU MEMORY_GB TIME_MIN")
+            print(" Invalid limits format. Use: CPU MEMORY_GB TIME_MIN")
 
     elif args.show_profile:
         profile = config.get_performance_profile()
@@ -951,7 +983,7 @@ if __name__ == "__main__":
         if sys_info['cpu_brand']:
             print(f"   CPU: {sys_info['cpu_brand'][:40]}...")
 
-        print("\n🎯 ADAPTIVE CONFIG:")
+        print("\n ADAPTIVE CONFIG:")
         adapt_info = profile['adaptive']
         print(f"   Performance Tier: {adapt_info['performance_tier'].upper()}")
         print(f"   Recommended CPU Jobs: {adapt_info['recommended_n_jobs']}")
@@ -981,7 +1013,7 @@ if __name__ == "__main__":
             print(f"   RAM: {resources.memory_total_gb:.1f} GB")
             print(f"   Platform: {resources.platform[:30]}...")
 
-        print(f"\n📖 Usage Examples:")
+        print(f"\n Usage Examples:")
         print(f"   python -m src.config --auto-configure          # Auto-configure system")
         print(f"   python -m src.config --load-production         # Load production config")
         print(f"   python -m src.config --load-development        # Load development config")

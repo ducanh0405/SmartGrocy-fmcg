@@ -382,7 +382,7 @@ class AggregatedWorkstream(BaseWorkstream):
 
 def main():
     """Main execution function."""
-    print("📊 WS2: Aggregated Feature Engineering")
+    print(" WS2: Aggregated Feature Engineering")
     print("=" * 40)
 
     # Initialize workstream

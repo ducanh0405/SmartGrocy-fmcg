@@ -47,20 +47,20 @@ class OutlierTreatmentEngine:
         print("=" * 70)
 
         # Step 1: Identify outlier causes
-        print("\n🔍 BƯỚC 1: XÁC ĐỊNH NGUYÊN NHÂN OUTLIERS")
+        print("\n BƯỚC 1: XÁC ĐỊNH NGUYÊN NHÂN OUTLIERS")
         causes_analysis = self.identify_outlier_causes()
 
         # Step 2: Handle based on causes
-        print("\n🔧 BƯỚC 2: XỬ LÝ DỰA TRÊN NGUYÊN NHÂN")
+        print("\n BƯỚC 2: XỬ LÝ DỰA TRÊN NGUYÊN NHÂN")
         self.df = self.handle_outliers_by_cause(causes_analysis)
 
         # Step 3: Validation and reporting
-        print("\n📊 BƯỚC 3: VALIDATION & REPORTING")
+        print("\n BƯỚC 3: VALIDATION & REPORTING")
         validation_results = self.validate_outlier_treatment()
 
-        print("\n✅ OUTLIER TREATMENT COMPLETED")
-        print(f"📝 Total treatments applied: {len(self.outlier_log)}")
-        print(f"📊 Data shape after treatment: {self.df.shape}")
+        print("\n OUTLIER TREATMENT COMPLETED")
+        print(f" Total treatments applied: {len(self.outlier_log)}")
+        print(f" Data shape after treatment: {self.df.shape}")
 
         return self.df
 
@@ -332,7 +332,7 @@ class OutlierTreatmentEngine:
                 # Remove records with negative prices
                 df = df.filter(pl.col('list_price') >= 0)
                 self.outlier_log.append(f"Removed {error['count']} records with negative list_price")
-                print(f"   ✅ Xóa {error['count']} bản ghi giá âm")
+                print(f"    Xóa {error['count']} bản ghi giá âm")
 
             elif error['type'] == 'impossible_margin_pct':
                 # Clamp margin_pct to reasonable range
@@ -343,7 +343,7 @@ class OutlierTreatmentEngine:
                     .alias('margin_pct')
                 )
                 self.outlier_log.append(f"Clamped {error['count']} margin_pct values to [-1, 2] range")
-                print(f"   ✅ Giới hạn {error['count']} margin_pct về khoảng [-1, 2]")
+                print(f"    Giới hạn {error['count']} margin_pct về khoảng [-1, 2]")
 
         # 2.2 Keep promotional outliers (they're valid)
         print("\n2.2 Giữ outliers khuyến mãi (hợp lệ)")
@@ -351,7 +351,7 @@ class OutlierTreatmentEngine:
         promo_info = causes_analysis.get('promotional_events', {})
         if promo_info.get('promo_high_sales_count', 0) > 0:
             self.outlier_log.append(f"Kept {promo_info['promo_high_sales_count']} promotional outliers (valid behavior)")
-            print(f"   ✅ Giữ {promo_info['promo_high_sales_count']} outliers khuyến mãi")
+            print(f"    Giữ {promo_info['promo_high_sales_count']} outliers khuyến mãi")
 
         # 2.3 Keep stock-out related outliers
         print("\n2.3 Giữ outliers stock-out (ràng buộc thực tế)")
@@ -359,7 +359,7 @@ class OutlierTreatmentEngine:
         stockout_info = causes_analysis.get('stockout_events', {})
         if stockout_info.get('stockout_zero_sales_count', 0) > 0:
             self.outlier_log.append(f"Kept {stockout_info['stockout_zero_sales_count']} stock-out related outliers")
-            print(f"   ✅ Giữ {stockout_info['stockout_zero_sales_count']} outliers stock-out")
+            print(f"    Giữ {stockout_info['stockout_zero_sales_count']} outliers stock-out")
 
         # 2.4 Handle real statistical outliers (Winsorization)
         print("\n2.4 Xử lý outliers thực sự (Winsorization)")
@@ -388,7 +388,7 @@ class OutlierTreatmentEngine:
                     )
 
                     self.outlier_log.append(f"Winsorized {outliers_before} outliers in {col} to [{q1:.2f}, {q3:.2f}] range")
-                    print(f"   ✅ Winsorized {col}: {outliers_before} outliers về khoảng [{q1:.2f}, {q3:.2f}]")
+                    print(f"    Winsorized {col}: {outliers_before} outliers về khoảng [{q1:.2f}, {q3:.2f}]")
 
         # 2.5 Handle extreme values by store/product groups
         print("\n2.5 Xử lý cục bộ theo nhóm")
@@ -460,7 +460,7 @@ class OutlierTreatmentEngine:
 
             if total_treated > 0:
                 self.outlier_log.append(f"Applied group-wise treatment to {total_treated} outliers in {target_col}")
-                print(f"   ✅ Xử lý cục bộ: {total_treated} outliers trong {target_col}")
+                print(f"    Xử lý cục bộ: {total_treated} outliers trong {target_col}")
 
         except Exception as e:
             print(f"   Error in group-wise treatment: {e}")
@@ -551,23 +551,23 @@ class OutlierTreatmentEngine:
 
 def test_outlier_treatment():
     """Test the outlier treatment engine independently."""
-    print("🧪 TESTING OUTLIER TREATMENT ENGINE")
+    print(" TESTING OUTLIER TREATMENT ENGINE")
     print("=" * 50)
 
     # Load sample data
     sample_path = "data/sample/sample_fmcg_sales_cleaned_1percent_timebased.parquet"
     df = pl.read_parquet(sample_path)
-    print(f"📁 Loaded sample data: {df.shape[0]:,} rows × {df.shape[1]} columns")
+    print(f" Loaded sample data: {df.shape[0]:,} rows × {df.shape[1]} columns")
 
     # Initialize outlier treatment engine
     outlier_engine = OutlierTreatmentEngine(df)
 
     # Run comprehensive outlier treatment
-    print("\n🚀 Running outlier treatment...")
+    print("\n Running outlier treatment...")
     treated_df = outlier_engine.run_comprehensive_outlier_treatment()
 
     # Print results summary
-    print("\n📊 TREATMENT RESULTS SUMMARY")
+    print("\n TREATMENT RESULTS SUMMARY")
     print("=" * 40)
 
     print(f"Original shape: {df.shape}")
@@ -579,7 +579,7 @@ def test_outlier_treatment():
         print(f"{i:2d}. {log_entry}")
 
     # Quick validation
-    print("\n🔍 QUICK VALIDATION")
+    print("\n QUICK VALIDATION")
     print("-" * 25)
 
     for col in ['units_sold', 'net_sales']:

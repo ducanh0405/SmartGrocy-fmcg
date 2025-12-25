@@ -16,7 +16,7 @@ try:
     HAS_PSUTIL = True
 except ImportError:
     HAS_PSUTIL = False
-    print("⚠️  psutil not available - memory monitoring limited")
+    print("  psutil not available - memory monitoring limited")
 
 # Import centralized config
 try:
@@ -59,7 +59,7 @@ def optimize_data_types(df: pd.DataFrame, verbose: bool = True) -> Tuple[pd.Data
     }
 
     if verbose:
-        print(f"🔍 Starting memory optimization...")
+        print(f" Starting memory optimization...")
         print(f"   Initial memory: {initial_memory:.2f} MB")
 
     # Comprehensive dtype mapping với smart downcasting
@@ -103,7 +103,7 @@ def optimize_data_types(df: pd.DataFrame, verbose: bool = True) -> Tuple[pd.Data
                 # Handle NaN values for integer conversion
                 if target_dtype.startswith('int') and df[col].isnull().any():
                     if verbose:
-                        print(f"   ⚠️  {col}: Contains NaN, converting to nullable Int{target_dtype[3:]}")
+                        print(f"     {col}: Contains NaN, converting to nullable Int{target_dtype[3:]}")
                     target_dtype = f"Int{target_dtype[3:]}"  # Nullable integer
                 elif target_dtype.startswith('int'):
                     # Fill NaN with 0 for regular integers
@@ -111,20 +111,20 @@ def optimize_data_types(df: pd.DataFrame, verbose: bool = True) -> Tuple[pd.Data
                     if nan_count > 0:
                         df[col] = df[col].fillna(0)
                         if verbose:
-                            print(f"   ⚠️  {col}: Filled {nan_count} NaN values with 0")
+                            print(f"     {col}: Filled {nan_count} NaN values with 0")
 
                 # Convert dtype
                 df[col] = df[col].astype(target_dtype)
 
                 if verbose:
-                    print(f"   ✅ {col}: {original_dtype} → {target_dtype}")
+                    print(f"    {col}: {original_dtype} → {target_dtype}")
                 stats['columns_converted'] += 1
 
             except Exception as exc:
                 error_msg = f"Failed to convert {col} to {target_dtype}: {exc}"
                 stats['errors'].append(error_msg)
                 if verbose:
-                    print(f"   ❌ {error_msg}")
+                    print(f"    {error_msg}")
 
     # Category optimization for low-cardinality strings
     # Convert date columns to datetime
@@ -138,11 +138,11 @@ def optimize_data_types(df: pd.DataFrame, verbose: bool = True) -> Tuple[pd.Data
 
                 df[col] = pd.to_datetime(df[col], errors='coerce')
                 if verbose:
-                    print(f"   ✅ {col}: {str(df[col].dtype)} → datetime64[ns]")
+                    print(f"    {col}: {str(df[col].dtype)} → datetime64[ns]")
                 stats['columns_converted'] += 1
             except Exception as exc:
                 if verbose:
-                    print(f"   ❌ Failed to convert {col} to datetime: {exc}")
+                    print(f"    Failed to convert {col} to datetime: {exc}")
 
     # Convert string columns to category where appropriate
     string_cols = df.select_dtypes(include=['object', 'string']).columns
@@ -153,11 +153,11 @@ def optimize_data_types(df: pd.DataFrame, verbose: bool = True) -> Tuple[pd.Data
                 try:
                     df[col] = df[col].astype('category')
                     if verbose:
-                        print(f"   ✅ {col}: object → category ({df[col].nunique()} unique values)")
+                        print(f"    {col}: object → category ({df[col].nunique()} unique values)")
                     stats['columns_converted'] += 1
                 except Exception as exc:
                     if verbose:
-                        print(f"   ❌ Failed to convert {col} to category: {exc}")
+                        print(f"    Failed to convert {col} to category: {exc}")
 
     # Final memory calculation
     final_memory = df.memory_usage(deep=True).sum() / 1024 / 1024
@@ -166,7 +166,7 @@ def optimize_data_types(df: pd.DataFrame, verbose: bool = True) -> Tuple[pd.Data
     stats['savings_pct'] = (stats['savings_mb'] / initial_memory) * 100 if initial_memory > 0 else 0
 
     if verbose:
-        print(f"🔧 Optimization complete:")
+        print(f" Optimization complete:")
         print(f"   Final memory: {final_memory:.2f} MB")
         print(f"   Savings: {stats['savings_mb']:.2f} MB ({stats['savings_pct']:.1f}%)")
         print(f"   Columns optimized: {stats['columns_converted']}")
@@ -202,7 +202,7 @@ def convert_csv_to_parquet(
     import time
     start_time = time.time()
 
-    print(f"🚀 MEMORY-OPTIMIZED CSV TO PARQUET CONVERSION")
+    print(f" MEMORY-OPTIMIZED CSV TO PARQUET CONVERSION")
     print(f"=" * 60)
     print(f"Input CSV: {csv_path}")
     print(f"Output Parquet: {parquet_path}")
@@ -223,14 +223,14 @@ def convert_csv_to_parquet(
         estimated_memory_gb = (csv_size_mb / 1024) * 3
 
         if estimated_memory_gb > memory_limit_gb:
-            print(f"📊 Large file detected ({estimated_memory_gb:.1f} GB estimated)")
+            print(f" Large file detected ({estimated_memory_gb:.1f} GB estimated)")
             print("   Using chunked processing to stay within memory limits...")
 
             return _convert_csv_chunked(
                 csv_path, parquet_path, chunk_size, memory_limit_gb, compression, stats
             )
         else:
-            print(f"📊 File fits in memory ({estimated_memory_gb:.1f} GB < {memory_limit_gb:.1f} GB)")
+            print(f" File fits in memory ({estimated_memory_gb:.1f} GB < {memory_limit_gb:.1f} GB)")
             print("   Using direct processing...")
 
             return _convert_csv_direct(
@@ -238,7 +238,7 @@ def convert_csv_to_parquet(
             )
 
     except Exception as e:
-        print(f"❌ Conversion failed: {e}")
+        print(f" Conversion failed: {e}")
         stats['success'] = False
         raise
     finally:
@@ -246,13 +246,13 @@ def convert_csv_to_parquet(
         stats['memory_peak_mb'] = get_memory_usage()
 
         if stats['success']:
-            print("\n📈 CONVERSION SUMMARY:")
+            print("\n CONVERSION SUMMARY:")
             print(f"   Rows processed: {stats['total_rows']:,}")
             print(f"   Columns: {stats['total_columns']}")
             print(f"   Processing time: {stats['processing_time_sec']:.2f}s")
             print(f"   Peak memory: {stats['memory_peak_mb']:.1f} MB")
             print(f"   Chunks: {stats['chunks_processed']}")
-            print(f"   ✅ Success!")
+            print(f"    Success!")
 
         gc.collect()  # Final cleanup
 
@@ -264,7 +264,7 @@ def _convert_csv_direct(
     stats: Dict[str, Any]
 ) -> Dict[str, Any]:
     """Direct CSV conversion for smaller files."""
-    print("\n🔄 PHASE 1: Reading CSV with optimized dtypes...")
+    print("\n PHASE 1: Reading CSV with optimized dtypes...")
 
     # Pre-define dtypes to avoid inference
     dtype_spec = {
@@ -294,10 +294,10 @@ def _convert_csv_direct(
     initial_memory = df.memory_usage(deep=True).sum() / 1024 / 1024
     print(f"   Initial memory: {initial_memory:.2f} MB")
 
-    print("\n🔧 PHASE 2: Optimizing data types...")
+    print("\n PHASE 2: Optimizing data types...")
     df, opt_stats = optimize_data_types(df, verbose=True)
 
-    print("\n💾 PHASE 3: Writing Parquet...")
+    print("\n PHASE 3: Writing Parquet...")
     df.to_parquet(
         parquet_path,
         index=False,
@@ -313,14 +313,14 @@ def _convert_csv_direct(
     print(f"   Parquet size: {parquet_size_mb:.2f} MB")
     print(f"   Compression ratio: {stats['compression_ratio']:.1f}x")
 
-    print("\n✅ PHASE 4: Verification...")
+    print("\n PHASE 4: Verification...")
     # Quick verification with sample
     df_sample = pd.read_parquet(parquet_path, nrows=1000)
     if len(df_sample) == 1000 and len(df_sample.columns) == len(df.columns):
-        print("   ✅ Data integrity verified")
+        print("    Data integrity verified")
         stats['success'] = True
     else:
-        print("   ❌ Data verification failed")
+        print("    Data verification failed")
         stats['success'] = False
 
     return stats
@@ -335,7 +335,7 @@ def _convert_csv_chunked(
     stats: Dict[str, Any]
 ) -> Dict[str, Any]:
     """Chunked CSV conversion for large files."""
-    print("\n🔄 PHASE 1: Analyzing CSV structure...")
+    print("\n PHASE 1: Analyzing CSV structure...")
 
     # Read first chunk to get column info
     first_chunk = pd.read_csv(csv_path, nrows=1000)
@@ -345,7 +345,7 @@ def _convert_csv_chunked(
     print(f"   Detected {stats['total_columns']} columns")
     print(f"   Column types: {dict(column_dtypes)}")
 
-    print(f"\n🔧 PHASE 2: Processing in chunks of {chunk_size:,} rows...")
+    print(f"\n PHASE 2: Processing in chunks of {chunk_size:,} rows...")
 
     chunks = []
     total_rows = 0
@@ -367,7 +367,7 @@ def _convert_csv_chunked(
 
         # Memory check
         if current_memory > (memory_limit_gb * 1024):
-            print(f"   ⚠️  Memory limit approaching ({current_memory:.1f} MB)")
+            print(f"     Memory limit approaching ({current_memory:.1f} MB)")
             # Force write intermediate results
             if len(chunks) > 1:
                 _write_chunks_to_parquet(chunks, parquet_path, compression, append=(chunk_count > 1))
@@ -377,11 +377,11 @@ def _convert_csv_chunked(
     stats['total_rows'] = total_rows
     stats['chunks_processed'] = chunk_count
 
-    print(f"\n💾 PHASE 3: Finalizing Parquet file...")
+    print(f"\n PHASE 3: Finalizing Parquet file...")
     if chunks:
         _write_chunks_to_parquet(chunks, parquet_path, compression, append=(chunk_count > 1))
 
-    print("   ✅ Chunked conversion complete")
+    print("    Chunked conversion complete")
     stats['success'] = True
 
     return stats
@@ -483,14 +483,14 @@ def main():
 
     # Check input
     if not csv_path.exists():
-        print(f"❌ ERROR: Input CSV not found: {csv_path}")
+        print(f" ERROR: Input CSV not found: {csv_path}")
         if not args.input:
             print("   Try specifying --input /path/to/input.csv")
         return 1
 
     # Check output (unless force)
     if parquet_path.exists() and not args.force:
-        print(f"⚠️  WARNING: Output file exists: {parquet_path}")
+        print(f"  WARNING: Output file exists: {parquet_path}")
         print("   Use --force to overwrite")
         return 1
 
@@ -499,9 +499,9 @@ def main():
     chunk_size = args.chunk_size or memory_config['chunk_size']
     memory_limit = args.memory_limit or memory_config['memory_limit_gb']
 
-    print(f"🖥️  System Memory: {memory_config['system_memory_gb']:.1f} GB")
-    print(f"🎯 Using chunk size: {chunk_size:,} rows")
-    print(f"🎯 Memory limit: {memory_limit:.1f} GB")
+    print(f"  System Memory: {memory_config['system_memory_gb']:.1f} GB")
+    print(f" Using chunk size: {chunk_size:,} rows")
+    print(f" Memory limit: {memory_limit:.1f} GB")
     print("-" * 60)
 
     try:
@@ -515,14 +515,14 @@ def main():
         )
 
         if stats['success']:
-            print("\n🎉 CONVERSION COMPLETED SUCCESSFULLY!")
+            print("\n CONVERSION COMPLETED SUCCESSFULLY!")
             return 0
         else:
-            print("\n❌ Conversion failed!")
+            print("\n Conversion failed!")
             return 1
 
     except Exception as e:
-        print(f"\n💥 CRITICAL ERROR: {e}")
+        print(f"\n CRITICAL ERROR: {e}")
         import traceback
         traceback.print_exc()
         return 1

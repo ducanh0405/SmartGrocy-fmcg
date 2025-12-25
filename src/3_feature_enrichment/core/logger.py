@@ -62,24 +62,24 @@ class PipelineLogger:
         """Log section header."""
         border = "=" * 70
         self.logger.info(self._colorize(border, 'CYAN'))
-        self.logger.info(self._colorize(f"🚀 {title}", 'CYAN'))
+        self.logger.info(self._colorize(f" {title}", 'CYAN'))
         self.logger.info(self._colorize(border, 'CYAN'))
     
     def subsection(self, title: str):
         """Log subsection header."""
-        self.logger.info(self._colorize(f"\n📋 {title}", 'BLUE'))
+        self.logger.info(self._colorize(f"\n {title}", 'BLUE'))
     
     def success(self, message: str):
         """Log success message."""
-        self.logger.info(self._colorize(f"✅ {message}", 'GREEN'))
+        self.logger.info(self._colorize(f" {message}", 'GREEN'))
     
     def error(self, message: str):
         """Log error message."""
-        self.logger.error(self._colorize(f"❌ {message}", 'RED'))
+        self.logger.error(self._colorize(f" {message}", 'RED'))
     
     def warning(self, message: str):
         """Log warning message."""
-        self.logger.warning(self._colorize(f"⚠️  {message}", 'YELLOW'))
+        self.logger.warning(self._colorize(f"  {message}", 'YELLOW'))
     
     def info(self, message: str):
         """Log info message."""
@@ -91,13 +91,13 @@ class PipelineLogger:
     
     def metric(self, name: str, value, unit: str = ""):
         """Log metric."""
-        msg = f"📊 {name}: {self._colorize(str(value), 'MAGENTA')} {unit}"
+        msg = f" {name}: {self._colorize(str(value), 'MAGENTA')} {unit}"
         self.logger.info(msg)
     
     def table(self, data: dict, title: str = ""):
         """Log table data."""
         if title:
-            self.logger.info(f"\n📊 {title}")
+            self.logger.info(f"\n {title}")
         
         # Find max key length
         max_key_len = max(len(str(k)) for k in data.keys())
@@ -119,6 +119,6 @@ class PipelineLogger:
         """Log execution summary."""
         elapsed = datetime.now() - self.start_time
         self.logger.info(self._colorize("\n" + "=" * 70, 'GREEN'))
-        self.logger.info(self._colorize(f"✅ Pipeline execution completed!", 'GREEN'))
-        self.logger.info(self._colorize(f"⏱️  Total time: {elapsed}", 'GREEN'))
+        self.logger.info(self._colorize(f" Pipeline execution completed!", 'GREEN'))
+        self.logger.info(self._colorize(f"⏱  Total time: {elapsed}", 'GREEN'))
         self.logger.info(self._colorize("=" * 70 + "\n", 'GREEN'))

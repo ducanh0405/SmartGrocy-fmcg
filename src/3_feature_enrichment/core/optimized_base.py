@@ -158,7 +158,7 @@ class OptimizedBaseWorkstream:
             'memory_efficient_mode': max_memory_gb < 16.0
         }
 
-        self._log(f"🚀 Performance config initialized: {self.performance_config['n_jobs']} cores, "
+        self._log(f" Performance config initialized: {self.performance_config['n_jobs']} cores, "
                  f"{self.performance_config['max_memory_gb']:.1f}GB RAM, "
                  f"{'GPU-enabled' if self.performance_config['use_gpu'] else 'CPU-only'}")
 
@@ -188,9 +188,9 @@ class OptimizedBaseWorkstream:
                 self.performance_config['chunk_size'] = 500000  # Smaller chunks for low memory
                 self.performance_config['memory_efficient_mode'] = True
 
-            self._log(f"💻 System Resources: {physical_cpu_count} physical CPUs, "
+            self._log(f" System Resources: {physical_cpu_count} physical CPUs, "
                      f"{total_memory_gb:.1f}GB RAM total")
-            self._log(f"⚙️  Optimized config: {self.performance_config['n_jobs']} parallel jobs, "
+            self._log(f"  Optimized config: {self.performance_config['n_jobs']} parallel jobs, "
                      f"{self.performance_config['max_memory_gb']:.1f}GB RAM limit")
 
         except Exception as e:
@@ -210,7 +210,7 @@ class OptimizedBaseWorkstream:
             result = subprocess.run(['nvidia-smi'], capture_output=True, text=True, timeout=5)
             if result.returncode == 0:
                 self.performance_config['use_gpu'] = True
-                self._log("🎮 NVIDIA GPU detected - CUDA available")
+                self._log(" NVIDIA GPU detected - CUDA available")
                 return
         except (subprocess.SubprocessError, FileNotFoundError, subprocess.TimeoutExpired):
             pass
@@ -222,7 +222,7 @@ class OptimizedBaseWorkstream:
             test_model = lgb.LGBMRegressor(device='gpu', n_estimators=1, verbosity=-1)
             test_model.fit([[1, 2], [3, 4]], [1, 2])
             self.performance_config['use_gpu'] = True
-            self._log("🎮 LightGBM GPU support confirmed")
+            self._log(" LightGBM GPU support confirmed")
             return
         except Exception:
             pass
@@ -234,13 +234,13 @@ class OptimizedBaseWorkstream:
                                   capture_output=True, text=True, timeout=10)
             if 'Intel' in result.stdout and 'Graphics' in result.stdout:
                 self.performance_config['use_gpu'] = True
-                self._log("🎮 Intel integrated GPU detected")
+                self._log(" Intel integrated GPU detected")
                 return
         except:
             pass
 
         self.performance_config['use_gpu'] = False
-        self._log("💻 Using CPU-only processing (GPU not available or not supported)")
+        self._log(" Using CPU-only processing (GPU not available or not supported)")
 
     def _log(self, message: str, level: str = 'INFO') -> None:
         """Enhanced logging with performance metrics."""
@@ -278,7 +278,7 @@ class OptimizedBaseWorkstream:
         should_chunk = estimated_memory_mb > max_memory_mb
         if should_chunk:
             self.performance_metrics['chunking_used'] = True
-            self._log(f"📊 Chunking enabled: estimated {estimated_memory_mb:.1f}MB > {max_memory_mb:.1f}MB limit")
+            self._log(f" Chunking enabled: estimated {estimated_memory_mb:.1f}MB > {max_memory_mb:.1f}MB limit")
 
         return should_chunk
 
@@ -288,7 +288,7 @@ class OptimizedBaseWorkstream:
         if chunk_size is None:
             chunk_size = self.performance_config['chunk_size']
 
-        self._log(f"🧩 Processing in chunks of {chunk_size:,} rows")
+        self._log(f" Processing in chunks of {chunk_size:,} rows")
         chunks = []
 
         for i in range(0, len(df), chunk_size):
@@ -307,7 +307,7 @@ class OptimizedBaseWorkstream:
 
         # Combine results
         result_df = pd.concat(chunks, ignore_index=True)
-        self._log(f"✅ Combined {len(chunks)} chunks into final result")
+        self._log(f" Combined {len(chunks)} chunks into final result")
 
         return result_df
 
@@ -328,7 +328,7 @@ class OptimizedBaseWorkstream:
             return results
 
         # Parallel processing
-        self._log(f"⚡ {desc} with {max_workers} parallel workers")
+        self._log(f" {desc} with {max_workers} parallel workers")
 
         results = []
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
@@ -340,7 +340,7 @@ class OptimizedBaseWorkstream:
                     results.append(result)
                     self._log(f"{desc}: {i+1}/{len(items)} completed")
                 except Exception as exc:
-                    self._log(f"❌ {desc} failed: {exc}", 'ERROR')
+                    self._log(f" {desc} failed: {exc}", 'ERROR')
                     raise
 
         return results
@@ -371,7 +371,7 @@ class OptimizedBaseWorkstream:
         self.start_time = datetime.now()
         self._monitor_performance('start')
 
-        self._log(f"🚀 Starting optimized {self.name} execution")
+        self._log(f" Starting optimized {self.name} execution")
         self._log(f"Input: {df.shape[0]:,} rows × {df.shape[1]} columns")
 
         try:
@@ -381,15 +381,15 @@ class OptimizedBaseWorkstream:
             self.execution_time = (datetime.now() - self.start_time).total_seconds()
             self._monitor_performance('end')
 
-            self._log(f"✅ {self.name} completed successfully")
-            self._log(f"⏱️  Total execution time: {self.execution_time:.2f} seconds")
-            self._log(f"📊 Created {len(self.created_features)} features")
-            self._log(f"📈 Output: {result_df.shape[0]:,} rows × {result_df.shape[1]} columns")
+            self._log(f" {self.name} completed successfully")
+            self._log(f"⏱  Total execution time: {self.execution_time:.2f} seconds")
+            self._log(f" Created {len(self.created_features)} features")
+            self._log(f" Output: {result_df.shape[0]:,} rows × {result_df.shape[1]} columns")
 
             return result_df
 
         except Exception as e:
-            self._log(f"❌ {self.name} failed: {e}", 'ERROR')
+            self._log(f" {self.name} failed: {e}", 'ERROR')
             raise
 
     def _execute_core(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -406,7 +406,7 @@ class OptimizedBaseWorkstream:
 
     def validate_optimized(self, df: pd.DataFrame) -> Dict[str, Any]:
         """Enhanced validation with performance metrics."""
-        self._log("🔍 Running optimized validation...")
+        self._log(" Running optimized validation...")
 
         validation_start = time.time()
         validation_result = self.validate(df)
@@ -422,7 +422,7 @@ class OptimizedBaseWorkstream:
         }
 
         status = validation_result.get('overall_status', 'unknown')
-        status_emoji = "✅" if status == 'pass' else "⚠️" if status == 'warning' else "❌"
+        status_emoji = "" if status == 'pass' else "" if status == 'warning' else ""
 
         self._log(f"{status_emoji} Validation completed: {status}")
 

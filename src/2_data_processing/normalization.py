@@ -48,11 +48,11 @@ class DataNormalizer:
 
     def apply_outlier_treatment(self) -> pl.DataFrame:
         """Apply advanced outlier treatment using OutlierTreatmentEngine."""
-        print("\n🔧 APPLYING OUTLIER TREATMENT")
+        print("\n APPLYING OUTLIER TREATMENT")
         print("-" * 40)
 
         if self.clean_df is None:
-            print("❌ No cleaned data to process")
+            print(" No cleaned data to process")
             return None
 
         # Initialize the outlier treatment engine
@@ -67,7 +67,7 @@ class DataNormalizer:
             'treatment_summary': outlier_engine.treatment_summary
         }
 
-        print("\n📋 Outlier Treatment Summary:")
+        print("\n Outlier Treatment Summary:")
         for log_entry in outlier_engine.outlier_log:
             print(f"   {log_entry}")
 
@@ -76,11 +76,11 @@ class DataNormalizer:
 
     def run_baseline_modeling(self) -> dict:
         """Run baseline modeling to prove data quality."""
-        print("\n🤖 RUNNING BASELINE MODELING")
+        print("\n RUNNING BASELINE MODELING")
         print("-" * 50)
 
         if self.normalized_df is None:
-            print("❌ No normalized data for modeling")
+            print(" No normalized data for modeling")
             return {}
 
         # Convert to pandas for sklearn
@@ -92,7 +92,7 @@ class DataNormalizer:
         # Select numeric features only for baseline
         numeric_cols = df_pd.select_dtypes(include=[np.number]).columns.tolist()
         if 'units_sold' not in numeric_cols:
-            print("❌ Target column 'units_sold' not found or not numeric")
+            print(" Target column 'units_sold' not found or not numeric")
             return {}
 
         # Remove target from features
@@ -163,16 +163,16 @@ class DataNormalizer:
 
         print(f"   RMSE: {lgb_rmse:.2f}, R²: {lgb_r2:.4f}")
         # 3. Quality Assessment
-        print("\n📊 Data Quality Assessment:")
+        print("\n Data Quality Assessment:")
         improvement = (dummy_rmse - lgb_rmse) / dummy_rmse
         if improvement > 0.1:  # 10% improvement
-            print("🟢 EXCELLENT: Data shows strong predictive signal")
+            print(" EXCELLENT: Data shows strong predictive signal")
             quality_assessment = "EXCELLENT"
         elif improvement > 0:
-            print("🟡 GOOD: Data has some signal but may need more features")
+            print(" GOOD: Data has some signal but may need more features")
             quality_assessment = "GOOD"
         else:
-            print("❌ POOR: Data has very low signal or quality issues")
+            print(" POOR: Data has very low signal or quality issues")
             quality_assessment = "POOR"
 
         baseline_results['quality_assessment'] = {
@@ -187,20 +187,20 @@ class DataNormalizer:
     def _get_quality_recommendation(self, improvement: float) -> str:
         """Get quality recommendation based on improvement."""
         if improvement < 0.05:
-            return "🔴 CRITICAL: Data has very low signal. Check data collection and feature engineering."
+            return " CRITICAL: Data has very low signal. Check data collection and feature engineering."
         elif improvement < 0.2:
-            return "🟡 WARNING: Data has limited signal. Consider feature engineering and outlier removal."
+            return " WARNING: Data has limited signal. Consider feature engineering and outlier removal."
         else:
-            return "🟢 GOOD: Data shows strong signal. Proceed with advanced modeling."
+            return " GOOD: Data shows strong signal. Proceed with advanced modeling."
 
     def apply_feature_scaling(self, target_col: str = 'units_sold') -> pl.DataFrame:
         """Apply feature standardization (mean~0, std~1) to numeric features."""
-        print("\n📏 APPLYING FEATURE STANDARDIZATION")
+        print("\n APPLYING FEATURE STANDARDIZATION")
         print("-" * 40)
 
         if self.normalized_df is None:
             if self.clean_df is None:
-                print("❌ No data to scale")
+                print(" No data to scale")
                 return None
             self.normalized_df = self.clean_df.clone()
 
@@ -215,7 +215,7 @@ class DataNormalizer:
                 numeric_cols.append(col)
 
         if not numeric_cols:
-            print("⚠️  No numeric columns found for scaling")
+            print("  No numeric columns found for scaling")
             return df
 
         print(f"   Found {len(numeric_cols)} numeric features to scale")
@@ -245,7 +245,7 @@ class DataNormalizer:
         df_scaled = pl.from_pandas(df_pd)
 
         # Verify scaling worked
-        print("   ✅ Feature scaling applied")
+        print("    Feature scaling applied")
         print(f"   Original features: {len(numeric_cols)}")
         print(f"   Scaled features: {len(scaled_cols)}")
 
@@ -257,16 +257,16 @@ class DataNormalizer:
         print(f"   Sample scaled column '{sample_scaled_col}':")
         print(f"   Mean: {scaled_mean:.3f}, Std: {scaled_std:.3f}")
         if abs(scaled_mean) < 0.1 and abs(scaled_std - 1.0) < 0.2:
-            print("   ✅ Scaling verification passed")
+            print("    Scaling verification passed")
         else:
-            print("   ⚠️  Scaling may not be optimal")
+            print("     Scaling may not be optimal")
 
         self.normalized_df = df_scaled
         return df_scaled
 
     def create_normalization_report(self) -> dict:
         """Create comprehensive normalization report."""
-        print("\n📊 CREATING NORMALIZATION REPORT")
+        print("\n CREATING NORMALIZATION REPORT")
         print("-" * 40)
 
         report = {
@@ -309,7 +309,7 @@ class DataNormalizer:
         report['transformations_applied'] = transformations
 
         # Print summary
-        print("📋 Normalization Report Summary:")
+        print(" Normalization Report Summary:")
         print(f"   Original shape: {report['original_shape']}")
         print(f"   Normalized shape: {report['normalized_shape']}")
         print(f"   Records removed: {report.get('records_removed', 0)}")
@@ -324,11 +324,11 @@ class DataNormalizer:
 
     def get_feature_importance(self) -> dict:
         """Get feature importance from baseline model."""
-        print("\n🔍 ANALYZING FEATURE IMPORTANCE")
+        print("\n ANALYZING FEATURE IMPORTANCE")
         print("-" * 35)
 
         if not self.baseline_results or 'lightgbm' not in self.baseline_results:
-            print("❌ No baseline model available for feature importance")
+            print(" No baseline model available for feature importance")
             return {}
 
         # This would require storing the model - for now return placeholder
@@ -343,7 +343,7 @@ class DataNormalizer:
     def save_normalized_data(self, output_path: str = None) -> bool:
         """Save normalized data to file."""
         if self.normalized_df is None:
-            print("❌ No normalized data to save")
+            print(" No normalized data to save")
             return False
 
         if output_path is None:
@@ -352,11 +352,11 @@ class DataNormalizer:
         try:
             Path(output_path).parent.mkdir(parents=True, exist_ok=True)
             self.normalized_df.write_parquet(output_path)
-            print(f"💾 Normalized data saved to: {output_path}")
+            print(f" Normalized data saved to: {output_path}")
             print(f"   Shape: {self.normalized_df.shape}")
             return True
         except Exception as e:
-            print(f"❌ Error saving normalized data: {e}")
+            print(f" Error saving normalized data: {e}")
             return False
 
 
@@ -458,14 +458,14 @@ class QualityAssessor:
 
 def test_normalization():
     """Test the normalization functionality."""
-    print("🧪 TESTING DATA NORMALIZATION")
+    print(" TESTING DATA NORMALIZATION")
     print("=" * 50)
 
     # Load cleaned data
     clean_data_path = "data/sample/sample_fmcg_sales_cleaned_1percent_timebased.parquet"
     try:
         clean_df = pl.read_parquet(clean_data_path)
-        print(f"📁 Loaded cleaned data: {clean_df.shape[0]:,} rows × {clean_df.shape[1]} columns")
+        print(f" Loaded cleaned data: {clean_df.shape[0]:,} rows × {clean_df.shape[1]} columns")
 
         # Initialize normalizer
         normalizer = DataNormalizer(clean_df)
@@ -474,23 +474,23 @@ def test_normalization():
         normalized_df = normalizer.apply_outlier_treatment()
 
         if normalized_df is not None:
-            print(f"\n✅ Outlier treatment completed. Shape: {normalized_df.shape}")
+            print(f"\n Outlier treatment completed. Shape: {normalized_df.shape}")
 
             # Run baseline modeling
             baseline_results = normalizer.run_baseline_modeling()
 
             if baseline_results:
-                print(f"\n✅ Baseline modeling completed")
+                print(f"\n Baseline modeling completed")
 
                 # Create normalization report
                 report = normalizer.create_normalization_report()
-                print(f"\n✅ Normalization report created")
+                print(f"\n Normalization report created")
 
                 # Quality assessment
                 assessor = QualityAssessor(normalized_df)
                 quality = assessor.assess_data_quality()
 
-                print("\n📊 Quality Assessment:")
+                print("\n Quality Assessment:")
                 print(f"   Overall Score: {quality['overall_score']:.1f}")
                 print(f"   Completeness: {quality['completeness']['assessment']}")
                 print(f"   Consistency: {quality['consistency']['assessment']}")
@@ -499,7 +499,7 @@ def test_normalization():
             return normalized_df
 
     except Exception as e:
-        print(f"❌ Error in normalization test: {e}")
+        print(f" Error in normalization test: {e}")
 
     return None
 

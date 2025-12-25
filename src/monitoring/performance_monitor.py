@@ -53,7 +53,7 @@ class PerformanceMonitor:
         self.monitoring = True
         self.metrics_history = []
 
-        print(f"\n🔍 Starting performance monitoring for: {pipeline_step}")
+        print(f"\n Starting performance monitoring for: {pipeline_step}")
 
         self.monitor_thread = threading.Thread(target=self._monitor_loop, daemon=True)
         self.monitor_thread.start()
@@ -190,23 +190,23 @@ class PerformanceMonitor:
         recommendations = []
 
         if cpu_avg < 70:
-            recommendations.append("⚠️ CPU utilization is low. Consider increasing parallel jobs or batch sizes.")
+            recommendations.append(" CPU utilization is low. Consider increasing parallel jobs or batch sizes.")
 
         if cpu_avg > 95:
-            recommendations.append("🔥 CPU is heavily utilized. Monitor for throttling.")
+            recommendations.append(" CPU is heavily utilized. Monitor for throttling.")
 
         if memory_avg > 85:
-            recommendations.append("💾 High memory usage. Consider enabling memory optimization or increasing batch processing.")
+            recommendations.append(" High memory usage. Consider enabling memory optimization or increasing batch processing.")
 
         if memory_avg < 30:
-            recommendations.append("💡 Memory usage is low. Could increase batch sizes for better throughput.")
+            recommendations.append(" Memory usage is low. Could increase batch sizes for better throughput.")
 
         if score >= 90:
-            recommendations.append("✅ Excellent performance! System resources are optimally utilized.")
+            recommendations.append(" Excellent performance! System resources are optimally utilized.")
         elif score >= 75:
-            recommendations.append("👍 Good performance. Minor optimizations possible.")
+            recommendations.append(" Good performance. Minor optimizations possible.")
         else:
-            recommendations.append("🔧 Performance could be improved. Check configuration settings.")
+            recommendations.append(" Performance could be improved. Check configuration settings.")
 
         return recommendations
 
@@ -222,7 +222,7 @@ class PerformanceMonitor:
         with open(report_path, 'w') as f:
             json.dump(report, f, indent=2, default=str)
 
-        print(f"📊 Performance report saved: {report_path}")
+        print(f" Performance report saved: {report_path}")
 
 
 def main():
@@ -251,7 +251,7 @@ def main():
         report = monitor.stop_monitoring()
         monitor.save_report(report)
 
-        print("\n📊 Performance Test Results:")
+        print("\n Performance Test Results:")
         print(f"Duration: {report['duration_seconds']:.1f}s")
         print(f"CPU Average: {report['cpu_average_percent']:.1f}%")
         print(f"Memory Average: {report['memory_average_percent']:.1f}%")

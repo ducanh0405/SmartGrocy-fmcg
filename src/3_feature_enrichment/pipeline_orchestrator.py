@@ -30,6 +30,7 @@ import json
 import warnings
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from src.core.advanced_parallel import AdvancedParallelProcessor, ParallelConfig, ParallelMode
 
 warnings.filterwarnings('ignore')
 
@@ -44,7 +45,9 @@ workstream_modules = {}
 # Try relative imports first
 try:
     from .WS1 import TemporalWorkstream
+    from .WS7_UncertaintyFeatures import UncertaintyFeaturesWorkstream
     workstream_modules['WS1'] = TemporalWorkstream
+    workstream_modules['WS7'] = UncertaintyFeaturesWorkstream
 except ImportError:
     try:
         # Fallback to direct import
@@ -192,7 +195,8 @@ class FeatureEngineeringPipeline:
             'error_recovery': True,
             'memory_efficient': True,
             'parallel_execution': True,  # Enable parallel execution
-            'max_parallel_workers': 4,   # WS2-WS5 run in parallel
+            'max_parallel_workers': 12,  # Maximum CPU cores for speed
+            'chunk_size': 500000,  # Larger chunks for speed (was 200000)
             'feature_selection_target': 70,
             'output_dir': Path('data/3_features'),
             'intermediate_dir': Path('data/3_features/intermediates'),
@@ -223,6 +227,10 @@ class FeatureEngineeringPipeline:
         if workstream_modules.get('WS5'):
             workstreams.append(workstream_modules['WS5']())
 
+        # WS7: Uncertainty Features (for quantile regression improvement)
+        if workstream_modules.get('WS7'):
+            workstreams.append(workstream_modules['WS7']())
+
         # WS6: Feature Selection
         if workstream_modules.get('WS6'):
             workstreams.append(workstream_modules['WS6']())
@@ -231,7 +239,7 @@ class FeatureEngineeringPipeline:
 
     def _execute_parallel_stage(self, workstreams: List[BaseWorkstream], df: pd.DataFrame) -> pd.DataFrame:
         """
-        Execute multiple workstreams in parallel.
+        Execute multiple workstreams in parallel using advanced parallel processing.
 
         Args:
             workstreams: List of workstreams to execute in parallel
@@ -243,16 +251,26 @@ class FeatureEngineeringPipeline:
         if not workstreams:
             return df
 
-        max_workers = min(len(workstreams), self.config.get('max_parallel_workers', 4))
-        self.logger.info(f"⚡ Executing {len(workstreams)} workstreams in parallel with {max_workers} workers")
+        # Create advanced parallel processor with optimal configuration
+        parallel_config = ParallelConfig(
+            mode=ParallelMode.PROCESS,  # CPU-intensive feature engineering
+            max_workers=min(len(workstreams), self.config.get('max_parallel_workers', 12)),
+            max_memory_gb=18.0,  # Leave 2GB buffer
+            adaptive_batching=True,
+            memory_monitoring=True,
+            emergency_gc=True
+        )
 
-        # Copy dataframe for each workstream to avoid race conditions
-        results = {}
+        processor = AdvancedParallelProcessor(parallel_config)
 
+        self.logger.info(f" Executing {len(workstreams)} workstreams with advanced parallel processing")
+        self.logger.info(f"Configuration: {parallel_config.max_workers} workers, {parallel_config.max_memory_gb}GB memory limit")
+
+        # Create execution functions and data
         def execute_workstream(ws):
             """Execute a single workstream and return result."""
             try:
-                self.logger.info(f"Starting parallel execution: {ws.name}")
+                self.logger.info(f"Starting execution: {ws.name}")
                 start_time = time.time()
 
                 # Execute workstream
@@ -261,48 +279,79 @@ class FeatureEngineeringPipeline:
                 execution_time = time.time() - start_time
                 ws.execution_time = execution_time
 
-                self.logger.info(f"✅ {ws.name} completed in {execution_time:.2f}s")
-                return ws.name, result_df, ws.created_features, None
-
-            except Exception as e:
-                self.logger.error(f"❌ {ws.name} failed: {e}")
-                return ws.name, None, [], str(e)
-
-        # Execute workstreams in parallel
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            future_to_ws = {executor.submit(execute_workstream, ws): ws for ws in workstreams}
-
-            for future in as_completed(future_to_ws):
-                ws_name, result_df, features, error = future.result()
-
-                if error:
-                    if self.config.get('error_recovery', True):
-                        self.logger.warning(f"Workstream {ws_name} failed, continuing with others")
-                        continue
-                    else:
-                        raise Exception(f"Workstream {ws_name} failed: {error}")
-
-                results[ws_name] = {
-                    'dataframe': result_df,
-                    'features': features
+                self.logger.info(f" {ws.name} completed in {execution_time:.2f}s")
+                return {
+                    'ws_name': ws.name,
+                    'result_df': result_df,
+                    'features': ws.created_features,
+                    'execution_time': execution_time,
+                    'error': None
                 }
 
-        # Merge results from all workstreams
+            except Exception as e:
+                self.logger.error(f" {ws.name} failed: {e}")
+                return {
+                    'ws_name': ws.name,
+                    'result_df': None,
+                    'features': [],
+                    'execution_time': 0.0,
+                    'error': str(e)
+                }
+
+        # Prepare functions and data for parallel execution
+        functions = [execute_workstream] * len(workstreams)
+        data_chunks = workstreams
+
+        # Execute in parallel
+        start_time = time.time()
+        results = processor.execute_parallel(functions, data_chunks, ParallelMode.PROCESS)
+        total_parallel_time = time.time() - start_time
+
+        # Get performance report
+        perf_report = processor.get_performance_report()
+        self.logger.info(f" Parallel execution completed in {total_parallel_time:.2f}s")
+        self.logger.info(f" Performance: Peak memory {perf_report['resource_usage']['memory_used_gb']:.1f}GB, "
+                        f"Avg CPU {perf_report['resource_usage']['cpu_percent']:.1f}%")
+
+        # Process results and merge
         final_df = df.copy()
         total_features_created = 0
+        failed_workstreams = []
 
-        for ws_name, result in results.items():
-            if result['dataframe'] is not None:
+        for result in results:
+            if result is None:
+                continue
+
+            ws_name = result['ws_name']
+            result_df = result['result_df']
+            features = result['features']
+            execution_time = result['execution_time']
+            error = result['error']
+
+            if error:
+                if self.config.get('error_recovery', True):
+                    self.logger.warning(f"Workstream {ws_name} failed, continuing with others: {error}")
+                    failed_workstreams.append(ws_name)
+                    continue
+                else:
+                    raise RuntimeError(f"Workstream {ws_name} failed: {error}")
+
+            if result_df is not None:
                 # Merge features from this workstream
-                new_features = result['features']
+                new_features = features
                 for feature in new_features:
-                    if feature in result['dataframe'].columns:
-                        final_df[feature] = result['dataframe'][feature]
+                    if feature in result_df.columns:
+                        final_df[feature] = result_df[feature]
 
                 total_features_created += len(new_features)
-                self.logger.info(f"✅ Merged {len(new_features)} features from {ws_name}")
+                self.logger.info(f" Merged {len(new_features)} features from {ws_name} ({execution_time:.2f}s)")
 
-        self.logger.info(f"⚡ Parallel stage completed: {total_features_created} total features created")
+        if failed_workstreams:
+            self.logger.warning(f" {len(failed_workstreams)} workstreams failed: {failed_workstreams}")
+
+        self.logger.info(f" Parallel stage completed: {total_features_created} total features created")
+        self.logger.info(f" Recommendations: {perf_report['recommendations']}")
+
         return final_df
 
     def run_complete_pipeline(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -318,7 +367,7 @@ class FeatureEngineeringPipeline:
         parallel_enabled = self.config.get('parallel_execution', False)
         mode = "PARALLEL" if parallel_enabled else "SEQUENTIAL"
 
-        self.logger.info(f"🚀 Starting Complete Feature Engineering Pipeline ({mode} MODE)")
+        self.logger.info(f" Starting Complete Feature Engineering Pipeline ({mode} MODE)")
         self.logger.info(f"Input shape: {df.shape[0]:,} rows × {df.shape[1]} columns")
         self.execution_summary['start_time'] = datetime.now()
 
@@ -355,11 +404,11 @@ class FeatureEngineeringPipeline:
             # Final validation and summary
             self._finalize_pipeline(current_df, initial_feature_count)
 
-            self.logger.info("🎯 Feature Engineering Pipeline completed successfully!")
+            self.logger.info(" Feature Engineering Pipeline completed successfully!")
             return current_df
 
         except Exception as e:
-            self.logger.error(f"❌ Pipeline failed: {str(e)}")
+            self.logger.error(f" Pipeline failed: {str(e)}")
             raise
 
     def _validate_input_data(self, df: pd.DataFrame) -> bool:
@@ -391,7 +440,7 @@ class FeatureEngineeringPipeline:
             self.logger.error("Input dataframe is empty")
             return False
 
-        self.logger.info("✅ Input data validation passed")
+        self.logger.info(" Input data validation passed")
         return True
 
     def _save_intermediate_results(self, df: pd.DataFrame, workstream_name: str):
@@ -428,7 +477,7 @@ class FeatureEngineeringPipeline:
             json.dump(self.execution_summary, f, indent=2, default=str)
 
         # Log final summary
-        self.logger.info("📊 PIPELINE EXECUTION SUMMARY:")
+        self.logger.info(" PIPELINE EXECUTION SUMMARY:")
         self.logger.info(f"   Total time: {self.execution_summary['total_time']:.2f} seconds")
         self.logger.info(f"   Workstreams: {self.execution_summary['successful_workstreams']}/{self.execution_summary['total_workstreams']} successful")
         self.logger.info(f"   Features created: {self.execution_summary['features_created']}")
@@ -447,7 +496,7 @@ class FeatureEngineeringPipeline:
         """Execute pipeline in parallel stages based on workstream dependencies."""
         current_df = df.copy()
 
-        self.logger.info("🎯 Executing pipeline in PARALLEL STAGES")
+        self.logger.info(" Executing pipeline in PARALLEL STAGES")
 
         # Group workstreams by execution stage
         stage1_workstreams = []  # Sequential: WS1 (Temporal - foundation)
@@ -468,17 +517,17 @@ class FeatureEngineeringPipeline:
 
         # Stage 1: Sequential execution (WS1 Temporal)
         if stage1_workstreams:
-            self.logger.info("📍 Stage 1: Sequential Execution (Foundation)")
+            self.logger.info(" Stage 1: Sequential Execution (Foundation)")
             current_df = self._execute_sequential_workstreams(stage1_workstreams, current_df)
 
         # Stage 2: Parallel execution (WS2, WS3, WS4, WS5)
         if stage2_workstreams:
-            self.logger.info("📍 Stage 2: Parallel Execution (4 workstreams)")
+            self.logger.info(" Stage 2: Parallel Execution (4 workstreams)")
             current_df = self._execute_parallel_stage(stage2_workstreams, current_df)
 
         # Stage 3: Sequential execution (WS6 Feature Selection)
         if stage3_workstreams:
-            self.logger.info("📍 Stage 3: Sequential Execution (Final Selection)")
+            self.logger.info(" Stage 3: Sequential Execution (Final Selection)")
             current_df = self._execute_sequential_workstreams(stage3_workstreams, current_df)
 
         return current_df
@@ -510,11 +559,11 @@ class FeatureEngineeringPipeline:
                 self.execution_summary['successful_workstreams'] += 1
                 self.execution_summary['features_created'] += len(workstream.created_features)
 
-                self.logger.info(f"✅ {workstream.name} completed in {execution_time:.2f}s")
+                self.logger.info(f" {workstream.name} completed in {execution_time:.2f}s")
                 self.logger.info(f"   Created {len(workstream.created_features)} features")
 
             except Exception as e:
-                self.logger.error(f"❌ {workstream.name} failed: {e}")
+                self.logger.error(f" {workstream.name} failed: {e}")
                 if not self.config.get('error_recovery', True):
                     raise
                 self.logger.warning("Continuing with error recovery enabled")
@@ -546,7 +595,7 @@ def main():
     # Load input data
     input_path = Path(args.input)
     if not input_path.exists():
-        print(f"❌ Input file not found: {input_path}")
+        print(f" Input file not found: {input_path}")
         return 1
 
     print(f"Loading data from: {input_path}")
@@ -568,12 +617,12 @@ def main():
         pipeline = FeatureEngineeringPipeline(config)
         result_df = pipeline.run_complete_pipeline(df)
 
-        print("\n🎯 Pipeline completed successfully!")
+        print("\n Pipeline completed successfully!")
         print(f"Final shape: {result_df.shape[0]:,} rows × {result_df.shape[1]} columns")
         return 0
 
     except Exception as e:
-        print(f"❌ Pipeline failed: {e}")
+        print(f" Pipeline failed: {e}")
         import traceback
         traceback.print_exc()
         return 1

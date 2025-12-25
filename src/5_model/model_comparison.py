@@ -23,7 +23,7 @@ from model_trainer import ModelTrainer, compare_models
 def run_model_comparison():
     """Run comprehensive model comparison."""
 
-    print("🧪 FMCG SALES FORECASTING - MODEL COMPARISON")
+    print(" FMCG SALES FORECASTING - MODEL COMPARISON")
     print("=" * 60)
 
     start_time = time.time()
@@ -69,7 +69,7 @@ def run_model_comparison():
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=0.2, random_state=config.model.random_state
         )
-        print("⚠️ No date column found, using random split")
+        print(" No date column found, using random split")
 
         print(f"Train set: {len(X_train):,} samples")
         print(f"Test set: {len(X_test):,} samples")
@@ -79,7 +79,7 @@ def run_model_comparison():
 
     # Define models to compare
     model_types = ['random_forest', 'xgboost', 'lightgbm', 'catboost']
-    print(f"\n🤖 Training {len(model_types)} models: {', '.join(model_types)}")
+    print(f"\n Training {len(model_types)} models: {', '.join(model_types)}")
 
     # Determine optimal workers based on available resources
     max_workers = min(len(model_types), config.pipeline.n_jobs or 4)
@@ -103,17 +103,17 @@ def run_model_comparison():
                 best_mape = test_mape
                 best_model_key = model_key
 
-    print(f"\n🏆 Best Model: {best_model_key.upper()} (Test MAPE: {best_mape:.4f})")
+    print(f"\n Best Model: {best_model_key.upper()} (Test MAPE: {best_mape:.4f})")
 
     # Advanced analysis for best model
     if best_model_key and results[best_model_key]['status'] == 'success':
-        print("\n🔬 ADVANCED ANALYSIS FOR BEST MODEL")
+        print("\n ADVANCED ANALYSIS FOR BEST MODEL")
         print("=" * 50)
 
         best_result = results[best_model_key]
 
         # SHAP Feature Importance
-        print("\n📊 SHAP Feature Importance Analysis:")
+        print("\n SHAP Feature Importance Analysis:")
         try:
             shap_df = trainer.get_shap_importance(X_test, max_evals=50)
             top_shap = shap_df.head(10)
@@ -126,7 +126,7 @@ def run_model_comparison():
             print(f"SHAP analysis failed: {e}")
 
         # Time Series Cross-Validation for Stability
-        print("\n🔄 Time Series Cross-Validation:")
+        print("\n Time Series Cross-Validation:")
         try:
             cv_results = trainer.time_series_cross_validation(
                 df[feature_cols], df[target_col],
@@ -141,7 +141,7 @@ def run_model_comparison():
             print(f"CV analysis failed: {e}")
 
         # Business Impact Analysis
-        print("\n💰 Business Impact Analysis:")
+        print("\n Business Impact Analysis:")
         try:
             business_metrics = trainer.calculate_business_metrics(
                 test_predictions, y_test,
@@ -187,7 +187,7 @@ def run_model_comparison():
 
     # Create comparison dataframe
     comparison_df = compare_models(results)
-    print("\n📊 MODEL COMPARISON RESULTS:")
+    print("\n MODEL COMPARISON RESULTS:")
     print(comparison_df.to_string(index=False, float_format='%.4f'))
 
     # Save results
@@ -200,7 +200,7 @@ def run_model_comparison():
     # Save comparison CSV
     csv_path = reports_dir / f"model_comparison_{timestamp}.csv"
     comparison_df.to_csv(csv_path, index=False)
-    print(f"\n💾 Comparison report saved: {csv_path}")
+    print(f"\n Comparison report saved: {csv_path}")
 
     # Save detailed results JSON
     import json
@@ -250,13 +250,13 @@ def run_model_comparison():
 
         json.dump(json_results, f, indent=2, default=str)
 
-    print(f"💾 Detailed results saved: {json_path}")
+    print(f" Detailed results saved: {json_path}")
 
         # Print summary
     total_time = time.time() - start_time
     successful_models = sum(1 for r in results.values() if r['status'] == 'success')
 
-    print("\n🎯 COMPARISON SUMMARY:")
+    print("\n COMPARISON SUMMARY:")
     print(f"   Total time: {total_time:.1f} seconds")
     print(f"   Models trained: {successful_models}/{len(model_types)}")
     print(f"   Best model (lowest test MAPE): {comparison_df.iloc[0]['model'] if len(comparison_df) > 0 else 'N/A'}")
@@ -274,17 +274,17 @@ def main():
 
         # Print top 3 recommendations
         if len(comparison_df) >= 3:
-            print("\n🏆 TOP 3 MODEL RECOMMENDATIONS:")
+            print("\n TOP 3 MODEL RECOMMENDATIONS:")
             for i, (_, row) in enumerate(comparison_df.head(3).iterrows()):
                 model = row['model']
                 mape = row.get('test_mape', 'N/A')
                 time_taken = row.get('training_time_seconds', 'N/A')
                 print(f"   {i+1}. {model} - MAPE: {mape}, Time: {time_taken:.1f}s")
 
-        print("\n✅ Model comparison completed successfully!")
+        print("\n Model comparison completed successfully!")
 
     except Exception as e:
-        print(f"❌ Model comparison failed: {e}")
+        print(f" Model comparison failed: {e}")
         import traceback
         traceback.print_exc()
         return False

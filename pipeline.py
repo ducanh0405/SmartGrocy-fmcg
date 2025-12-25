@@ -1094,12 +1094,12 @@ def run_data_validation():
             return False
 
 def run_model_training(config=None, sample_training=False):
-    """Run quantile regression model training using LightGBMQuantileTrainer"""
+    """Run quantile regression model training using XGBoostQuantileTrainer"""
     if config is None:
         config = get_config()
 
     try:
-        print("\n🤖 LIGHTGBM QUANTILE REGRESSION TRAINING")
+        print("\n🤖 XGBOOST QUANTILE REGRESSION TRAINING")
         print("=" * 60)
 
         # Check if feature data exists (use optimized version if available)
@@ -1135,7 +1135,7 @@ def run_model_training(config=None, sample_training=False):
         import sys
         import os
         sys.path.insert(0, os.path.join(os.getcwd(), 'src', '5_model'))
-        from lightgbm_quantile_trainer import LightGBMQuantileTrainer, QuantileTrainerConfig
+        from xgboost_quantile_trainer import XGBoostQuantileTrainer, QuantileTrainerConfig
 
         # Load data
         print("Loading training data...")
@@ -1179,7 +1179,7 @@ def run_model_training(config=None, sample_training=False):
         trainer_config = QuantileTrainerConfig(
             quantiles=[0.05, 0.25, 0.5, 0.75, 0.95],
             chunk_size=50000,  # Smaller chunks for memory efficiency
-            max_memory_gb=8.0,  # Conservative memory limit
+            max_memory_gb=20.0,  # Increased for performance
             early_stopping_rounds=50,
             num_boost_round=1000
         )
@@ -1192,14 +1192,14 @@ def run_model_training(config=None, sample_training=False):
         print(f"  Max rounds: {trainer_config.num_boost_round}")
 
         # Initialize trainer
-        trainer = LightGBMQuantileTrainer(trainer_config)
+        trainer = XGBoostQuantileTrainer(trainer_config)
 
         # Train quantile models
         print("\n🚀 Training quantile models...")
         models = trainer.train(X_train, y_train, X_test, y_test)
 
         # Save models
-        models_dir = Path("models/lightgbm_quantile")
+        models_dir = Path("models/xgboost_quantile")
         trainer.save_models(models, models_dir)
 
         # Generate predictions on full test set
@@ -1263,7 +1263,7 @@ def run_model_training(config=None, sample_training=False):
 
         # Print comprehensive results
         print("\n" + "="*60)
-        print("🎯 LIGHTGBM QUANTILE REGRESSION MODEL PERFORMANCE")
+        print("🎯 XGBOOST QUANTILE REGRESSION MODEL PERFORMANCE")
         print("="*60)
 
         print("Key Metrics:")

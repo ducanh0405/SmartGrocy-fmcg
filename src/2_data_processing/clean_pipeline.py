@@ -99,22 +99,22 @@ class FMCGDataCleaner:
             print(f"   Loading data from path: {self.data_path}")
             self.raw_df = self.data_cleaner.load_data()
             if self.raw_df is None:
-                print("❌ Data loading returned None")
+                print(" Data loading returned None")
                 print(f"   DataCleaner path: {self.data_cleaner.data_path}")
                 return False
 
-            print(f"✅ Data loaded successfully: {self.raw_df.shape}")
+            print(f" Data loaded successfully: {self.raw_df.shape}")
 
             # Profile data
             self.data_profile = self.data_cleaner.profile_data()
             if not self.data_profile:
                 return False
 
-            print("✅ Phase 1 completed successfully")
+            print(" Phase 1 completed successfully")
             return True
 
         except Exception as e:
-            print(f"❌ Error in Phase 1: {e}")
+            print(f" Error in Phase 1: {e}")
             return False
 
     def clean_data_types_and_missing(self) -> bool:
@@ -139,15 +139,15 @@ class FMCGDataCleaner:
             if not self.validation_results:
                 return False
 
-            print("✅ Phase 2 completed successfully")
+            print(" Phase 2 completed successfully")
             return True
 
         except Exception as e:
-            print(f"❌ Error in Phase 2: {e}")
+            print(f" Error in Phase 2: {e}")
             return False
 
         except Exception as e:
-            print(f"❌ Error in Phase 2: {e}")
+            print(f" Error in Phase 2: {e}")
             return False
 
     def apply_normalization_and_outliers(self) -> bool:
@@ -164,7 +164,7 @@ class FMCGDataCleaner:
         try:
             # Check if clean_df is available
             if self.clean_df is None:
-                print("❌ Clean data not available for normalization")
+                print(" Clean data not available for normalization")
                 return False
 
             # Initialize normalizer with cleaned data
@@ -178,11 +178,11 @@ class FMCGDataCleaner:
             # Store outlier treatment results
             self.outlier_treatment_results = self.data_normalizer.outlier_treatment_results
 
-            print("✅ Phase 3 completed successfully")
+            print(" Phase 3 completed successfully")
             return True
 
         except Exception as e:
-            print(f"❌ Error in Phase 3: {e}")
+            print(f" Error in Phase 3: {e}")
             return False
 
     def run_baseline_modeling(self) -> bool:
@@ -198,7 +198,7 @@ class FMCGDataCleaner:
 
         try:
             if self.data_normalizer is None:
-                print("❌ Normalizer not initialized")
+                print(" Normalizer not initialized")
                 return False
 
             # Run baseline modeling
@@ -206,11 +206,11 @@ class FMCGDataCleaner:
             if not self.baseline_results:
                 return False
 
-            print("✅ Phase 4 completed successfully")
+            print(" Phase 4 completed successfully")
             return True
 
         except Exception as e:
-            print(f"❌ Error in Phase 4: {e}")
+            print(f" Error in Phase 4: {e}")
             return False
 
     def create_comprehensive_report(self) -> Dict[str, Any]:
@@ -271,7 +271,7 @@ class FMCGDataCleaner:
         if self.validation_results and 'validation_checks' in self.validation_results:
             transformations.extend([
                 check for check in self.validation_results['validation_checks']
-                if '✅' in check
+                if '' in check
             ])
 
         # Outlier treatment transformations
@@ -295,20 +295,20 @@ class FMCGDataCleaner:
 
         # From data quality issues
         issues = self.data_profile.get('data_quality_issues', [])
-        critical_issues = [issue for issue in issues if '❌' in issue]
+        critical_issues = [issue for issue in issues if '' in issue]
         if critical_issues:
             recommendations.append(f"Address {len(critical_issues)} critical data quality issues")
 
         # From validation
         if self.validation_results and 'validation_checks' in self.validation_results:
-            failed_checks = [check for check in self.validation_results['validation_checks'] if '❌' in check]
+            failed_checks = [check for check in self.validation_results['validation_checks'] if '' in check]
             if failed_checks:
                 recommendations.append(f"Review {len(failed_checks)} validation failures")
 
         report['recommendations'] = recommendations
 
         # Print summary
-        print("\n📊 EXECUTION SUMMARY")
+        print("\n EXECUTION SUMMARY")
         print(f"   Phases completed: {len(report['phases_completed'])}/5")
         print(f"   Data quality issues: {len(report['data_characteristics']['data_quality_issues'])}")
         print(f"   Transformations applied: {len(transformations)}")
@@ -316,11 +316,11 @@ class FMCGDataCleaner:
 
         if report['quality_assessment']:
             qa = report['quality_assessment']
-            print(f"\n🏆 QUALITY ASSESSMENT: {qa.get('overall_rating', 'UNKNOWN')}")
+            print(f"\n QUALITY ASSESSMENT: {qa.get('overall_rating', 'UNKNOWN')}")
             print(".1%")
 
         if recommendations:
-            print("\n💡 RECOMMENDATIONS:")
+            print("\n RECOMMENDATIONS:")
             for rec in recommendations:
                 print(f"   • {rec}")
 
@@ -337,7 +337,7 @@ class FMCGDataCleaner:
             bool: True if successful, False otherwise
         """
         if self.normalized_df is None:
-            print("❌ No normalized data to save")
+            print(" No normalized data to save")
             return False
 
         # Determine output path
@@ -350,11 +350,11 @@ class FMCGDataCleaner:
         try:
             Path(output_path).parent.mkdir(parents=True, exist_ok=True)
             self.normalized_df.write_parquet(output_path)
-            print(f"💾 Cleaned data saved to: {output_path}")
+            print(f" Cleaned data saved to: {output_path}")
             print(f"   Shape: {self.normalized_df.shape}")
             return True
         except Exception as e:
-            print(f"❌ Error saving data: {e}")
+            print(f" Error saving data: {e}")
             return False
 
     def run_complete_pipeline(self) -> Dict[str, Any]:
@@ -364,7 +364,7 @@ class FMCGDataCleaner:
         Returns:
             Dict containing comprehensive quality report
         """
-        print("🚀 FMCG DATA QUALITY ENGINEERING PIPELINE")
+        print(" FMCG DATA QUALITY ENGINEERING PIPELINE")
         print("=" * 70)
 
         success = True
@@ -389,7 +389,7 @@ class FMCGDataCleaner:
         if success and self.normalized_df is not None:
             self.save_cleaned_data()
 
-        print("\n✅ PIPELINE EXECUTION COMPLETED")
+        print("\n PIPELINE EXECUTION COMPLETED")
         print(f"   Status: {'SUCCESS' if success else 'PARTIAL SUCCESS'}")
         print(f"   Final data shape: {self.normalized_df.shape if self.normalized_df is not None else 'N/A'}")
 
@@ -398,7 +398,7 @@ class FMCGDataCleaner:
 
 def main():
     """Main execution function for backward compatibility."""
-    print("🧹 FMCG Data Quality Engineering Pipeline")
+    print(" FMCG Data Quality Engineering Pipeline")
     print("=========================================")
 
     # Initialize coordinator
@@ -407,7 +407,7 @@ def main():
     # Run complete pipeline
     report = cleaner.run_complete_pipeline()
 
-    print("\n✅ Pipeline execution completed!")
+    print("\n Pipeline execution completed!")
 
 
 if __name__ == "__main__":

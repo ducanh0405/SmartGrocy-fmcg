@@ -1,6 +1,6 @@
 data_paths:
   raw_data_dir: data\0_raw
-  raw_parquet_file: data/fmcg_sales_3years_1M_rows.parquet
+  raw_parquet_file: data/0_raw/data/fmcg_sales_3years_1M_rows.parquet
   csv_transactions: transactions.csv
   processed_dir: data\1_parquet
   transactions_file: transactions.parquet
@@ -30,7 +30,7 @@ pipeline:
   verbose_logging: false
   max_memory_gb: 20.0
   n_jobs: 12
-  chunk_size: 2000000  # Increased for 12 cores
+  chunk_size: 500000  # Optimized for speed with 20GB RAM
   min_data_quality_score: 90.0  # Optimized threshold
   max_missing_percentage: 5.0
   min_feature_variance: 0.005  # More lenient for speed
@@ -80,39 +80,59 @@ features:
   chunked_processing: true  # Enable chunked processing for large datasets
   memory_efficient_groupby: true  # Optimize groupby operations
 model:
-  model_type: lightgbm  # Fastest for large datasets
+  model_type: xgboost  # Optimized for speed and accuracy with 20GB RAM + 12 cores
   ensemble_models:
+  - xgboost
   - lightgbm
   - random_forest
-  rf_n_estimators: 200  # Reduced for speed
-  rf_max_depth: 12  # Optimized depth
-  rf_min_samples_split: 100  # Increased for speed
-  rf_min_samples_leaf: 50  # Increased for speed
-  rf_n_jobs: 12  # Use all cores
-  xgb_n_estimators: 200
-  xgb_max_depth: 8
-  xgb_learning_rate: 0.15  # Faster learning
-  xgb_subsample: 0.9
-  xgb_n_jobs: 12  # Use all cores
-  lgb_n_estimators: 300  # Increased for better performance
-  lgb_max_depth: 8  # Optimized depth
-  lgb_learning_rate: 0.15  # Faster learning
-  lgb_num_leaves: 127  # Optimized for speed
-  lgb_subsample: 0.9
-  lgb_colsample_bytree: 0.9
-  lgb_n_jobs: 12  # Use all cores
+  rf_n_estimators: 500  # Increased for better performance
+  rf_max_depth: 16  # Deeper trees for complex patterns
+  rf_min_samples_split: 50  # Optimized for speed vs quality
+  rf_min_samples_leaf: 25  # Balanced for generalization
+  rf_n_jobs: 12  # Maximum parallelization
+  rf_bootstrap: true
+  rf_oob_score: true
+  xgb_n_estimators: 1000  # High capacity for complex learning
+  xgb_max_depth: 10  # Deeper trees with 20GB RAM
+  xgb_learning_rate: 0.05  # Slower learning for better convergence
+  xgb_subsample: 0.8  # Regularization
+  xgb_colsample_bytree: 0.8  # Feature sampling
+  xgb_min_child_weight: 1  # Minimum leaf weight
+  xgb_gamma: 0.1  # Minimum loss reduction
+  xgb_reg_alpha: 0.1  # L1 regularization
+  xgb_reg_lambda: 1.0  # L2 regularization
+  xgb_n_jobs: 12  # Maximum parallelization
+  xgb_tree_method: hist  # Fast histogram-based algorithm
+  xgb_max_bin: 256  # Optimized binning for speed
+  xgb_grow_policy: depthwise  # Depth-first growth
+  lgb_n_estimators: 800  # High capacity
+  lgb_max_depth: 12  # Optimized depth
+  lgb_learning_rate: 0.05  # Conservative learning
+  lgb_num_leaves: 255  # More leaves with 20GB RAM
+  lgb_subsample: 0.8
+  lgb_colsample_bytree: 0.8
+  lgb_min_child_samples: 20  # Minimum samples per leaf
+  lgb_reg_alpha: 0.1  # L1 regularization
+  lgb_reg_lambda: 1.0  # L2 regularization
+  lgb_n_jobs: 12  # Maximum parallelization
+  lgb_device: cpu  # CPU optimization
+  lgb_max_bin: 255  # Optimized binning
   test_size: 0.2
   random_state: 42
-  cv_folds: 3  # Reduced for speed
-  primary_metric: mape
+  cv_folds: 5  # More robust cross-validation
+  primary_metric: rmse  # More stable than MAPE
   secondary_metrics:
-  - mae
-  - rmse
   - r2
+  - mae
+  - mape
   min_prediction: 0.0
   max_prediction: 500.0
   quantile_regression: true  # Enable quantile models
-  optimization_trials: 100  # For hyperparameter optimization
+  optimization_trials: 200  # Extended hyperparameter search
+  early_stopping_rounds: 50  # Prevent overfitting
+  eval_metric: rmse  # Primary evaluation metric
+  use_gpu: false  # CPU optimization for stability
+  memory_limit_gb: 18.0  # Leave 2GB buffer for system
 validation:
   enable_smoke_tests: true
   enable_unit_tests: true
@@ -131,8 +151,41 @@ validation:
   check_feature_importance: true
   check_feature_correlation: true
   check_multicollinearity: true
-system_resources: null
-adaptive_config: null
+system_resources:
+  cpu_count: 12
+  cpu_count_logical: 12
+  memory_total_gb: 20.0
+  memory_available_gb: 18.0  # Leave 2GB for system
+  disk_total_gb: 500.0  # Assuming typical disk size
+  disk_free_gb: 200.0   # Assuming available space
+  platform: "Windows"
+  cpu_cores: 12
+  available_cores: 12
+  memory_efficient: true
+  parallel_processing: true
+  chunk_size_adaptive: true
+  memory_monitoring: true
+  cpu_monitoring: true
+  adaptive_chunking: true
+adaptive_config:
+  enable_adaptive_processing: true
+  memory_threshold_high: 85.0  # % RAM usage before reducing chunks
+  memory_threshold_critical: 95.0  # % RAM usage before emergency measures
+  cpu_threshold_high: 90.0  # % CPU usage before reducing parallelism
+  adaptive_batch_size: true
+  adaptive_workers: true
+  emergency_gc: true  # Force garbage collection when memory critical
+  memory_cleanup_interval: 300  # Seconds between memory cleanup
+  performance_monitoring: true
+  auto_optimization: true
+  resource_profiling: true
+  recommended_n_jobs: 12
+  recommended_chunk_size: 2000000
+  recommended_memory_limit_gb: 18.0
+  performance_tier: "high_performance"
+  can_use_parallel: true
+  max_concurrent_jobs: 12
+  recommended_cache_size_mb: 2048
 version: 1.1.0
 last_updated: '2025-12-25T02:00:00.000000'
 description: FMCG Sales Forecasting Pipeline Configuration - Optimized for 12 cores, 20GB RAM, Maximum Speed

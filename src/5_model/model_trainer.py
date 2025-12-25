@@ -50,7 +50,7 @@ class ModelTrainer:
         elif model_type is None:
             model_type = 'random_forest'
 
-        print(f"🔧 Creating {model_type.upper()} model...")
+        print(f" Creating {model_type.upper()} model...")
 
         if model_type == 'random_forest':
             model = RandomForestRegressor(
@@ -129,7 +129,7 @@ class ModelTrainer:
         Returns:
             Training results and metadata
         """
-        print("🤖 STARTING MODEL TRAINING")
+        print(" STARTING MODEL TRAINING")
         print("=" * 50)
 
         start_time = time.time()
@@ -162,7 +162,7 @@ class ModelTrainer:
 
         # Evaluate on test set if provided
         if X_test is not None and y_test is not None:
-            print("\n🧪 Evaluating on test set...")
+            print("\n Evaluating on test set...")
             test_pred = self.model.predict(X_test)
             test_metrics = self._calculate_metrics(y_test, test_pred, "Test")
             results['test_metrics'] = test_metrics
@@ -175,7 +175,7 @@ class ModelTrainer:
         # Store metadata
         self.training_metadata = results
 
-        print("\n✅ MODEL TRAINING COMPLETED")
+        print("\n MODEL TRAINING COMPLETED")
         print(".1f")
         if results['test_metrics']:
             print(".4f")
@@ -319,7 +319,7 @@ class ModelTrainer:
         }
 
         joblib.dump(model_data, output_path)
-        print(f"💾 Model saved to: {output_path}")
+        print(f" Model saved to: {output_path}")
 
         return str(output_path)
 
@@ -334,7 +334,7 @@ class ModelTrainer:
         self.feature_names = model_data['feature_names']
         self.training_metadata = model_data.get('training_metadata', {})
 
-        print(f"📂 Model loaded from: {model_path}")
+        print(f" Model loaded from: {model_path}")
         print(f"   Model type: {self.training_metadata.get('model_type', 'unknown')}")
         print(f"   Features: {len(self.feature_names)}")
         print(f"   Training samples: {self.training_metadata.get('training_samples', 'unknown')}")
@@ -352,7 +352,7 @@ class ModelTrainer:
             raise ValueError(f"Missing features in input: {missing_features}")
 
         if extra_features:
-            print(f"⚠️  Ignoring extra features: {extra_features}")
+            print(f"  Ignoring extra features: {extra_features}")
             X = X[self.feature_names]
 
         # Make predictions
@@ -427,14 +427,14 @@ class ModelTrainer:
                 'shap_importance': shap_importance
             }).sort_values('shap_importance', ascending=False)
 
-            print(f"✅ SHAP analysis completed for {len(shap_df)} features")
+            print(f" SHAP analysis completed for {len(shap_df)} features")
             return shap_df
 
         except ImportError:
-            print("⚠️ SHAP not available. Install with: pip install shap")
+            print(" SHAP not available. Install with: pip install shap")
             return self.get_feature_importance()  # Fallback to regular importance
         except Exception as e:
-            print(f"⚠️ SHAP calculation failed: {e}")
+            print(f" SHAP calculation failed: {e}")
             return self.get_feature_importance()  # Fallback to regular importance
 
     def calculate_business_metrics(self, predictions: np.ndarray, actuals: pd.Series, unit_cost: float = 10.0, selling_price: float = 15.0) -> Dict[str, float]:
@@ -595,7 +595,7 @@ class ModelTrainer:
         Returns:
             CV results with stability metrics
         """
-        print(f"🔄 Performing {n_splits}-fold time series cross-validation...")
+        print(f" Performing {n_splits}-fold time series cross-validation...")
 
         # Sort by time if we have date column
         if 'date' in X.columns:
@@ -678,7 +678,7 @@ class ModelTrainer:
             'cv_folds_completed': len(cv_scores)
         }
 
-        print(f"✅ CV completed: {cv_mean:.2f}% ± {cv_std:.2f}% (CV = {cv_cv:.1%})")
+        print(f" CV completed: {cv_mean:.2f}% ± {cv_std:.2f}% (CV = {cv_cv:.1%})")
         print(f"   Stability: {stability_assessment['stability_rating']}")
 
         return {
@@ -715,7 +715,7 @@ class ModelTrainer:
         if max_workers is None:
             max_workers = min(len(model_types), 4)  # Default to 4 or number of models
 
-        print(f"🚀 TRAINING {len(model_types)} MODELS IN PARALLEL")
+        print(f" TRAINING {len(model_types)} MODELS IN PARALLEL")
         print(f"   Models: {', '.join(model_types)}")
         print(f"   Workers: {max_workers}")
         print("=" * 60)
@@ -765,7 +765,7 @@ class ModelTrainer:
 
             except Exception as e:
                 error_msg = f"Failed to train {model_type}: {str(e)}"
-                print(f"❌ {error_msg}")
+                print(f" {error_msg}")
                 return model_type, {
                     'model_type': model_type,
                     'status': 'failed',
@@ -784,11 +784,11 @@ class ModelTrainer:
                 results[model_type] = model_results
 
                 if model_results['status'] == 'success':
-                    print(f"✅ {model_type.upper()} completed in {model_results['training_time_seconds']:.1f}s")
+                    print(f" {model_type.upper()} completed in {model_results['training_time_seconds']:.1f}s")
                 else:
-                    print(f"❌ {model_type.upper()} failed: {model_results.get('error', 'Unknown error')}")
+                    print(f" {model_type.upper()} failed: {model_results.get('error', 'Unknown error')}")
 
-        print(f"\n🎯 MODEL COMPARISON COMPLETED")
+        print(f"\n MODEL COMPARISON COMPLETED")
         print(f"   Successfully trained: {sum(1 for r in results.values() if r['status'] == 'success')}/{len(model_types)} models")
 
         return results
@@ -867,7 +867,7 @@ if __name__ == "__main__":
 
     # Create a simple test model
     model = trainer.create_model('random_forest')
-    print(f"✅ Created {type(model).__name__} model")
+    print(f" Created {type(model).__name__} model")
 
     # Test with dummy data
     np.random.seed(42)
@@ -875,4 +875,4 @@ if __name__ == "__main__":
     y_dummy = pd.Series(np.random.randn(100) * 10 + 50)
 
     results = trainer.train_model(X_dummy, y_dummy)
-    print(f"✅ Training completed - MAPE: {results['training_metrics']['mape']:.4f}")
+    print(f" Training completed - MAPE: {results['training_metrics']['mape']:.4f}")

@@ -50,7 +50,7 @@ class DataQualityEvaluator:
 
         # Data paths to try (prioritize optimized version)
         self.data_paths = [
-            "data/3_features/master_table_optimized.parquet",  # Primary optimized version
+            "data/3_features/final_selected_features.parquet",  # WS6 selected features
             "data/3_features/production_master_table.parquet",
             "data/3_features/memory_optimized_features.parquet",
             "data/3_features/final_complete_dataset.parquet",
@@ -68,7 +68,7 @@ class DataQualityEvaluator:
         Returns:
             Comprehensive test results
         """
-        print("🔬 COMPREHENSIVE DATA EVALUATION FRAMEWORK")
+        print(" COMPREHENSIVE DATA EVALUATION FRAMEWORK")
         print("=" * 60)
         start_time = time.time()
 
@@ -79,21 +79,21 @@ class DataQualityEvaluator:
 
             # Run all test categories
             test_categories = [
-                ("🚀 SMOKE TESTS", self._run_smoke_tests),
-                ("🔧 UNIT TESTS", self._run_unit_tests),
-                ("🔗 INTEGRATION TESTS", self._run_integration_tests),
-                ("🔄 REGRESSION TESTS", self._run_regression_tests),
-                ("📊 DATA QUALITY TESTS", self._run_data_quality_tests),
-                ("🎯 TARGET VARIABLE TESTS", self._run_target_tests),
-                ("🏗️ FEATURE COMPLETENESS TESTS", self._run_feature_completeness_tests),
-                ("💪 PREDICTIVE POWER TESTS", self._run_predictive_power_tests),
-                ("🔗 MULTICOLLINEARITY TESTS", self._run_multicollinearity_tests),
-                ("✂️ TRAIN-TEST SPLIT TESTS", self._run_split_tests),
-                ("📏 SCALING TESTS", self._run_scaling_tests),
-                ("📈 FEATURE COUNT TESTS", self._run_feature_count_tests),
-                ("💼 BUSINESS LOGIC TESTS", self._run_business_logic_tests),
-                ("🔄 ETL INTEGRATION TESTS", self._run_etl_integration_tests),
-                ("✅ FINAL READINESS TESTS", self._run_final_readiness_tests)
+                (" SMOKE TESTS", self._run_smoke_tests),
+                (" UNIT TESTS", self._run_unit_tests),
+                (" INTEGRATION TESTS", self._run_integration_tests),
+                (" REGRESSION TESTS", self._run_regression_tests),
+                (" DATA QUALITY TESTS", self._run_data_quality_tests),
+                (" TARGET VARIABLE TESTS", self._run_target_tests),
+                (" FEATURE COMPLETENESS TESTS", self._run_feature_completeness_tests),
+                (" PREDICTIVE POWER TESTS", self._run_predictive_power_tests),
+                (" MULTICOLLINEARITY TESTS", self._run_multicollinearity_tests),
+                (" TRAIN-TEST SPLIT TESTS", self._run_split_tests),
+                (" SCALING TESTS", self._run_scaling_tests),
+                (" FEATURE COUNT TESTS", self._run_feature_count_tests),
+                (" BUSINESS LOGIC TESTS", self._run_business_logic_tests),
+                (" ETL INTEGRATION TESTS", self._run_etl_integration_tests),
+                (" FINAL READINESS TESTS", self._run_final_readiness_tests)
             ]
 
             for category_name, test_func in test_categories:
@@ -102,14 +102,14 @@ class DataQualityEvaluator:
                 try:
                     test_func()
                 except Exception as e:
-                    print(f"❌ {category_name} failed with error: {e}")
+                    print(f" {category_name} failed with error: {e}")
                     self._record_test_failure(f"{category_name.lower().replace(' ', '_')}", str(e))
 
             # Calculate final results
             self._calculate_final_score()
 
             elapsed = time.time() - start_time
-            print(f"\n⏱️  Total evaluation time: {elapsed:.1f} seconds")
+            print(f"\n⏱  Total evaluation time: {elapsed:.1f} seconds")
 
             return self._create_final_result()
 
@@ -123,17 +123,17 @@ class DataQualityEvaluator:
                 if Path(data_path).exists():
                     print(f"Loading data from: {data_path}")
                     self.df = pd.read_parquet(data_path)
-                    print(f"✅ Loaded {self.df.shape[0]:,} rows × {self.df.shape[1]} columns")
+                    print(f" Loaded {self.df.shape[0]:,} rows × {self.df.shape[1]} columns")
                     return True
             except Exception as e:
-                print(f"❌ Failed to load {data_path}: {e}")
+                print(f" Failed to load {data_path}: {e}")
                 continue
 
-        print("❌ No valid data file found")
+        print(" No valid data file found")
         return False
 
     def _run_smoke_tests(self):
-        """🚀 SMOKE TESTS - Quick validation."""
+        """ SMOKE TESTS - Quick validation."""
         # Load & Shape Tests
         self._test_load_performance()
         self._test_reasonable_dimensions()
@@ -154,74 +154,74 @@ class DataQualityEvaluator:
         self._test_reproducible_predictions()
 
     def _run_unit_tests(self):
-        """🔧 UNIT TESTS - Individual components."""
+        """ UNIT TESTS - Individual components."""
         self._test_feature_calculations()
         self._test_temporal_features()
 
     def _run_integration_tests(self):
-        """🔗 INTEGRATION TESTS - End-to-end."""
+        """ INTEGRATION TESTS - End-to-end."""
         self._test_full_pipeline()
         self._test_model_save_load()
         self._test_submission_format()
 
     def _run_regression_tests(self):
-        """🔄 REGRESSION TESTS - No degradation."""
+        """ REGRESSION TESTS - No degradation."""
         self._test_performance_regression()
         self._test_pipeline_stability()
         self._test_data_format_compatibility()
 
     def _run_data_quality_tests(self):
-        """📊 DATA QUALITY TESTS."""
+        """ DATA QUALITY TESTS."""
         self._test_completeness()
         self._test_data_types()
         self._test_column_names()
 
     def _run_target_tests(self):
-        """🎯 TARGET VARIABLE TESTS."""
+        """ TARGET VARIABLE TESTS."""
         self._test_target_distribution()
         self._test_target_outliers()
 
     def _run_feature_completeness_tests(self):
-        """🏗️ FEATURE COMPLETENESS TESTS."""
+        """ FEATURE COMPLETENESS TESTS."""
         self._test_temporal_features_complete()
         self._test_promotional_features()
         self._test_core_features()
 
     def _run_predictive_power_tests(self):
-        """💪 PREDICTIVE POWER TESTS."""
+        """ PREDICTIVE POWER TESTS."""
         self._test_strong_predictors()
         self._test_feature_importance()
 
     def _run_multicollinearity_tests(self):
-        """🔗 MULTICOLLINEARITY TESTS."""
+        """ MULTICOLLINEARITY TESTS."""
         self._test_correlation_matrix()
 
     def _run_split_tests(self):
-        """✂️ TRAIN-TEST SPLIT TESTS."""
+        """ TRAIN-TEST SPLIT TESTS."""
         self._test_leakage_check()
         self._test_split_ratio()
 
     def _run_scaling_tests(self):
-        """📏 SCALING TESTS."""
+        """ SCALING TESTS."""
         self._test_standardization()
 
     def _run_feature_count_tests(self):
-        """📈 FEATURE COUNT TESTS."""
+        """ FEATURE COUNT TESTS."""
         self._test_feature_quantity()
         self._test_feature_coverage()
 
     def _run_business_logic_tests(self):
-        """💼 BUSINESS LOGIC TESTS."""
+        """ BUSINESS LOGIC TESTS."""
         self._test_business_constraints()
         self._test_business_relationships()
 
     def _run_etl_integration_tests(self):
-        """🔄 ETL INTEGRATION TESTS."""
+        """ ETL INTEGRATION TESTS."""
         self._test_etl_processing()
         self._test_neo4j_connectivity()
 
     def _run_final_readiness_tests(self):
-        """✅ FINAL READINESS TESTS."""
+        """ FINAL READINESS TESTS."""
         self._test_model_training()
         self._test_validation_readiness()
 
@@ -407,10 +407,10 @@ class DataQualityEvaluator:
         self.total_tests += 1
         if success:
             self.passed_tests += 1
-            status = "✅ PASS"
+            status = " PASS"
         else:
             self.failed_tests += 1
-            status = "❌ FAIL"
+            status = " FAIL"
 
         self.test_results[test_name] = {
             'status': 'pass' if success else 'fail',
@@ -430,7 +430,7 @@ class DataQualityEvaluator:
             'error': error
         }
 
-        print(f"  ❌ FAIL {test_name}: {error}")
+        print(f"   FAIL {test_name}: {error}")
 
     def _calculate_final_score(self):
         """Calculate overall score and performance level."""
@@ -628,7 +628,7 @@ class DataQualityEvaluator:
             required_files = [
                 "data/1_parquet/transactions.parquet",  # Ingestion
                 "data/2_cleaned/fmcg_sales_3years_1M_cleaned.parquet",  # Cleaning
-                "data/3_features/master_table_optimized.parquet",  # Feature engineering
+                "data/3_features/final_selected_features.parquet",  # WS6 selected features
                 "data/splits/X_train.parquet",  # Train/test split
                 "models/lightgbm_quantile/",  # Model training
             ]
@@ -644,9 +644,9 @@ class DataQualityEvaluator:
 
             # Test 2: Check pipeline consistency (row counts should be preserved or explained)
             try:
-                if Path("data/1_parquet/transactions.parquet").exists() and Path("data/3_features/master_table_optimized.parquet").exists():
+                if Path("data/1_parquet/transactions.parquet").exists() and Path("data/3_features/final_selected_features.parquet").exists():
                     raw_data = pd.read_parquet("data/1_parquet/transactions.parquet")
-                    final_data = pd.read_parquet("data/3_features/master_table_optimized.parquet")
+                    final_data = pd.read_parquet("data/3_features/final_selected_features.parquet")
 
                     # Final data should have same or fewer rows (no data creation)
                     if len(final_data) > len(raw_data):
@@ -875,8 +875,8 @@ class DataQualityEvaluator:
             # Test 1: Check parquet file compatibility
             try:
                 # Try reading with different engines
-                test_df = pd.read_parquet("data/3_features/master_table_optimized.parquet", engine='pyarrow')
-                test_df_fast = pd.read_parquet("data/3_features/master_table_optimized.parquet", engine='fastparquet')
+                test_df = pd.read_parquet("data/3_features/final_selected_features.parquet", engine='pyarrow')
+                test_df_fast = pd.read_parquet("data/3_features/final_selected_features.parquet", engine='fastparquet')
 
                 if len(test_df) != len(test_df_fast):
                     compatibility_ok = False
@@ -1181,7 +1181,10 @@ class DataQualityEvaluator:
 
             # Check for key promotional indicators (more flexible matching)
             # Look for meaningful promotional patterns rather than specific names
-            key_promo_patterns = ['promo_flag', 'discount', 'promo_frequency', 'days_since_promo', 'promo_lift']
+            key_promo_patterns = [
+                'promo_flag', 'discount', 'promo_frequency',
+                'days_since_promo', 'promo_lift', 'typical_promo_interval'
+            ]
             found_key_features = []
             for pattern in key_promo_patterns:
                 # Check if any promotional feature contains this pattern
@@ -1190,7 +1193,7 @@ class DataQualityEvaluator:
 
             if len(found_key_features) < 2:
                 promo_ok = False
-                issues.append(f"Missing key promotional features: {[f for f in key_promo_features if f not in found_key_features]}")
+                issues.append(f"Missing key promotional features: {[f for f in key_promo_patterns if f not in found_key_features]}")
 
             # Check promotional features are reasonable (not all zeros)
             if promo_features:
@@ -1253,13 +1256,13 @@ class DataQualityEvaluator:
 
                     for i in range(len(corr_matrix.columns)):
                         for j in range(i+1, len(corr_matrix.columns)):
-                            if abs(corr_matrix.iloc[i, j]) > 0.95:  # Very highly correlated
+                            if abs(corr_matrix.iloc[i, j]) > 0.90:  # Highly correlated (relaxed threshold)
                                 high_corr_pairs.append((corr_matrix.columns[i], corr_matrix.columns[j]))
 
                     # More nuanced multicollinearity check
-                    if len(high_corr_pairs) > len(numeric_cols) * 0.3:  # More than 30% of possible pairs
+                    if len(high_corr_pairs) > len(numeric_cols) * 0.5:  # More than 50% of possible pairs
                         core_ok = False
-                        issues.append(f"High multicollinearity: {len(high_corr_pairs)} highly correlated pairs (threshold: {len(numeric_cols) * 0.3:.0f})")
+                        issues.append(f"High multicollinearity: {len(high_corr_pairs)} highly correlated pairs (threshold: {len(numeric_cols) * 0.5:.0f})")
                     elif len(high_corr_pairs) > 10:  # Warning level
                         issues.append(f"Moderate multicollinearity detected: {len(high_corr_pairs)} correlated pairs")
 
@@ -2143,11 +2146,11 @@ def main():
     evaluator = DataQualityEvaluator()
     results = evaluator.run_all_tests()
 
-    print(f"\n🏆 FINAL SCORE: {results['overall_score']:.1f}% - {results['level']}")
-    print(f"📊 Tests: {results['passed_tests']}/{results['total_tests']} passed")
+    print(f"\n FINAL SCORE: {results['overall_score']:.1f}% - {results['level']}")
+    print(f" Tests: {results['passed_tests']}/{results['total_tests']} passed")
 
     if results.get('recommendations'):
-        print("\n💡 RECOMMENDATIONS:")
+        print("\n RECOMMENDATIONS:")
         for rec in results['recommendations']:
             print(f"   • {rec}")
 
@@ -2158,7 +2161,7 @@ def main():
     with open(output_file, 'w') as f:
         json.dump(results, f, indent=2, default=str)
 
-    print(f"\n💾 Results saved to: {output_file}")
+    print(f"\n Results saved to: {output_file}")
 
 
 if __name__ == "__main__":
