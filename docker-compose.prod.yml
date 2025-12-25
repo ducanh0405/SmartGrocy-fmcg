@@ -1,0 +1,123 @@
+version: '3.8'
+
+services:
+  # Main FMCG Forecasting Pipeline
+  datastorm-pipeline:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: datastorm-pipeline
+    environment:
+      - ENVIRONMENT=production
+      - PYTHONPATH=/app
+      - NEO4J_URI=bolt://neo4j:7687
+      - NEO4J_USER=neo4j
+      - NEO4J_PASSWORD=datastorm2025
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./logs:/app/logs
+      - ./reports:/app/reports
+    depends_on:
+      - neo4j
+    networks:
+      - datastorm-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "from src.config import get_config; print('OK')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Neo4j Graph Database
+  neo4j:
+    image: neo4j:5.15-enterprise
+    container_name: datastorm-neo4j
+    environment:
+      - NEO4J_AUTH=neo4j/datastorm2025
+      - NEO4J_PLUGINS=["graph-data-science"]
+      - NEO4J_dbms_memory_heap_initial__size=2G
+      - NEO4J_dbms_memory_heap_max__size=4G
+      - NEO4J_dbms_memory_pagecache_size=2G
+    ports:
+      - "7474:7474"   # HTTP
+      - "7687:7687"   # Bolt
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+    networks:
+      - datastorm-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "datastorm2025", "MATCH () RETURN count(*) limit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Monitoring and Metrics
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: datastorm-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    networks:
+      - datastorm-network
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+
+  # Grafana Dashboard
+  grafana:
+    image: grafana/grafana:latest
+    container_name: datastorm-grafana
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=datastorm2025
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards
+    networks:
+      - datastorm-network
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+
+  # Automated Pipeline Runner
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: datastorm-scheduler
+    environment:
+      - ENVIRONMENT=production
+      - SCHEDULE_INTERVAL=24h
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./logs:/app/logs
+    networks:
+      - datastorm-network
+    restart: unless-stopped
+    command: ["python", "scripts/automation/run_daily_pipeline.py"]
+
+volumes:
+  neo4j_data:
+    driver: local
+  neo4j_logs:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+
+networks:
+  datastorm-network:
+    driver: bridge

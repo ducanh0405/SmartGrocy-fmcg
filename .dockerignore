@@ -1,0 +1,55 @@
+# Data files (too large for container)
+data/
+*.parquet
+*.csv
+
+# Model files (will be mounted or downloaded)
+models/
+
+# Reports and logs
+reports/
+logs/
+
+# Development files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Git
+.git/
+.gitignore
+
+# Documentation (optional for container)
+docs/
+
+# Testing files
+tests/
+test_*.py
+*_test.py
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+.pytest_cache/
+
+# Jupyter notebooks (if any)
+*.ipynb
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  # Neo4j - Graph Database for FMCG Relationship Analytics (Optimized for 20GB RAM)
+  neo4j:
+    image: neo4j:5.15-community
+    container_name: datastorm_neo4j
+    environment:
+      NEO4J_AUTH: neo4j/datastorm2025
+      NEO4J_PLUGINS: '["graph-data-science", "apoc"]'
+      NEO4J_dbms_memory_heap_initial__size: 2G  # Increased for 20GB system
+      NEO4J_dbms_memory_heap_max__size: 8G  # Increased for performance
+      NEO4J_dbms_memory_pagecache_size: 4G  # Increased for caching
+    ports:
+      - "7474:7474" # HTTP Browser
+      - "7687:7687" # Bolt port (for Python connection)
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+      - neo4j_import:/var/lib/neo4j/import
+    healthcheck:
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "datastorm2025", "MATCH () RETURN count(*) limit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  neo4j_data:
+  neo4j_logs:
+  neo4j_import:

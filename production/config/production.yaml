@@ -1,0 +1,115 @@
+# FMCG Sales Forecasting - Production Configuration
+# Generated: 2025-12-24
+# Version: 1.0.0
+
+environment: production
+version: "1.0.0"
+last_updated: "2025-12-24T21:53:00Z"
+
+# Production Settings
+pipeline:
+  enable_caching: true
+  enable_etl: true
+  enable_neo4j_loading: false  # Disable in production for stability
+  max_memory_gb: 16.0
+  chunk_size: 50000
+  n_jobs: 4
+  verbose_logging: false
+  environment: production
+
+# Quality Thresholds
+quality:
+  min_data_quality_score: 85.0
+  max_missing_percentage: 5.0
+  min_feature_variance: 0.01
+  max_correlation_threshold: 0.95
+
+# Model Configuration
+model:
+  model_type: lightgbm_quantile
+  primary_metric: quantile_loss
+  test_size: 0.2
+  cv_folds: 3
+  quantiles: [0.05, 0.25, 0.5, 0.75, 0.95]
+
+  # LightGBM Parameters (Production Optimized)
+  lgb_params:
+    boosting_type: gbdt
+    objective: quantile
+    metric: quantile
+    num_leaves: 31
+    max_depth: 7
+    learning_rate: 0.05
+    feature_fraction: 0.9
+    bagging_fraction: 0.8
+    bagging_freq: 5
+    min_child_samples: 20
+    seed: 42
+    verbose: -1
+
+# Data Paths (Production)
+data_paths:
+  raw_data_dir: "data/0_raw"
+  processed_dir: "data/1_parquet"
+  cleaned_dir: "data/2_cleaned"
+  features_dir: "data/3_features"
+  predictions_dir: "data/4_predictions"
+  splits_dir: "data/splits"
+
+  # Production Files
+  csv_transactions: "data/fmcg_sales_3years_1M_rows.parquet"
+  transactions_file: "transactions.parquet"
+  cleaned_file: "fmcg_sales_3years_1M_cleaned.parquet"
+  master_table: "master_table_optimized.parquet"
+  production_table: "master_table_optimized.parquet"
+  raw_parquet_file: "fmcg_sales_3years_1M_rows.parquet"
+
+# Database Configuration
+database:
+  neo4j_uri: "bolt://localhost:7687"
+  neo4j_user: "${NEO4J_USER}"
+  neo4j_password: "${NEO4J_PASSWORD}"
+  postgres_host: "localhost"
+  postgres_port: 5432
+  postgres_db: "fmcg_sales"
+  postgres_user: "${POSTGRES_USER}"
+  postgres_password: "${POSTGRES_PASSWORD}"
+
+# Monitoring & Logging
+monitoring:
+  enable_monitoring: true
+  log_level: "INFO"
+  log_file: "production/logs/fmcg_pipeline.log"
+  metrics_file: "production/logs/metrics.json"
+  alert_on_failure: true
+  alert_email: "${ALERT_EMAIL}"
+
+# Performance Optimization
+optimization:
+  memory_optimization: true
+  feature_selection: true
+  parallel_processing: true
+  cache_enabled: true
+  compression_enabled: true
+
+# Deployment Configuration
+deployment:
+  docker_enabled: true
+  kubernetes_enabled: false
+  api_enabled: true
+  batch_processing: true
+  real_time_processing: false
+
+# Security
+security:
+  encrypt_sensitive_data: true
+  audit_logging: true
+  access_control: true
+
+# Validation Rules
+validation:
+  strict_mode: true
+  fail_on_warning: false
+  comprehensive_validation: true
+  performance_validation: true
+  business_logic_validation: true
