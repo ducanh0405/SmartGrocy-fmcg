@@ -65,8 +65,8 @@ class DataPaths(BaseModel):
 
     # Feature data paths
     features_dir: Path = Field(default=Path("data/3_features"), description="Features data directory")
-    master_table: str = Field(default="master_table_optimized.parquet", description="Optimized master table with memory optimization")
-    production_table: str = Field(default="master_table_optimized.parquet", description="Production ready optimized table")
+    master_table: str = Field(default="final_selected_features.parquet", description="Final selected features table after feature selection")
+    production_table: str = Field(default="final_selected_features.parquet", description="Production ready final features table")
     sample_file: str = Field(default="master_table_sample.csv", description="Sample data for inspection")
 
     # Model paths

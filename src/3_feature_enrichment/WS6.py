@@ -1,1008 +1,785 @@
 """
-WS6: Feature Selection & Scaling
+WS8: Advanced Features Workstream
 
-This module performs feature selection to reduce dimensionality and applies appropriate scaling
-for different model types in FMCG sales forecasting.
+Combines external data integration and ensemble modeling for top-tier performance.
 
-WORKSTREAM 6: Feature Selection & Scaling
-Expected output: 60-70 features (reduced from ~100)
+WORKSTREAM 8: Advanced Features
+Expected output: 25-35 advanced features
+
+Features Created:
+- Weather features (temperature, precipitation, humidity)
+- Holiday/event indicators and impacts
+- Economic indicators and cycles
+- External factor interactions
+- Ensemble predictions from multiple models
+- Multi-feature-set model combinations
+
+Time Complexity: O(N log N) - Ensemble training + external data processing
+Space Complexity: O(N) - Model storage + external features
 """
 
 from typing import List, Dict, Any, Optional, Tuple
 import pandas as pd
 import numpy as np
 from pathlib import Path
-import warnings
-import json
 from datetime import datetime
+import warnings
 import joblib
 
-# Scikit-learn imports
-from sklearn.feature_selection import VarianceThreshold, mutual_info_regression
-from sklearn.preprocessing import RobustScaler
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.inspection import permutation_importance
+from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor, StackingRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import train_test_split
-from scipy.stats import spearmanr
+from sklearn.metrics import mean_absolute_percentage_error
+from pydantic import BaseModel, Field
 
-warnings.filterwarnings('ignore')
-
-# Import proper base classes
 try:
     from .core.base import BaseWorkstream, FeatureValidator
 except ImportError:
-    # Fallback for direct execution
+    # Fallback for direct execution (e.g., loaded via importlib in pipeline_orchestrator.py)
     from core.base import BaseWorkstream, FeatureValidator
-    """Base class for feature engineering workstreams."""
 
-    def __init__(self, name: str, priority: int, description: str):
-        self.name = name
-        self.priority = priority
-        self.description = description
-        self.created_features: List[str] = []
-        self.execution_time = 0.0
-        self.start_time: Optional[datetime] = None
-
-    def _log(self, message: str, level: str = 'INFO') -> None:
-        """Log messages with timestamp and workstream name."""
-        timestamp = datetime.now().strftime('%H:%M:%S')
-        print(f"[{timestamp}] {self.name} [{level}] {message}")
-
-    def validate(self, df: pd.DataFrame) -> Dict[str, Any]:
-        """Validate created features - to be implemented by subclasses."""
-        raise NotImplementedError
+warnings.filterwarnings('ignore')
 
 
-class FeatureValidator:
-    """Feature validation utilities."""
+class WS8Config(BaseModel):
+    """Configuration schema for WS8 Advanced Features.
+
+    Notes:
+        - External datasets should be provided as Parquet to avoid CSV intermediates.
+        - Ensemble training inside feature engineering is disabled by default to
+          prevent leakage and heavy computation in the pipeline.
+
+    Attributes:
+        external_data_path: Directory containing external datasets
+        weather_parquet: Parquet file name for weather data (must include 'date' column)
+        holidays_parquet: Parquet file name for holidays data (must include 'date' column)
+        economic_parquet: Parquet file name for economic indicators (must include 'date' column)
+        vn_holidays_yaml: YAML file (optional) containing Vietnam holiday calendar mappings
+        enable_ensemble_features: Whether to train ensemble models and create prediction features
+        synthetic_external_deterministic: Whether synthetic external features are deterministic (recommended)
+        tet_window_days: Window around Tết date for "season" features when calendar is available
+    """
+    external_data_path: str = Field(default="data/external")
+    weather_parquet: str = Field(default="weather_data.parquet")
+    holidays_parquet: str = Field(default="holidays_events.parquet")
+    economic_parquet: str = Field(default="economic_indicators.parquet")
+    vn_holidays_yaml: str = Field(default="configs/vn_holidays.yaml")
+    enable_ensemble_features: bool = Field(default=False)
+    synthetic_external_deterministic: bool = Field(default=True)
+    tet_window_days: int = Field(default=30)
+
+
+class _VNHolidayCalendar:
+    """Vietnam holiday calendar helper (optional, file-driven).
+
+    Supports loading a curated holiday calendar from YAML. If not present,
+    falls back to a fixed-date set of Vietnam-relevant holidays (no lunar conversion).
+    """
+
+    def __init__(self, yaml_path: Path):
+        self.yaml_path = yaml_path
+        self._calendar_df: Optional[pd.DataFrame] = None
+
+    def load(self) -> Optional[pd.DataFrame]:
+        """Load holiday calendar from YAML into a DataFrame.
+
+        Returns:
+            DataFrame with columns: date, holiday_name, holiday_type (optional),
+            or None if YAML not found / not readable.
+        """
+        if not self.yaml_path.exists():
+            return None
+
+        try:
+            import yaml  # type: ignore
+        except Exception:
+            # PyYAML may not be installed; treat as optional.
+            return None
+
+        try:
+            raw = yaml.safe_load(self.yaml_path.read_text(encoding="utf-8"))
+            if not isinstance(raw, dict):
+                return None
+
+            rows: list[dict[str, Any]] = []
+            # Expected format:
+            # years:
+            #   "2024":
+            #     - { date: "2024-02-10", name: "Tet" }
+            years = raw.get("years", {})
+            if not isinstance(years, dict):
+                return None
+
+            for year_str, items in years.items():
+                if not isinstance(items, list):
+                    continue
+                for item in items:
+                    if not isinstance(item, dict):
+                        continue
+                    date_str = item.get("date")
+                    name = item.get("name", "holiday")
+                    htype = item.get("type", "vn")
+                    if not date_str:
+                        continue
+                    rows.append({"date": date_str, "holiday_name": name, "holiday_type": htype})
+
+            if not rows:
+                return None
+
+            df = pd.DataFrame(rows)
+            df["date"] = pd.to_datetime(df["date"])
+            df = df.dropna(subset=["date"]).sort_values("date").reset_index(drop=True)
+            self._calendar_df = df
+            return df
+        except Exception:
+            return None
 
     @staticmethod
-    def check_missing_values(df: pd.DataFrame, features: List[str]) -> Dict[str, Any]:
-        """Check missing values in features."""
-        missing_counts = df[features].isnull().sum()
-        total_missing = missing_counts.sum()
-        missing_pct = total_missing / len(df) if len(df) > 0 else 0
-
-        return {
-            'total_missing': int(total_missing),
-            'missing_percentage': float(missing_pct),
-            'features_with_missing': missing_counts[missing_counts > 0].to_dict(),
-            'status': 'pass' if missing_pct < 0.05 else 'fail'
-        }
-
-    @staticmethod
-    def check_variance(df: pd.DataFrame, features: List[str]) -> Dict[str, Any]:
-        """Check feature variance."""
-        # Only check variance for numeric columns
-        numeric_features = [col for col in features if pd.api.types.is_numeric_dtype(df[col])]
-        if not numeric_features:
-            return {
-                'zero_variance_features': [],
-                'status': 'pass'
-            }
-
-        variances = df[numeric_features].var()
-        zero_variance = variances[variances == 0].index.tolist()
-
-        return {
-            'zero_variance_features': zero_variance,
-            'status': 'pass' if len(zero_variance) == 0 else 'fail'
-        }
+    def fixed_date_holidays(dates: pd.Series) -> pd.DataFrame:
+        """Create a fixed-date Vietnam-relevant holiday table for the year range in dates."""
+        years = pd.Index(dates.dt.year.unique()).sort_values()
+        rows: list[dict[str, Any]] = []
+        fixed = [
+            (1, 1, "NewYear", "global"),
+            (4, 30, "ReunificationDay", "vn"),
+            (5, 1, "LaborDay", "global"),
+            (9, 2, "NationalDay", "vn"),
+            (3, 8, "WomensDay", "global"),
+            (12, 25, "Christmas", "global"),
+            (10, 20, "VietnameseWomensDay", "vn"),
+        ]
+        for y in years.tolist():
+            for m, d, name, htype in fixed:
+                rows.append({"date": pd.Timestamp(int(y), m, d), "holiday_name": name, "holiday_type": htype})
+        return pd.DataFrame(rows).sort_values("date").reset_index(drop=True)
 
 
-class SelectionWorkstream(BaseWorkstream):
-    """Feature selection and scaling workstream."""
+class WS8AdvancedFeatures(BaseWorkstream):
+    """
+    WS8: Advanced Features Workstream.
 
-    def __init__(self):
+    Combines external data integration and ensemble modeling for top-tier predictive performance.
+    Includes weather patterns, holiday effects, economic indicators, and multi-model ensembles.
+
+    Features Created:
+    - Weather-based demand patterns (temperature, precipitation, humidity)
+    - Holiday and event impacts with timing features
+    - Economic cycles and consumer confidence indicators
+    - External factor interactions (weather × sales, holiday × price)
+    - Ensemble predictions from multiple model types and feature sets
+    - Stacking ensemble for final predictions
+
+    Time Complexity: O(N log N) - Ensemble training and external data processing
+    Space Complexity: O(N) - Model storage and external feature columns
+    """
+
+    def __init__(
+        self,
+        config: Optional[WS8Config] = None,
+        model_save_path: str = "models/ensemble",
+    ):
         super().__init__(
-            name='WS6_Selection',
-            priority=6,
-            description='Feature selection and scaling for model optimization'
+            name="WS8_AdvancedFeatures",
+            priority=8,
+            description="Advanced features combining external data and ensemble modeling"
         )
+        self.config = config or WS8Config()
+        self.external_data_path = Path(self.config.external_data_path)
+        self.model_save_path = Path(model_save_path)
+        self.model_save_path.mkdir(parents=True, exist_ok=True)
 
-        # Optimized feature selection parameters for 12 cores and maximum speed
-        self.selection_config = {
-            'correlation_threshold': 0.02,  # Even more selective
-            'variance_threshold': 0.01,    # More selective (was 0.005)
-            'mutual_info_top_k': 40,       # Reduced (was 60)
-            'permutation_importance_threshold': 0.01,  # More selective (was 0.005)
-            'max_features': 35,            # Even more aggressive reduction
-            'sample_size': 75000,          # Increased for better accuracy
-            'rf_estimators': 30,           # Reduced for speed (was 50)
-            'correlation_sample_size': 150000,  # Increased for better correlation analysis
-            'parallel_jobs': 12,           # Use all cores
-            'memory_efficient': True,      # Enable memory optimization
-            'fast_mode': True              # Enable speed optimizations
+        # External data
+        self.external_datasets = {}
+        self.vn_calendar = _VNHolidayCalendar(Path(self.config.vn_holidays_yaml))
+        self._load_external_data()
+
+        # Ensemble modeling
+        self.ensemble_models = {}
+        self.scalers = {}
+
+        # Ensemble configuration
+        self.ensemble_config = {
+            'temporal_features': ['lag', 'ewm', 'rolling', 'cyclical'],
+            'promotional_features': ['discount', 'promo', 'price_'],
+            'graph_features': ['cross_sell', 'similarity', 'transfer'],
+            'external_features': ['weather', 'holiday', 'temperature', 'rain'],
+            'base_models': ['rf', 'gbm', 'linear'],
+            'meta_model': 'linear'
         }
 
-        # Results storage
-        self.selected_features: List[str] = []
-        self.scaler = None
-        self.feature_metadata: Dict[str, Any] = {}
-        self.feature_importance_df: Optional[pd.DataFrame] = None
+    def _load_external_data(self) -> None:
+        """Load available external datasets."""
+        try:
+            # Prefer Parquet to avoid CSV intermediates. CSV remains as a legacy fallback.
+            weather_parquet = self.external_data_path / self.config.weather_parquet
+            weather_csv = self.external_data_path / "weather_data.csv"
+            if weather_parquet.exists():
+                self.external_datasets["weather"] = pd.read_parquet(weather_parquet)
+                self._log(f"Loaded weather data (parquet): {len(self.external_datasets['weather'])} records")
+            elif weather_csv.exists():
+                self.external_datasets["weather"] = pd.read_csv(weather_csv)
+                self._log(f"Loaded weather data (csv fallback): {len(self.external_datasets['weather'])} records")
+            else:
+                self._log("Weather data not found - will create synthetic weather features", "WARNING")
+
+            holidays_parquet = self.external_data_path / self.config.holidays_parquet
+            holidays_csv = self.external_data_path / "holidays_events.csv"
+            if holidays_parquet.exists():
+                self.external_datasets["holidays"] = pd.read_parquet(holidays_parquet)
+                self._log(f"Loaded holidays data (parquet): {len(self.external_datasets['holidays'])} records")
+            elif holidays_csv.exists():
+                self.external_datasets["holidays"] = pd.read_csv(holidays_csv)
+                self._log(f"Loaded holidays data (csv fallback): {len(self.external_datasets['holidays'])} records")
+            else:
+                self._log("Holidays data not found - will use Vietnam + basic holiday features", "WARNING")
+
+            economic_parquet = self.external_data_path / self.config.economic_parquet
+            economic_csv = self.external_data_path / "economic_indicators.csv"
+            if economic_parquet.exists():
+                self.external_datasets["economic"] = pd.read_parquet(economic_parquet)
+                self._log(f"Loaded economic data (parquet): {len(self.external_datasets['economic'])} records")
+            elif economic_csv.exists():
+                self.external_datasets["economic"] = pd.read_csv(economic_csv)
+                self._log(f"Loaded economic data (csv fallback): {len(self.external_datasets['economic'])} records")
+            else:
+                self._log("Economic data not found - will create synthetic economic features", "WARNING")
+
+        except Exception as e:
+            self._log(f"Error loading external data: {e}", 'ERROR')
+            self.external_datasets = {}
 
     def execute(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Execute method for pipeline orchestrator compatibility."""
-        return self.process(df)
+        """Execute advanced features pipeline combining external data and ensemble modeling.
 
-    def process(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Perform feature selection and scaling."""
+        Args:
+            df: Input dataframe with required columns
+
+        Returns:
+            DataFrame with advanced features added
+        """
         self.start_time = datetime.now()
-        df = df.copy()
 
-        self._log("Starting feature selection and scaling...")
-        self._log(f"Input shape: {df.shape[0]:,} rows x {df.shape[1]} columns")
+        try:
+            self._log(f"Starting WS8 advanced features integration...")
+            self._log(f"Input shape: {df.shape[0]:,} rows × {df.shape[1]} columns")
 
-        # Validate input data
-        required_cols = ['units_sold']
-        missing_cols = [col for col in required_cols if col not in df.columns]
-        if missing_cols:
-            raise ValueError(f"Missing required columns: {missing_cols}")
+            # Validate input
+            self._validate_input(df)
 
-        # Convert date column to datetime if it exists
-        if 'date' in df.columns:
+            # Create external data features
+            df = self._create_weather_features(df)
+            df = self._create_holiday_features(df)
+            df = self._create_economic_features(df)
+            df = self._create_external_interactions(df)
+
+            # Create ensemble modeling features (optional)
+            if self.config.enable_ensemble_features:
+                df = self._create_ensemble_features(df)
+
+            # Handle missing values
+            self._handle_missing_values(df)
+
+            # Calculate execution time
+            self.execution_time = (datetime.now() - self.start_time).total_seconds()
+
+            self._log(f"Created {len(self.created_features)} advanced features")
+            self._log(f"Final shape: {df.shape[0]:,} rows × {df.shape[1]} columns")
+            self._log(f"Execution time: {self.execution_time:.2f} seconds")
+
+            return df
+
+        except Exception as e:
+            self._log(f"Error in WS8 execution: {e}", 'ERROR')
+            raise
+
+    def _validate_input(self, df: pd.DataFrame) -> None:
+        """Validate input dataframe."""
+        if 'date' not in df.columns:
+            raise ValueError("Date column required for advanced features")
+        if 'units_sold' not in df.columns:
+            raise ValueError("units_sold column required for ensemble modeling")
+
+    def _create_weather_features(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Create weather-based features."""
+        self._log("Creating weather-based features...")
+
+        if 'weather' in self.external_datasets:
+            # Real weather data integration
+            weather_df = self.external_datasets['weather'].copy()
+            weather_df['date'] = pd.to_datetime(weather_df['date'])
             df['date'] = pd.to_datetime(df['date'])
 
-        # 1. Group features by type (only numeric features)
-        feature_groups = self._group_features(df)
-
-        # 2. Feature selection
-        self.selected_features = self._select_features(df)
-
-        # 3. Feature scaling
-        df_scaled = self._scale_features(df)
-
-        # 4. Generate metadata and reports
-        self._generate_metadata(df_scaled, feature_groups)
-
-        self.execution_time = (datetime.now() - self.start_time).total_seconds()
-        self._log(f"Selected {len(self.selected_features)} features")
-        self._log(f"Execution time: {self.execution_time:.2f} seconds")
-
-        # Save results
-        save_success = self.save_results(df_scaled)
-        if save_success:
-            self._log(" Feature selection results saved successfully")
+            weather_cols = [col for col in weather_df.columns if col != 'date']
+            df = df.merge(weather_df, on='date', how='left')
+            self.created_features.extend(weather_cols)
         else:
-            self._log(" Failed to save feature selection results")
+            # Synthetic weather features
+            day_of_year = df['date'].dt.dayofyear
+            # Deterministic seasonal patterns by default (avoid randomness)
+            df['temperature'] = 20 + 10 * np.sin(2 * np.pi * (day_of_year - 80) / 365)
+            df['temperature_rolling_3d'] = df.groupby(['store_id', 'sku_id'])['temperature'].transform(lambda x: x.rolling(3, min_periods=1).mean())
+            df['temperature_change'] = df.groupby(['store_id', 'sku_id'])['temperature'].diff().fillna(0)
 
-        return df_scaled
+            df['precipitation_mm'] = np.maximum(0, 5 + 8 * np.sin(2 * np.pi * (day_of_year - 180) / 365))
+            df['precipitation_mm'] = df['precipitation_mm'].fillna(0.0)
+            df['is_rainy_day'] = (df['precipitation_mm'] > 5).astype(np.int8)
+            # Use nullable-safe bins: labels=False gives 0..n-1; fill NA with 0 then int8
+            df['rain_intensity'] = (
+                pd.cut(df['precipitation_mm'], bins=[0, 1, 5, 10, 50], labels=False, include_lowest=True)
+                .fillna(0)
+                .astype(np.int8)
+            )
 
-    def _group_features(self, df: pd.DataFrame) -> Dict[str, List[str]]:
-        """Group features by type for organized processing."""
-        self._log("Grouping features by type...")
+            base_humidity = 60 + 20 * np.sin(2 * np.pi * day_of_year / 365)
+            df['humidity_pct'] = np.clip(base_humidity + df['precipitation_mm'] * 2, 0, 100)
 
-        feature_columns = [col for col in df.columns if col != 'units_sold']
+            df['weather_discomfort_index'] = df['temperature'] * (df['humidity_pct'] / 100) * (1 + df['is_rainy_day'])
+            df['weather_sales_modifier'] = (
+                -0.1 * df['is_rainy_day'] +
+                0.05 * (df['temperature'] > 25).astype(int) +
+                -0.03 * (df['temperature'] < 10).astype(int)
+            )
 
-        feature_groups = {
-            'temporal': [col for col in feature_columns if any(
-                x in col for x in ['lag', 'rolling', 'trend', 'momentum', 'seasonal', 'sin', 'cos']
-            )],
+            weather_features = [
+                'temperature', 'temperature_rolling_3d', 'temperature_change',
+                'precipitation_mm', 'is_rainy_day', 'rain_intensity', 'humidity_pct',
+                'weather_discomfort_index', 'weather_sales_modifier'
+            ]
+            self.created_features.extend(weather_features)
 
-            'aggregated': [col for col in feature_columns if any(
-                x in col for x in ['store_', 'category_', 'sku_', 'avg_', 'std_', 'min_', 'max_']
-            )],
+        self._log(f"Created weather features: {len([f for f in self.created_features if 'weather' in f or 'temp' in f or 'rain' in f or 'humid' in f])}")
+        return df
 
-            'exogenous': [col for col in feature_columns if any(
-                x in col for x in ['stock', 'holiday', 'season', 'calendar', 'is_', 'city_', 'country_']
-            )],
+    def _create_holiday_features(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Create holiday and event-based features."""
+        self._log("Creating holiday and event features...")
 
-            'promotional': [col for col in feature_columns if any(
-                x in col for x in ['discount', 'price', 'promo', 'budget_', 'effective_']
-            )],
+        if 'holidays' in self.external_datasets:
+            # Real holiday data integration
+            holidays_df = self.external_datasets['holidays'].copy()
+            holidays_df['date'] = pd.to_datetime(holidays_df['date'])
+            df['date'] = pd.to_datetime(df['date'])
 
-            'interaction': [col for col in feature_columns if any(
-                x in col for x in ['interaction', 'squared', 'ratio', 'product_', 'ratio_']
-            )]
-        }
+            holiday_cols = [col for col in holidays_df.columns if col != 'date']
+            df = df.merge(holidays_df, on='date', how='left')
+            self.created_features.extend(holiday_cols)
+        else:
+            # Vietnam-aware holiday features:
+            # 1) Load curated lunar/floating holidays from YAML when available
+            df["date"] = pd.to_datetime(df["date"])
+            vn_calendar_df = self.vn_calendar.load()
+            if vn_calendar_df is None:
+                vn_calendar_df = _VNHolidayCalendar.fixed_date_holidays(df["date"])
 
-        # Log feature group sizes
-        for group_name, features in feature_groups.items():
-            self._log(f"  {group_name}: {len(features)} features")
+            vn_calendar_df = vn_calendar_df.copy()
+            vn_calendar_df["date"] = pd.to_datetime(vn_calendar_df["date"])
+            vn_calendar_df = vn_calendar_df.dropna(subset=["date"]).sort_values("date")
 
-        return feature_groups
+            holiday_dates = vn_calendar_df["date"].drop_duplicates().sort_values().to_numpy()
+            date_values = df["date"].to_numpy()
 
-    def _clean_and_prepare_features(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Clean features: remove over-scaled and redundant features, keep important ones."""
-        self._log("Cleaning and preparing features...")
+            # Core flags
+            df["is_vn_holiday"] = np.isin(date_values, holiday_dates).astype(np.int8)
+            df["is_holiday_weekend"] = ((df["is_vn_holiday"] == 1) | (df["date"].dt.dayofweek >= 5)).astype(np.int8)
 
-        original_cols = df.columns.tolist()
-        self._log(f"Input features: {len(original_cols)}")
+            # Days to next / since last holiday (vectorized via searchsorted)
+            idx_next = np.searchsorted(holiday_dates, date_values, side="left")
+            next_dates = np.where(idx_next < len(holiday_dates), holiday_dates[idx_next], np.datetime64("NaT"))
+            prev_idx = np.clip(idx_next - 1, 0, len(holiday_dates) - 1)
+            prev_dates = holiday_dates[prev_idx]
 
-        # 1. Remove over-scaled features (scaled more than once) - CRITICAL FIX
-        over_scaled = [col for col in df.columns if col.count('_scaled') > 1]
-        if over_scaled:
-            df = df.drop(columns=over_scaled)
-            self._log(f" Removed {len(over_scaled)} over-scaled features")
+            days_to = (next_dates - date_values).astype("timedelta64[D]").astype(np.int32)
+            days_since = (date_values - prev_dates).astype("timedelta64[D]").astype(np.int32)
 
-        # 2. Remove redundant/specific features but keep important temporal features
-        redundant_features = [
-            'best_store_for_product_STORE0013',  # Too specific
-            'best_store_for_product_STORE0011',  # Too specific
-            'is_high_demand',  # Potentially redundant with target
-        ]
-        # Don't remove lag and rolling features - they're critical for temporal modeling
-        important_features = ['lag', 'rolling', 'trend', 'momentum']
-        redundant_features = [col for col in redundant_features
-                            if col in df.columns and not any(imp in col for imp in important_features)]
+            # Clamp to a reasonable window for modeling stability
+            df["days_to_holiday"] = np.clip(days_to, 0, 60)
+            df["days_since_holiday"] = np.clip(days_since, 0, 60)
 
-        if redundant_features:
-            df = df.drop(columns=redundant_features)
-            self._log(f" Removed {len(redundant_features)} redundant features")
+            # Tết season features if Tet is present in calendar
+            tet_mask = vn_calendar_df["holiday_name"].astype(str).str.lower().str.contains("tet")
+            tet_dates = vn_calendar_df.loc[tet_mask, "date"].drop_duplicates().sort_values().to_numpy()
+            if len(tet_dates) > 0:
+                idx_tet = np.searchsorted(tet_dates, date_values, side="left")
+                next_tet = np.where(idx_tet < len(tet_dates), tet_dates[idx_tet], np.datetime64("NaT"))
+                prev_tet = tet_dates[np.clip(idx_tet - 1, 0, len(tet_dates) - 1)]
+                df["days_to_tet"] = np.clip((next_tet - date_values).astype("timedelta64[D]").astype(np.int32), 0, 365)
+                df["days_since_tet"] = np.clip((date_values - prev_tet).astype("timedelta64[D]").astype(np.int32), 0, 365)
+                df["is_tet_window"] = ((df["days_to_tet"] <= self.config.tet_window_days) | (df["days_since_tet"] <= 7)).astype(np.int8)
+            else:
+                df["days_to_tet"] = 365
+                df["days_since_tet"] = 365
+                df["is_tet_window"] = 0
 
-        # 3. Keep expanding features unless proven leaky (correlation > 0.98)
-        expanding_features = [col for col in df.columns if 'expanding' in col.lower()]
-        leaky_features = []
+            # Impact level: prioritize holiday day, then near-holiday window, then weekend
+            df["holiday_impact_level"] = (
+                3 * (df["is_vn_holiday"] == 1).astype(np.int8)
+                + 2 * ((df["days_to_holiday"] <= 3) & (df["days_to_holiday"] > 0)).astype(np.int8)
+                + 1 * ((df["days_since_holiday"] <= 3) & (df["days_since_holiday"] > 0)).astype(np.int8)
+                + 1 * (df["is_tet_window"] == 1).astype(np.int8)
+            )
 
-        if expanding_features:
-            for col in expanding_features:
-                try:
-                    # Only remove if extremely high correlation (definite leakage)
-                    corr = abs(df[col].corr(df['units_sold']))
-                    if corr > 0.98:  # Very high threshold
-                        leaky_features.append(col)
-                        self._log(f" Confirmed data leakage: {col} (corr={corr:.3f})")
-                    else:
-                        self._log(f" Keeping expanding feature: {col} (corr={corr:.3f})")
-                except:
-                    pass
+            holiday_features = [
+                "is_vn_holiday",
+                "is_holiday_weekend",
+                "days_to_holiday",
+                "days_since_holiday",
+                "holiday_impact_level",
+                "days_to_tet",
+                "days_since_tet",
+                "is_tet_window",
+            ]
+            self.created_features.extend(holiday_features)
 
-            if leaky_features:
-                df = df.drop(columns=leaky_features)
-                self._log(f" Removed {len(leaky_features)} confirmed leaky features")
+        self._log(f"Created holiday features: {len([f for f in self.created_features if 'holiday' in f])}")
+        return df
 
-        final_cols = df.columns.tolist()
-        removed_count = len(original_cols) - len(final_cols)
-        self._log(f"Feature cleaning complete: {len(final_cols)} features remaining (removed {removed_count})")
+    def _create_economic_features(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Create economic indicator features."""
+        self._log("Creating economic indicator features...")
+
+        if 'economic' in self.external_datasets:
+            # Real economic data integration
+            economic_df = self.external_datasets['economic'].copy()
+            economic_df['date'] = pd.to_datetime(economic_df['date'])
+            df['date'] = pd.to_datetime(df['date'])
+
+            economic_cols = [col for col in economic_df.columns if col != 'date']
+            df = df.merge(economic_df, on='date', how='left')
+            self.created_features.extend(economic_cols)
+
+        else:
+            # Synthetic economic indicators
+            df['month'] = df['date'].dt.month
+            df['year'] = df['date'].dt.year
+
+            # Deterministic seasonal economic proxy
+            df['economic_cycle_index'] = 100 + 5 * np.sin(2 * np.pi * df['month'] / 12)
+            months_since_start = (df['year'] - df['year'].min()) * 12 + df['month']
+            df['inflation_proxy'] = 100 * (1 + months_since_start * 0.002)
+            df['consumer_confidence'] = 75 + 10 * np.sin(2 * np.pi * (df['month'] - 6) / 12)
+
+            economic_features = [
+                'economic_cycle_index', 'inflation_proxy', 'consumer_confidence'
+            ]
+            self.created_features.extend(economic_features)
+
+        self._log(f"Created economic features: {len([f for f in self.created_features if 'economic' in f or 'inflation' in f or 'consumer' in f])}")
+        return df
+
+    def _create_external_interactions(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Create interactions between external factors and sales."""
+        self._log("Creating external factor interactions...")
+
+        interaction_features = []
+
+        # Weather × Product interactions
+        if 'temperature' in df.columns and 'category' in df.columns:
+            df['weather_category_interaction'] = df['temperature'] * df['category'].astype('category').cat.codes
+            interaction_features.append('weather_category_interaction')
+
+        # Holiday × Price interactions
+        if 'is_holiday' in df.columns and 'list_price' in df.columns:
+            df['holiday_price_premium'] = df['is_holiday'] * df['list_price']
+            interaction_features.append('holiday_price_premium')
+
+        # Economic × Demand interactions
+        if 'economic_cycle_index' in df.columns and 'units_sold' in df.columns:
+            df['economic_demand_interaction'] = df['economic_cycle_index'] * np.log1p(df['units_sold'])
+            interaction_features.append('economic_demand_interaction')
+
+        # Weather × Promotion interactions
+        if 'weather_discomfort_index' in df.columns and 'discount_depth' in df.columns:
+            df['weather_promo_effectiveness'] = df['weather_discomfort_index'] * df['discount_depth']
+            interaction_features.append('weather_promo_effectiveness')
+
+        self.created_features.extend(interaction_features)
+        self._log(f"Created external interactions: {len(interaction_features)}")
 
         return df
 
-    def _select_features(self, df: pd.DataFrame) -> List[str]:
-        """Apply multiple feature selection methods and combine results (optimized for speed)."""
-        self._log("Applying feature selection methods...")
+    def _create_ensemble_features(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Create ensemble modeling features."""
+        self._log("Creating ensemble modeling features...")
 
-        # Clean features first
-        df_clean = self._clean_and_prepare_features(df)
+        # Create feature sets for ensemble
+        feature_sets = self._create_feature_sets(df)
 
-        # Identify ID columns to keep (but not scale)
-        id_columns = []
-        if 'date' in df_clean.columns:
-            id_columns.append('date')
-        if 'store_id' in df_clean.columns:
-            id_columns.append('store_id')
-        if 'sku_id' in df_clean.columns:
-            id_columns.append('sku_id')
-        if 'category' in df_clean.columns:
-            id_columns.append('category')
+        # Train base models on different feature sets
+        self._train_base_models(df, feature_sets)
 
-        # Preserve essential temporal features for temporal modeling
-        essential_temporal_features = []
-        temporal_feature_names = ['month', 'quarter', 'day_of_week', 'week_of_year', 'is_weekend',
-                                'is_weekday', 'is_monday', 'is_friday', 'is_month_start', 'is_month_end',
-                                'is_quarter_start', 'is_quarter_end', 'is_year_start', 'is_year_end',
-                                'days_to_month_end', 'days_to_quarter_end', 'month_progress', 'quarter_progress']
-        for feat in temporal_feature_names:
-            if feat in df_clean.columns:
-                essential_temporal_features.append(feat)
+        # Create stacking ensemble
+        self._create_stacking_ensemble(df, feature_sets)
 
-        self._log(f"Preserving {len(essential_temporal_features)} essential temporal features: {essential_temporal_features[:5]}...")
-        id_columns.extend(essential_temporal_features)
+        # Generate ensemble predictions
+        df = self._generate_ensemble_predictions(df)
 
-        # Only consider numeric columns for feature selection (exclude IDs)
-        feature_columns = [col for col in df_clean.columns
-                          if col != 'units_sold' and
-                          col not in id_columns and
-                          pd.api.types.is_numeric_dtype(df_clean[col]) and
-                          not pd.api.types.is_datetime64_any_dtype(df_clean[col])]
+        return df
 
-        self._log(f"Considering {len(feature_columns)} numeric features for selection")
-        self._log(f"ID columns preserved: {id_columns}")
+    def _create_feature_sets(self, df: pd.DataFrame) -> Dict[str, List[str]]:
+        """Create diverse feature sets for ensemble."""
+        feature_sets = {}
 
-        # PRE-FILTER: Quick variance and correlation check to reduce feature count
-        self._log("  Pre-filtering features for speed...")
-        quick_candidates = self._quick_prefilter(df_clean, feature_columns)
-        self._log(f"  Pre-filtered to {len(quick_candidates)} candidate features")
+        # Temporal feature set
+        temporal_features = [col for col in df.columns
+                           if any(keyword in col for keyword in self.ensemble_config['temporal_features'])]
+        feature_sets['temporal'] = temporal_features[:50]
 
-        # Method 1: Correlation-based selection (on pre-filtered set)
-        selected_by_correlation = self._correlation_selection(df_clean, quick_candidates)
+        # Promotional feature set
+        promo_features = [col for col in df.columns
+                         if any(keyword in col for keyword in self.ensemble_config['promotional_features'])]
+        feature_sets['promotional'] = promo_features[:50]
 
-        # Method 2: Variance-based selection (fast, on all)
-        selected_by_variance = self._variance_selection(df_clean, feature_columns)
+        # Graph features (if available)
+        graph_features = [col for col in df.columns
+                         if any(keyword in col for keyword in self.ensemble_config['graph_features'])]
+        if graph_features:
+            feature_sets['graph'] = graph_features[:30]
 
-        # Method 3: Mutual information (expensive, on pre-filtered)
-        selected_by_mi = self._mutual_info_selection(df_clean, quick_candidates[:50])  # Top 50 only
+        # External features
+        external_features = [col for col in df.columns
+                           if any(keyword in col for keyword in self.ensemble_config['external_features'])]
+        if external_features:
+            feature_sets['external'] = external_features[:30]
 
-        # Method 4: Permutation importance (expensive, on pre-filtered)
-        selected_by_importance = self._permutation_importance_selection(df_clean, quick_candidates[:50])  # Top 50 only
+        # Combined feature set
+        all_features = []
+        for feature_list in feature_sets.values():
+            all_features.extend(feature_list)
+        feature_sets['combined'] = list(set(all_features))[:80]
 
-        # Combine all selections (union)
-        all_selected = list(set(
-            selected_by_correlation +
-            selected_by_variance +
-            selected_by_mi +
-            selected_by_importance
-        ))
+        return feature_sets
 
-        # Add back ID columns (they won't be scaled)
-        all_selected.extend(id_columns)
+    def _train_base_models(self, df: pd.DataFrame, feature_sets: Dict[str, List[str]]) -> None:
+        """Train base models on different feature sets."""
+        target = 'units_sold'
+        df_clean = df.dropna(subset=[target])
 
-        # Cap at maximum features (but keep IDs)
-        max_features = self.selection_config['max_features']
-        if len(all_selected) > max_features + len(id_columns):
-            # Keep all ID columns, select top features
-            feature_part = [f for f in all_selected if f not in id_columns]
-            if len(feature_part) > max_features:
-                feature_part = self._rank_and_select_top_features(df_clean, feature_part)
-            all_selected = feature_part + id_columns
-
-        self._log(f"Selected {len(all_selected)} features total ({len(all_selected) - len(id_columns)} ML features + {len(id_columns)} ID columns)")
-
-        return all_selected
-
-    def select_features_consistently(self, df: pd.DataFrame, variance_threshold: float = 0.01,
-                                   correlation_threshold: float = 0.85,
-                                   save_selected_features: bool = True) -> pd.DataFrame:
-        """
-        Feature selection with saved feature list for consistency across runs.
-
-        Args:
-            df: Input DataFrame with features
-            variance_threshold: Minimum variance threshold
-            correlation_threshold: Maximum correlation threshold for feature removal
-            save_selected_features: Whether to save selected features for future runs
-
-        Returns:
-            DataFrame with selected features only
-        """
-        self._log("Performing deterministic feature selection...")
-
-        # Check for previously selected features
-        feature_list_path = Path('data/3_features/selected_features.json')
-
-        if feature_list_path.exists():
-            self._log(" Loading previously selected features...")
-            try:
-                with open(feature_list_path, 'r') as f:
-                    saved_features = json.load(f)
-                    selected_features = saved_features['features']
-
-                # Filter to available features
-                available_features = [f for f in selected_features if f in df.columns]
-                missing_features = [f for f in selected_features if f not in df.columns]
-
-                if missing_features:
-                    self._log(f"  {len(missing_features)} previously selected features not found in current data")
-                    self._log(f"   Missing: {missing_features[:5]}...")
-
-                self._log(f" Using {len(available_features)} previously selected features")
-                return df[available_features]
-
-            except Exception as e:
-                self._log(f"  Error loading saved features: {e}")
-                self._log("   Performing new feature selection...")
-
-        # First-time selection
-        self._log(" Performing feature selection (first time)...")
-
-        # Get all features (excluding target and ID columns)
-        id_columns = ['date', 'store_id', 'sku_id']
-        all_features = [col for col in df.columns
-                       if col not in (id_columns + ['units_sold']) and
-                       pd.api.types.is_numeric_dtype(df[col])]
-
-        self._log(f"Starting with {len(all_features)} numeric features")
-
-        # Step 1: Variance filtering
-        if variance_threshold > 0:
-            variances = df[all_features].var()
-            selected_features = variances[variances > variance_threshold].index.tolist()
-            removed_count = len(all_features) - len(selected_features)
-            self._log(f"   Variance filter: removed {removed_count} features (threshold: {variance_threshold})")
-        else:
-            selected_features = all_features
-
-        # Step 2: Correlation filtering (remove highly correlated features)
-        # Use extremely strict threshold to minimize multicollinearity
-        correlation_threshold = min(correlation_threshold, 0.5)  # Extremely strict threshold
-        if correlation_threshold < 1.0 and len(selected_features) > 1:
-            # Calculate correlation matrix
-            from src.core.utils.correlation_analyzer import CorrelationAnalyzer
-            analyzer = CorrelationAnalyzer()
-
-            corr_df = df[selected_features + ['units_sold']].copy()
-            corr_matrix = analyzer.calculate_robust_correlation(corr_df, method='pearson')
-
-            # Remove highly correlated features (keep feature with highest correlation to target)
-            features_to_remove = set()
-            target_corr = corr_matrix['units_sold'].abs()
-
-            for i, col1 in enumerate(selected_features):
-                if col1 in features_to_remove:
+        for feature_set_name, features in feature_sets.items():
+            if not features or f"{feature_set_name}_models" in self.ensemble_models:
                     continue
-                for col2 in selected_features[i+1:]:
-                    if col2 in features_to_remove:
+
+            X = df_clean[features].fillna(0)
+            y = df_clean[target]
+
+            if len(X) < 100:  # Skip if insufficient data
+                    continue
+
+            X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+            scaler = StandardScaler()
+            X_train_scaled = scaler.fit_transform(X_train)
+            X_test_scaled = scaler.transform(X_test)
+
+            models = {}
+
+            # Random Forest
+            rf = RandomForestRegressor(n_estimators=30, max_depth=8, random_state=42, n_jobs=-1)
+            rf.fit(X_train_scaled, y_train)
+            models['rf'] = rf
+
+            # Gradient Boosting
+            gbm = GradientBoostingRegressor(n_estimators=30, max_depth=6, random_state=42)
+            gbm.fit(X_train_scaled, y_train)
+            models['gbm'] = gbm
+
+            # Linear Regression
+            lr = LinearRegression()
+            lr.fit(X_train_scaled, y_train)
+            models['linear'] = lr
+
+            self.ensemble_models[f"{feature_set_name}_models"] = models
+            self.scalers[feature_set_name] = scaler
+
+    def _create_stacking_ensemble(self, df: pd.DataFrame, feature_sets: Dict[str, List[str]]) -> None:
+        """Create stacking ensemble using base model predictions."""
+        target = 'units_sold'
+        df_clean = df.dropna(subset=[target])
+
+        # Generate base model predictions for stacking
+        stacking_features = []
+        stacking_targets = df_clean[target]
+
+        for feature_set_name, features in feature_sets.items():
+            if not features or f"{feature_set_name}_models" not in self.ensemble_models:
                         continue
 
-                    corr_value = abs(corr_matrix.loc[col1, col2])
-                    if corr_value > correlation_threshold:
-                        # Keep the feature with higher correlation to target
-                        if target_corr[col1] >= target_corr[col2]:
-                            features_to_remove.add(col2)
-                        else:
-                            features_to_remove.add(col1)
-                            break
+            X = df_clean[features].fillna(0)
+            scaler = self.scalers[feature_set_name]
+            X_scaled = scaler.transform(X)
 
-            selected_features = [f for f in selected_features if f not in features_to_remove]
-            self._log(f"   Correlation filter: removed {len(features_to_remove)} features (threshold: {correlation_threshold})")
+            models = self.ensemble_models[f"{feature_set_name}_models"]
 
-        # Add back ID columns
-        final_features = selected_features + [col for col in id_columns if col in df.columns]
+            for model_name, model in models.items():
+                pred_col = f"{feature_set_name}_{model_name}_pred"
+                predictions = model.predict(X_scaled)
+                df[pred_col] = model.predict(scaler.transform(df[features].fillna(0)))
+                stacking_features.append(pred_col)
+                self.created_features.append(pred_col)
 
-        # Save selected features for consistency
-        if save_selected_features:
-            feature_metadata = {
-                'features': selected_features,  # Only ML features, not ID columns
-                'id_columns': [col for col in id_columns if col in df.columns],
-                'count': len(selected_features),
-                'variance_threshold': variance_threshold,
-                'correlation_threshold': correlation_threshold,
-                'timestamp': datetime.now().isoformat(),
-                'total_features_after_selection': len(final_features)
-            }
+        # Create stacking ensemble if we have predictions
+        if stacking_features and len(df_clean) > 100:
+            stacking_X = df[stacking_features].fillna(0)
+            stacking_y = df[target]
 
-            # Ensure directory exists
-            feature_list_path.parent.mkdir(parents=True, exist_ok=True)
+            valid_mask = stacking_y.notna()
+            stacking_X_clean = stacking_X[valid_mask]
+            stacking_y_clean = stacking_y[valid_mask]
 
-            with open(feature_list_path, 'w') as f:
-                json.dump(feature_metadata, f, indent=2)
-
-            self._log(f" Saved selected features to {feature_list_path}")
-
-        self._log(f" Feature selection complete: {len(selected_features)} ML features + {len([col for col in id_columns if col in df.columns])} ID columns")
-
-        return df[final_features]
-
-    def _quick_prefilter(self, df: pd.DataFrame, feature_columns: List[str]) -> List[str]:
-        """Quick pre-filtering to reduce feature count before expensive calculations."""
-        # First, clean infinite values for prefiltering
-        df_clean = df[feature_columns].replace([np.inf, -np.inf], np.nan).fillna(0)
-
-        # Use very fast variance threshold first
-        selector = VarianceThreshold(threshold=0.001)  # Very low threshold
-        selector.fit(df_clean)
-
-        variance_passed = [col for col, var in zip(feature_columns, selector.variances_)
-                          if var > 0.001]
-
-        # Quick correlation filter (simple Pearson, not Spearman)
-        correlations = {}
-        for col in variance_passed:
-            try:
-                corr = abs(df_clean[col].corr(df['units_sold']))
-                correlations[col] = corr
-            except:
-                correlations[col] = 0.0
-
-        # Keep top 100 by correlation + all above 0.03
-        corr_threshold = 0.03
-        corr_selected = [col for col, corr in correlations.items() if corr > corr_threshold]
-
-        # Also keep top 100 by correlation value for diversity
-        corr_ranking = sorted(correlations.items(), key=lambda x: x[1], reverse=True)
-        top_corr = [col for col, _ in corr_ranking[:100]]
-
-        prefiltered = list(set(corr_selected + top_corr))
-        return prefiltered
-
-    def _correlation_selection(self, df: pd.DataFrame, feature_columns: List[str]) -> List[str]:
-        """Select features based on robust correlation analysis with target."""
-        self._log("  Method 1: Robust correlation-based selection")
-
-        # Use robust correlation analyzer
-        from src.core.utils.correlation_analyzer import CorrelationAnalyzer
-
-        analyzer = CorrelationAnalyzer()
-
-        # Prepare data for correlation analysis (only feature columns + target)
-        analysis_cols = feature_columns + ['units_sold']
-        df_analysis = df[analysis_cols].copy()
-
-        # Calculate robust correlation matrix
-        corr_matrix = analyzer.calculate_robust_correlation(
-            df_analysis,
-            method='spearman',  # Use Spearman for robustness
-            handle_missing=True,
-            handle_infinite=True,
-            remove_zero_variance=True
-        )
-
-        # Get correlations with target
-        target_correlations = {}
-        for col in feature_columns:
-            if col in corr_matrix.columns and 'units_sold' in corr_matrix.index:
-                corr_value = abs(corr_matrix.loc[col, 'units_sold'])
-                if not np.isnan(corr_value):
-                    target_correlations[col] = corr_value
-                else:
-                    target_correlations[col] = 0.0
-            else:
-                target_correlations[col] = 0.0
-
-        # Apply threshold
-        threshold = self.selection_config['correlation_threshold']
-        selected = [col for col, corr in target_correlations.items() if corr > threshold]
-
-        self._log(f"    Selected {len(selected)} features with |correlation| > {threshold}")
-        self._log(f"    Correlation matrix shape: {corr_matrix.shape}")
-
-        return selected
-
-    def _variance_selection(self, df: pd.DataFrame, feature_columns: List[str]) -> List[str]:
-        """Select features based on variance threshold."""
-        self._log("  Method 2: Variance-based selection")
-
-        # Handle infinite values for variance calculation
-        df_clean = df[feature_columns].replace([np.inf, -np.inf], np.nan).fillna(0)
-
-        selector = VarianceThreshold(threshold=self.selection_config['variance_threshold'])
-        selector.fit(df_clean)
-
-        selected = [col for col, var in zip(feature_columns, selector.variances_)
-                   if var > self.selection_config['variance_threshold']]
-
-        self._log(f"    Selected {len(selected)} features with variance > {self.selection_config['variance_threshold']}")
-        return selected
-
-    def _mutual_info_selection(self, df: pd.DataFrame, feature_columns: List[str]) -> List[str]:
-        """Select top features based on mutual information (optimized with sampling)."""
-        self._log("  Method 3: Mutual information selection")
-
-        try:
-            # Use sample for speed if dataset is large
-            sample_size = self.selection_config['sample_size']
-            if len(df) > sample_size:
-                df_sample = df.sample(n=sample_size, random_state=42)
-                self._log(f"    Using sample of {sample_size} rows for mutual information")
-            else:
-                df_sample = df
-
-            mi_scores = mutual_info_regression(
-                df_sample[feature_columns],
-                df_sample['units_sold'],
-                random_state=42,
-                n_neighbors=3,  # Further reduced for speed
-                n_jobs=-1  # Use all available cores
+            X_train, X_test, y_train, y_test = train_test_split(
+                stacking_X_clean, stacking_y_clean, test_size=0.2, random_state=42
             )
 
-            # Create ranking
-            mi_ranking = pd.Series(mi_scores, index=feature_columns).sort_values(ascending=False)
-            top_k = self.selection_config['mutual_info_top_k']
-            selected = mi_ranking.head(top_k).index.tolist()
+            base_estimators = [
+                ('rf_meta', RandomForestRegressor(n_estimators=20, random_state=42)),
+                ('gbm_meta', GradientBoostingRegressor(n_estimators=20, random_state=42))
+            ]
 
-            self._log(f"    Selected top {top_k} features by mutual information")
-            return selected
-
-        except Exception as e:
-            self._log(f"    Warning: Mutual information failed, using correlation fallback: {e}", 'WARNING')
-            return self._correlation_selection(df, feature_columns)
-
-    def _permutation_importance_selection(self, df: pd.DataFrame, feature_columns: List[str]) -> List[str]:
-        """Select features based on permutation importance using Random Forest (highly optimized)."""
-        self._log("  Method 4: Permutation importance selection")
-
-        try:
-            # Use much smaller sample for speed
-            sample_size = min(self.selection_config['sample_size'] // 2, len(df))  # Smaller sample
-            df_sample = df.sample(n=sample_size, random_state=42)
-            self._log(f"    Using sample of {sample_size} rows for permutation importance")
-
-            # Split sample data
-            X_sample = df_sample[feature_columns]
-            y_sample = df_sample['units_sold']
-
-            # Quick train/validation split
-            X_train, X_val, y_train, y_val = train_test_split(
-                X_sample, y_sample, test_size=0.2, random_state=42
+            stacking_regressor = StackingRegressor(
+                estimators=base_estimators,
+                final_estimator=LinearRegression(),
+                cv=3
             )
 
-            # Train very quick RF model with optimized parameters
-            rf = RandomForestRegressor(
-                n_estimators=self.selection_config['rf_estimators'],  # Reduced from 50
-                max_depth=8,  # Shallower trees
-                min_samples_split=20,  # Higher min samples for speed
-                min_samples_leaf=10,
-                random_state=42,
-                n_jobs=-1
-            )
-            rf.fit(X_train, y_train)
+            stacking_regressor.fit(X_train, y_train)
+            ensemble_pred = stacking_regressor.predict(stacking_X)
 
-            # Calculate permutation importance with fewer repeats
-            perm_importance = permutation_importance(
-                rf, X_val, y_val,
-                n_repeats=3,  # Further reduced for speed
-                random_state=42,
-                n_jobs=-1
-            )
+            df['ensemble_prediction'] = ensemble_pred
+            self.created_features.append('ensemble_prediction')
+            self.ensemble_models['stacking_ensemble'] = stacking_regressor
 
-            # Select features above threshold
-            threshold = self.selection_config['permutation_importance_threshold']
-            selected = [col for col, imp in zip(feature_columns, perm_importance.importances_mean)
-                       if imp > threshold]
+    def _generate_ensemble_predictions(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Generate ensemble predictions for all data."""
+        prediction_cols = [col for col in self.created_features if 'pred' in col]
 
-            self._log(f"    Selected {len(selected)} features with permutation importance > {threshold}")
-            return selected
+        if prediction_cols:
+            df['simple_ensemble_avg'] = df[prediction_cols].mean(axis=1)
+            self.created_features.append('simple_ensemble_avg')
 
-        except Exception as e:
-            self._log(f"    Warning: Permutation importance failed, using correlation fallback: {e}", 'WARNING')
-            return self._correlation_selection(df, feature_columns)
+            # Weighted ensemble
+            weights = {'temporal': 0.3, 'promotional': 0.3, 'graph': 0.2, 'external': 0.2}
+            weighted_predictions = []
 
-    def _rank_and_select_top_features(self, df: pd.DataFrame, candidate_features: List[str]) -> List[str]:
-        """Rank features by combined importance scores and select top K."""
-        self._log("  Ranking and selecting top features...")
+            for col in prediction_cols:
+                feature_set = col.split('_')[0]
+                weight = weights.get(feature_set, 0.25)
+                weighted_predictions.append(df[col] * weight)
 
-        try:
-            # Use mutual information as ranking metric for final selection
-            mi_scores = mutual_info_regression(
-                df[candidate_features],
-                df['units_sold'],
-                random_state=42
-            )
+            if weighted_predictions:
+                df['weighted_ensemble'] = sum(weighted_predictions) / sum(weights.values())
+                self.created_features.append('weighted_ensemble')
 
-            # Rank by MI score
-            ranking = pd.Series(mi_scores, index=candidate_features).sort_values(ascending=False)
-            top_k = self.selection_config['max_features']
-            selected = ranking.head(top_k).index.tolist()
+        return df
 
-            return selected
-
-        except Exception as e:
-            # Fallback: random selection if MI fails
-            self._log("    Warning: MI ranking failed, using random selection", 'WARNING')
-            return candidate_features[:self.selection_config['max_features']]
-
-    def _scale_features(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Apply scaling to appropriate features."""
-        self._log("Applying feature scaling...")
-
-        # Check for already scaled features (potential multiple scaling)
-        already_scaled = [col for col in df.columns if '_scaled' in col and col.count('_scaled') > 1]
-        if already_scaled:
-            self._log(f" Warning: Found {len(already_scaled)} features with multiple '_scaled' suffixes", 'WARNING')
-            for col in already_scaled[:5]:  # Show first 5
-                self._log(f"   - {col}", 'WARNING')
-
-        # Identify features to scale (linear model features)
-        # Exclude features that are already scaled or not suitable for scaling
-        # Special handling for stock features: scale but ensure non-negative
-        linear_features_to_scale = [
-            col for col in self.selected_features
-            if any(x in col for x in ['lag', 'rolling', 'price', 'stock', 'sales', 'discount', 'trend', 'momentum'])
-            and not col.endswith('_scaled')  # Avoid scaling already scaled features
-            and not col.count('_scaled') > 0  # Avoid any features with _scaled in name
+    def _identify_holidays(self, dates: pd.Series) -> pd.Series:
+        """Identify holidays from date series."""
+        holiday_dates = [
+            dates.dt.month.eq(1) & dates.dt.day.eq(1),    # New Year
+            dates.dt.month.eq(2) & dates.dt.day.between(8, 15),  # Tet
+            dates.dt.month.eq(3) & dates.dt.day.eq(8),    # Women's Day
+            dates.dt.month.eq(5) & dates.dt.day.eq(1),    # Labor Day
+            dates.dt.month.eq(9) & dates.dt.day.eq(2),    # National Day
+            dates.dt.month.eq(12) & dates.dt.day.eq(25),  # Christmas
         ]
 
-        tree_features = [col for col in self.selected_features if col not in linear_features_to_scale]
+        is_holiday = pd.Series(False, index=dates.index)
+        for holiday_condition in holiday_dates:
+            is_holiday = is_holiday | holiday_condition
 
-        self._log(f"  Features to scale: {len(linear_features_to_scale)}")
-        self._log(f"  Tree-based features (no scaling): {len(tree_features)}")
+        return is_holiday.astype(int)
 
-        if not linear_features_to_scale:
-            self._log("  No features require scaling")
-            return df[self.selected_features + ['units_sold']]
+    def _calculate_days_to_holiday(self, dates: pd.Series) -> pd.Series:
+        """Calculate days until next holiday."""
+        days_to_holiday = pd.Series(30, index=dates.index)
 
-        # Apply RobustScaler
-        self.scaler = RobustScaler()
+        for holiday_month, holiday_day in [(1, 1), (2, 10), (3, 8), (5, 1), (9, 2), (12, 25)]:
+            holiday_date = pd.Timestamp(dates.dt.year.iloc[0], holiday_month, holiday_day)
+            days_diff = (holiday_date - dates).dt.days
+            future_mask = (days_diff > 0) & (days_diff <= 30)
+            days_to_holiday = pd.concat([days_to_holiday, days_diff], axis=1).min(axis=1)
 
-        # Fit on data (using all data since we're not doing temporal CV here)
-        scaled_data = self.scaler.fit_transform(df[linear_features_to_scale])
+        return days_to_holiday
 
-        # Create scaled DataFrame
-        scaled_df = pd.DataFrame(
-            scaled_data,
-            columns=[f"{col}_scaled" for col in linear_features_to_scale],
-            index=df.index
-        )
+    def _calculate_days_since_holiday(self, dates: pd.Series) -> pd.Series:
+        """Calculate days since last holiday."""
+        days_since_holiday = pd.Series(30, index=dates.index)
 
-        # Fix negative values in stock-related features (business logic constraint)
-        stock_scaled_cols = [col for col in scaled_df.columns if 'stock' in col and col.endswith('_scaled')]
-        for col in stock_scaled_cols:
-            original_col = col.replace('_scaled', '')
-            if original_col in df.columns:
-                # For stock features, ensure non-negative values by clipping
-                # Use original feature's minimum value as floor if it was non-negative
-                original_min = df[original_col].min()
-                if original_min >= 0:
-                    # If original was non-negative, clip scaled version to [0, max]
-                    scaled_df[col] = np.maximum(scaled_df[col], 0)
-                self._log(f"  Fixed negative values in {col}: clipped to non-negative range")
+        for holiday_month, holiday_day in [(1, 1), (2, 10), (3, 8), (5, 1), (9, 2), (12, 25)]:
+            holiday_date = pd.Timestamp(dates.dt.year.iloc[0], holiday_month, holiday_day)
+            days_diff = (dates - holiday_date).dt.days
+            past_mask = (days_diff >= 0) & (days_diff <= 30)
+            days_since_holiday = pd.concat([days_since_holiday, days_diff], axis=1).min(axis=1)
 
-        # Combine: IDs + tree features + scaled features + target
-        result_df = pd.DataFrame(index=df.index)
+        return days_since_holiday
 
-        # Add ID columns (unscaled) - these are in selected_features but not in linear_features_to_scale
-        id_columns_in_selected = [col for col in self.selected_features
-                                if col not in linear_features_to_scale and col != 'units_sold']
-        for col in id_columns_in_selected:
-            if col in df.columns:
-                result_df[col] = df[col]
+    def _handle_missing_values(self, df: pd.DataFrame) -> None:
+        """Handle missing values in advanced features."""
+        advanced_features = [col for col in self.created_features if col in df.columns]
 
-        # Add tree features (unscaled)
-        for col in tree_features:
-            if col not in result_df.columns:  # Avoid duplicates
-                result_df[col] = df[col]
+        if advanced_features:
+            df[advanced_features] = df[advanced_features].fillna(0)
+            self._log(f"Handled missing values for {len(advanced_features)} advanced features")
 
-        # Add scaled features
-        for col in scaled_df.columns:
-            result_df[col] = scaled_df[col]
-
-        # Add target
-        result_df['units_sold'] = df['units_sold']
-
-        self._log(f"  Scaling completed. Output shape: {result_df.shape}")
-        return result_df
-
-    def _generate_metadata(self, df: pd.DataFrame, feature_groups: Dict[str, List[str]]) -> None:
-        """Generate comprehensive feature metadata."""
-        self._log("Generating feature metadata...")
-
-        # Identify different types of features
-        id_columns = ['date', 'store_id', 'sku_id', 'category']
-        id_features = [col for col in self.selected_features if col in id_columns]
-
-        features_to_scale = [col for col in self.selected_features if any(
-            x in col for x in ['lag', 'rolling', 'price', 'stock', 'sales', 'discount', 'trend', 'momentum']
-        ) and col not in id_columns]
-
-        # ML features (excluding IDs and target)
-        ml_features = [col for col in self.selected_features
-                      if col not in id_columns and col != 'units_sold']
-
-        # Basic metadata
-        self.feature_metadata = {
-            'total_features': len(self.selected_features),
-            'ml_features': len(ml_features),
-            'id_columns': id_features,
-            'features_by_group': {
-                group: [f for f in features if f in self.selected_features]
-                for group, features in feature_groups.items()
-            },
-            'features_to_scale': features_to_scale,
-            'features_unscaled': [f for f in ml_features if f not in features_to_scale],
-            'scaling_method': 'RobustScaler' if self.scaler is not None else None,
-            'selection_criteria': self.selection_config,
-            'execution_time_seconds': self.execution_time,
-            'data_quality_notes': {
-                'over_scaling_cleaned': 'Removed features scaled multiple times',
-                'redundant_features_removed': 'Removed specific store/product features',
-                'potential_leakage_checked': 'Checked expanding features for data leakage',
-                'id_columns_preserved': 'Kept date, store_id, sku_id, category for tracking'
-            }
-        }
-
-        # Feature statistics
-        feature_stats = {}
-        for col in self.selected_features:
-            if col in df.columns:
-                try:
-                    # Handle different data types
-                    if pd.api.types.is_datetime64_any_dtype(df[col]):
-                        # For datetime columns
-                        feature_stats[col] = {
-                            'dtype': str(df[col].dtype),
-                            'missing_pct': float(df[col].isnull().sum() / len(df) * 100),
-                            'date_range': [str(df[col].min()), str(df[col].max())] if not df[col].isnull().all() else None
-                        }
-                    elif pd.api.types.is_numeric_dtype(df[col]):
-                        # For numeric columns
-                        feature_stats[col] = {
-                            'mean': float(df[col].mean()) if not df[col].isnull().all() else None,
-                            'std': float(df[col].std()) if not df[col].isnull().all() else None,
-                            'min': float(df[col].min()) if not df[col].isnull().all() else None,
-                            'max': float(df[col].max()) if not df[col].isnull().all() else None,
-                            'missing_pct': float(df[col].isnull().sum() / len(df) * 100),
-                            'dtype': str(df[col].dtype)
-                        }
-                    else:
-                        # For categorical/object columns
-                        feature_stats[col] = {
-                            'unique_values': int(df[col].nunique()) if not df[col].isnull().all() else 0,
-                            'missing_pct': float(df[col].isnull().sum() / len(df) * 100),
-                            'dtype': str(df[col].dtype),
-                            'most_common': str(df[col].mode().iloc[0]) if not df[col].isnull().all() and len(df[col].mode()) > 0 else None
-                        }
-                except Exception as e:
-                    # Fallback for any problematic columns
-                    feature_stats[col] = {
-                        'error': str(e),
-                        'dtype': str(df[col].dtype),
-                        'missing_pct': float(df[col].isnull().sum() / len(df) * 100)
-                    }
-
-        self.feature_metadata['feature_statistics'] = feature_stats
-
-        # Add scaled feature statistics if applicable
-        scaled_cols = [col for col in df.columns if col.endswith('_scaled')]
-        if scaled_cols:
-            scaled_stats = {}
-            for col in scaled_cols:
-                scaled_stats[col] = {
-                    'mean': float(df[col].mean()),
-                    'std': float(df[col].std()),
-                    'min': float(df[col].min()),
-                    'max': float(df[col].max()),
-                    'missing_pct': float(df[col].isnull().sum() / len(df) * 100)
-                }
-            self.feature_metadata['scaled_feature_statistics'] = scaled_stats
-
-    def save_results(self, df: pd.DataFrame, output_dir: str = "data/3_features") -> bool:
-        """Save selected features, metadata, and scaler."""
-        # Create output directory
-        Path(output_dir).mkdir(parents=True, exist_ok=True)
-
-        success = True
-
+    def save_models(self) -> None:
+        """Save trained ensemble models."""
         try:
-            # 1. Save selected features as parquet
-            parquet_file = f"{output_dir}/final_selected_features.parquet"
-            self._log(f"Saving selected features to: {parquet_file}")
-            df.to_parquet(parquet_file, index=False)
+            for model_name, model in self.ensemble_models.items():
+                model_path = self.model_save_path / f"{model_name}.pkl"
+                joblib.dump(model, model_path)
+                self._log(f"Saved model: {model_path}")
 
-            # 2. Save selected features as CSV (for compatibility)
-            csv_file = f"{output_dir}/final_selected_features.csv"
-            self._log(f"Saving selected features to: {csv_file}")
-            df.to_csv(csv_file, index=False)
-
-            # 3. Save feature list
-            feature_list_file = f"{output_dir}/final_selected_features.txt"
-            with open(feature_list_file, 'w') as f:
-                f.write("WS6: Final Selected Features\n")
-                f.write(f"Created: {len(self.selected_features)} features\n")
-                f.write("Feature list:\n")
-                for feature in sorted(self.selected_features):
-                    f.write(f"- {feature}\n")
-
-            # 3. Save feature metadata
-            metadata_file = f"{output_dir}/feature_metadata.json"
-            with open(metadata_file, 'w') as f:
-                json.dump(self.feature_metadata, f, indent=2, default=str)
-
-            # 4. Save scaler if it exists
-            if self.scaler is not None:
-                scaler_file = "models/feature_scaler_robust.pkl"
-                Path("models").mkdir(exist_ok=True)
-                joblib.dump(self.scaler, scaler_file)
-                self._log(f"Saved scaler to: {scaler_file}")
-
-            # 5. Save feature importance ranking (if available)
-            if self.feature_importance_df is not None:
-                importance_file = f"{output_dir}/feature_importance.csv"
-                self.feature_importance_df.to_csv(importance_file, index=False)
-
-            # 6. Save selection report
-            report_file = f"{output_dir}/ws6_selection_report.json"
-            report = {
-                'workstream': self.name,
-                'execution_time': self.execution_time,
-                'selected_features_count': len(self.selected_features),
-                'scaling_applied': self.scaler is not None,
-                'feature_groups': self.feature_metadata.get('features_by_group', {}),
-                'selection_config': self.selection_config,
-                'timestamp': datetime.now().isoformat()
-            }
-            with open(report_file, 'w') as f:
-                json.dump(report, f, indent=2, default=str)
-
-            self._log("All deliverables saved successfully")
-            return True
+            for scaler_name, scaler in self.scalers.items():
+                scaler_path = self.model_save_path / f"{scaler_name}_scaler.pkl"
+                joblib.dump(scaler, scaler_path)
+                self._log(f"Saved scaler: {scaler_path}")
 
         except Exception as e:
-            self._log(f"Error saving results: {e}", 'ERROR')
-            return False
+            self._log(f"Error saving models: {e}", 'ERROR')
 
     def validate(self, df: pd.DataFrame) -> Dict[str, Any]:
-        """Validate selected and scaled features."""
-        self._log("Validating selected features...")
+        """Validate created advanced features.
+
+        Args:
+            df: DataFrame with created features
+
+        Returns:
+            Validation results dictionary
+        """
+        self._log("Validating WS8 advanced features...")
 
         validation_results = {
-            'selected_features_count': len(self.selected_features),
-            'expected_range': '60-70',
-            'count_status': 'pass' if 60 <= len(self.selected_features) <= 70 else 'warning',
-            'execution_time_seconds': self.execution_time
+                'workstream': self.name,
+            'feature_count': len(self.created_features),
+            'execution_time_seconds': self.execution_time,
+            'checks': {}
         }
 
-        # Get available feature columns (including scaled ones)
-        available_features = [col for col in df.columns if col != 'units_sold']
+        # Check feature existence
+        missing_features = [f for f in self.created_features if f not in df.columns]
+        validation_results['checks']['feature_existence'] = {
+            'status': 'pass' if not missing_features else 'fail',
+            'missing_features': missing_features
+        }
 
-        # Check missing values on available features
-        if available_features:
-            missing_check = FeatureValidator.check_missing_values(df, available_features)
-            validation_results['missing_values'] = missing_check
+        # Check ensemble predictions
+        prediction_features = [f for f in self.created_features if 'pred' in f or 'ensemble' in f]
+        if prediction_features:
+            validation_results['checks']['ensemble_predictions'] = {
+                'status': 'pass',
+                'prediction_features': len(prediction_features)
+            }
 
-        # Check variance on available features
-        if available_features:
-            variance_check = FeatureValidator.check_variance(df, available_features)
-            validation_results['variance'] = variance_check
+        # Overall status
+        check_statuses = [check.get('status', 'pass') for check in validation_results['checks'].values()
+                         if isinstance(check, dict)]
+        validation_results['overall_status'] = 'pass' if all(s == 'pass' for s in check_statuses) else 'warning'
 
-        # Check scaling (if scaler was applied)
-        if self.scaler is not None:
-            scaled_cols = [col for col in df.columns if col.endswith('_scaled')]
-            if scaled_cols:
-                try:
-                    scaled_stats = df[scaled_cols].describe()
-                    validation_results['scaling_stats'] = {
-                        'scaled_features_count': len(scaled_cols),
-                        'mean_range': [float(scaled_stats.loc['mean'].min()), float(scaled_stats.loc['mean'].max())],
-                        'std_range': [float(scaled_stats.loc['std'].min()), float(scaled_stats.loc['std'].max())],
-                        'scaling_status': 'pass' if all(abs(scaled_stats.loc['mean']) < 0.1) else 'warning'
-                    }
-                except Exception as e:
-                    validation_results['scaling_stats'] = {
-                        'error': str(e),
-                        'scaling_status': 'error'
-                    }
-
-        # Overall validation status
-        checks = [
-            validation_results.get('count_status') == 'pass',
-            validation_results.get('missing_values', {}).get('status') == 'pass',
-            validation_results.get('variance', {}).get('status') == 'pass',
-            validation_results.get('scaling_stats', {}).get('scaling_status', 'pass') in ['pass', 'warning']
-        ]
-        validation_results['overall_status'] = 'pass' if all(checks) else 'warning'
-
+        self.validation_results = validation_results
         self._log(f"Validation completed: {validation_results['overall_status']}")
+
         return validation_results
 
 
-def main():
-    """Main execution function for WS6 feature selection."""
-    print(" WS6: Feature Selection & Scaling")
-    print("=" * 45)
-
-    # Initialize workstream
-    ws = SelectionWorkstream()
-
-    # Load data (try multiple sources)
-    data_paths = [
-        "data/3_features/final_selected_features.parquet",
-        "data/3_features/final_selected_features.csv"
-    ]
-
-    df = None
-    for path in data_paths:
-        if Path(path).exists():
-            try:
-                if path.endswith('.parquet'):
-                    df = pd.read_parquet(path)
-                elif path.endswith('.csv'):
-                    df = pd.read_csv(path)
-                ws._log(f"Loaded data from: {path}")
-                break
-            except Exception as e:
-                ws._log(f"Failed to load {path}: {e}", 'WARNING')
-
-    if df is None:
-        ws._log("No suitable data file found", 'ERROR')
-        return
-
-    try:
-        # Execute feature selection and scaling
-        df_selected = ws.execute(df)
-
-        # Validate results
-        validation = ws.validate(df_selected)
-        ws._log(f"Validation status: {validation['overall_status']}")
-
-        # Save results
-        success = ws.save_results(df_selected)
-        if success:
-            ws._log(" WS6 feature selection and scaling completed successfully!")
-        else:
-            ws._log(" Failed to save results", 'ERROR')
-
-    except Exception as e:
-        ws._log(f"Error in main execution: {e}", 'ERROR')
-
-
-if __name__ == "__main__":
-    main()
+# Alias for backward compatibility
+WS8ExternalDataFeatures = WS8AdvancedFeatures
+WS9EnsembleModeling = WS8AdvancedFeatures

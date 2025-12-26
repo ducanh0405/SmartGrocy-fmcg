@@ -60,8 +60,8 @@ data_paths:
   csv_transactions: "data/fmcg_sales_3years_1M_rows.parquet"
   transactions_file: "transactions.parquet"
   cleaned_file: "fmcg_sales_3years_1M_cleaned.parquet"
-  master_table: "master_table_optimized.parquet"
-  production_table: "master_table_optimized.parquet"
+  master_table: "final_selected_features.parquet"
+  production_table: "final_selected_features.parquet"
   raw_parquet_file: "fmcg_sales_3years_1M_rows.parquet"
 
 # Database Configuration

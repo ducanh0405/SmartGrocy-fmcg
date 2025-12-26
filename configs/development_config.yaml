@@ -10,8 +10,8 @@ data_paths:
   cleaned_dir: data/2_cleaned
   cleaned_file: fmcg_sales_3years_1M_cleaned.parquet
   features_dir: data/3_features
-  master_table: master_table_optimized.parquet
-  production_table: master_table_optimized.parquet
+  master_table: final_selected_features.parquet
+  production_table: final_selected_features.parquet
   sample_file: master_table_sample_complete.csv
   models_dir: models
   config_dir: configs
@@ -35,9 +35,9 @@ pipeline:
   enable_caching: true
   force_reprocess: false
   verbose_logging: true
-  max_memory_gb: 20.0  # Increased to leverage available memory
-  n_jobs: 12  # Explicitly set to 12 cores
-  chunk_size: 500000  # Increased for better parallel processing
+  max_memory_gb: 28.0  # Optimized for i5 14600K 32GB RAM (87% utilization)
+  n_jobs: 18  # Optimized for i5 14600K (18/20 threads)
+  chunk_size: 1000000  # Increased for maximum throughput
   min_data_quality_score: 70.0  # More lenient to allow pipeline completion
   max_missing_percentage: 5.0
   min_feature_variance: 0.005  # More lenient for speed
@@ -48,7 +48,7 @@ pipeline:
   etl_chunk_size: 20000  # Increased batch size
   neo4j_batch_size: 8000  # Increased batch size
   parallel_processing: true  # Enable parallel processing
-  max_workers: 12  # Match CPU cores
+  max_workers: 18  # Optimized for i5 14600K
   memory_efficient: true
 
 features:

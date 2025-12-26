@@ -262,7 +262,6 @@ class FMCGNeo4jLoader:
             # Extract unique products
             products_df = df[['sku_id', 'category', 'brand', 'list_price']].drop_duplicates()
             products_df = products_df.rename(columns={
-                'sku_id': 'product_id',
                 'list_price': 'price'
             })
 
@@ -431,7 +430,7 @@ Examples:
   python scripts/etl/load_to_neo4j.py --input data/2_cleaned/fmcg_sales_cleaned.parquet --sample 10000
 
   # Custom batch size and connection
-  python scripts/etl/load_to_neo4j.py --input data/3_features/master_table_optimized.parquet --batch-size 500 --uri bolt://localhost:7687
+  python scripts/etl/load_to_neo4j.py --input data/3_features/final_selected_features.parquet --batch-size 500 --uri bolt://localhost:7687
         """
     )
 

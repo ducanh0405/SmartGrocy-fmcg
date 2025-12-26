@@ -315,7 +315,7 @@ def main():
         print(f"❌ Data file not found: {sample_path}")
         print("💡 Available data files:")
         print("   data/2_cleaned/fmcg_sales_3years_1M_cleaned.parquet")
-        print("   data/3_features/master_table_optimized.parquet")
+        print("   data/3_features/final_selected_features.parquet")
         sys.exit(1)
 
     # Initialize loader

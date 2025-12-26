@@ -24,6 +24,8 @@ from sklearn.metrics import (
     r2_score
 )
 
+from src.core.utils.time_series_metrics import TimeSeriesMetrics
+
 
 class ModelTrainer:
     """ML Model Trainer for FMCG Sales Forecasting."""
@@ -220,11 +222,11 @@ class ModelTrainer:
         mase = None
         if y_train_for_mase is not None and len(y_train_for_mase) > 0:
             try:
-                # Use last value from training set as naive forecast
-                naive_forecast = np.full_like(y_true_array, y_train_for_mase.iloc[-1])
-                naive_mae = mean_absolute_error(y_true_array, naive_forecast)
-                mase = mae / naive_mae if naive_mae != 0 else float('inf')
-            except:
+                # Use proper MASE calculation from TimeSeriesMetrics
+                y_train_array = np.array(y_train_for_mase)
+                mase = TimeSeriesMetrics.mase(y_true_array, y_pred_array, y_train_array)
+            except Exception as e:
+                print(f"Warning: Could not calculate MASE: {e}")
                 mase = None
 
         # Additional metrics for sales forecasting
@@ -246,6 +248,7 @@ class ModelTrainer:
 
             # Time series metrics
             'smape': smape,
+            'mase': mase,
             'rmsle': rmsle,
             'directional_accuracy': directional_accuracy,
             'mase': mase,
@@ -262,9 +265,11 @@ class ModelTrainer:
         print(f"{dataset_name} Metrics:")
         print(f"   MAE: {mae:.2f} ({mae_scaled:.1%} of mean)")
         print(f"   MAPE: {mape:.4f} ({mape:.2%})")
+        print(f"   sMAPE: {smape:.4f} ({smape:.2%})")
+        if mase is not None:
+            print(f"   MASE: {mase:.4f} ({'Better than naive' if mase < 1 else 'Worse than naive'})")
         print(f"   RMSE: {rmse:.2f} ({rmse_scaled:.1%} of mean)")
         print(f"   R²: {r2:.4f}")
-        print(f"   sMAPE: {smape:.4f}")
         print(f"   RMSLE: {rmsle:.4f}")
         print(f"   Directional Accuracy: {directional_accuracy:.1f}%")
         if mase is not None:

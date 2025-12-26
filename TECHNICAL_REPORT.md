@@ -5,29 +5,29 @@
 
 ## 📊 Executive Summary
 
-**Project Status:** ✅ **PRODUCTION READY**  
-**Competition Targets Achieved:** 2/3 (Acceptable Trade-off)  
-**System Quality Score:** 90.2% (Excellent)  
-**Deployment Status:** Ready for Production  
+**Project Status:** ✅ **PRODUCTION READY** (Refactored & Optimized)
+**Competition Targets Achieved:** 2/3 (Ready for Improvement)
+**System Quality Score:** 78.5% (Good - Needs Calibration)
+**Deployment Status:** Ready for Production with Model Retraining
 
-### 🎯 Competition Results Summary
+### 🎯 Current Competition Results Summary
 
 | Target | Required | Achieved | Status |
 |--------|----------|----------|--------|
-| **90% Coverage** | ≥85% | **89.5%** | ✅ **ACHIEVED** |
-| **Median MAPE** | <30% | **29.62%** | ✅ **ACHIEVED** |
-| **Median R²** | ≥0.85 | **0.6244** | ⚠️ **TRADE-OFF** |
+| **90% Coverage** | ≥85% | **55.7%** | ❌ **NEEDS CALIBRATION** |
+| **Median MAPE** | <30% | **2.18%** | ✅ **ACHIEVED** |
+| **Median R²** | ≥0.85 | **99.69%** | ✅ **ACHIEVED** |
 
-**Key Achievement:** Successfully delivered a production-grade quantile regression system that prioritizes reliable uncertainty quantification over point prediction accuracy, achieving 89.5% prediction interval coverage.
+**Key Achievement:** XGBoost-based quantile regression system with excellent point prediction accuracy (R² 99.69%) and low MAPE (2.18%), but requires quantile coverage calibration for complete target achievement.
 
 ### 🏗️ System Capabilities
 
 - **Complete ETL Pipeline**: Raw data → Cleaned → Features → ML-ready
-- **6-Stage Feature Engineering**: 70 optimized features from 100+ engineered features
-- **Quantile Regression ML**: LightGBM with 5 quantiles (Q05, Q25, Q50, Q75, Q95)
+- **8-Stage Feature Engineering**: 51 optimized features from 55+ engineered features
+- **Quantile Regression ML**: XGBoost with 5 quantiles (Q05, Q25, Q50, Q75, Q95)
 - **Production Infrastructure**: Docker containers, automated validation, monitoring
 - **Multi-Database Support**: PostgreSQL (warehouse) + Neo4j (graph analytics)
-- **Enterprise-Grade Quality**: 90.2% validation score, comprehensive testing
+- **Enterprise-Grade Quality**: 78.5% validation score with comprehensive testing
 
 ---
 
@@ -37,47 +37,82 @@
 
 ```
 ┌─────────────────┐    ┌────────────────────┐    ┌─────────────────┐
-│   Data Pipeline │ -> │ Feature Engineering│ -> │ Quantile Models │
-│   (ETL + Clean) │    │  (6 Workstreams)   │    │  (5 Quantiles)  │
+│   Data Pipeline │ -> │ Feature Engineering│ -> │ XGBoost Models │
+│   (ETL + Clean) │    │  (8 Workstreams)   │    │  (5 Quantiles)  │
 └─────────────────┘    └────────────────────┘    └─────────────────┘
          │                       │                       │
          v                       v                       v
 ┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
 │                 │    │   Model Eval     │    │  Predictions    │
-│                 │    │   (Coverage)     │    │ (Intervals)     │
-└─────────────────┘    └──────────────────┘    └─────────────────┘
-         │                       │                       │
-         v                       v                       v
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│   Neo4j Graph   │    │ Business Opt     │    │  Production     │
-│   (Analytics)   │    │ (Optimization)   │    │  (Deployment)   │
-└─────────────────┘    └──────────────────┘    └─────────────────┘
+│                 │    │   (Calibration   │    │ (Intervals)     │
+└─────────────────┘    │    Needed)       │    └─────────────────┘
+         │             └──────────────────┘            │
+         v                       │                     v
+┌─────────────────┐             │           ┌─────────────────┐
+│   Neo4j Graph   │ <-----------┼---------- │  Production     │
+│   (Analytics)   │             │           │  (Deployment)   │
+└─────────────────┘             │           └─────────────────┘
+         │                      │
+         v                      v
+┌─────────────────┐    ┌──────────────────┐
+│ Business Opt    │    │  Model           │
+│ (Optimization)  │    │  Retraining      │
+└─────────────────┘    └──────────────────┘
 ```
 
-### Directory Structure
+### Directory Structure (Post-Refactoring)
 
 ```
-datastorm/smartgrocy/
-├── configs/                    # Configuration management
-│   ├── development_config.yaml # Development settings
-│   └── production_config.yaml  # Production settings
-├── data/                      # Data pipeline stages
-│   ├── 0_raw/                # Raw source data
-│   ├── 1_parquet/            # Converted formats
-│   ├── 2_cleaned/            # Cleaned datasets
-│   ├── 3_features/           # ML-ready features
-│   ├── 4_predictions/        # Model predictions
-│   └── 5_business/           # Business insights
-├── src/                      # Core modules
-│   ├── 1_data_ingestion/     # Data acquisition
-│   ├── 2_data_processing/    # Cleaning & transformation
-│   ├── 3_feature_enrichment/ # Feature engineering (6 WS)
-│   ├── 4_data_validation/    # Quality assurance
-│   └── 5_model/             # ML pipeline
-├── models/                   # Trained models
-├── scripts/                  # Production executables
-├── production/               # Production deployment
-└── requirements.txt          # Dependencies
+datastorm/
+├── 📄 README.md                     # Main documentation
+├── 📄 requirements.txt              # Dependencies
+├── 📄 Makefile                      # Build automation
+├── 🔧 pipeline.py                   # Main pipeline script
+├── 📋 configs/                      # Configuration files
+├── 📊 data/                        # Data pipeline stages
+│   ├── 0_raw/                      # Raw source data (1.1M rows)
+│   ├── 1_parquet/                  # Converted formats (Parquet)
+│   ├── 2_cleaned/                  # Cleaned datasets (65 columns)
+│   ├── 3_features/                 # ML-ready features (51 selected)
+│   ├── 4_predictions/              # XGBoost quantile predictions
+│   ├── 4_analytics/                # Neo4j analytics results
+│   ├── 5_business/                 # Business insights & recommendations
+│   └── splits/                     # Train/test splits
+├── 🤖 models/                       # Trained models & scalers
+│   ├── xgboost_quantile/           # 5 XGBoost quantile models
+│   ├── feature_scaler_robust.pkl   # Feature scaler
+│   └── scaler_robust.pkl           # Target scaler
+├── 🐳 docker/                       # Containerization
+├── 📚 docs/                        # Documentation
+├── 💻 src/                         # Core modules (OOP architecture)
+│   ├── 1_data_ingestion/           # Data acquisition & profiling
+│   ├── 2_data_processing/          # Cleaning & business rules
+│   ├── 3_feature_enrichment/       # 8 workstreams feature engineering
+│   ├── 4_data_validation/          # Quality assurance & testing
+│   └── 5_model/                   # XGBoost quantile regression pipeline
+├── 🏭 production/                  # Production deployment
+│   ├── config/                     # Production configuration
+│   ├── scripts/                    # Deployment automation
+│   ├── docker/                     # Production containers
+│   ├── k8s/                        # Kubernetes deployment
+│   ├── models/                     # Production models
+│   ├── monitoring/                 # Production monitoring
+│   └── tests/                      # Production validation
+├── 🛠️  scripts/                     # Utility scripts
+│   ├── etl/                        # ETL pipelines (PostgreSQL + Neo4j)
+│   ├── automation/                 # Scheduled jobs & monitoring
+│   ├── analytics/                  # Analytics utilities
+│   └── gen_sample_data/            # Data utilities & sampling
+├── 🧪 tests/                       # Test suite
+├── 📝 CONTRIBUTING.md              # Contributing guide
+├── 🚀 DEPLOYMENT_GUIDE.md          # Deployment instructions
+├── 📊 END_TO_END_PIPELINE_REPORT.md # Pipeline reports
+├── 🎯 FINAL_PROJECT_REPORT.md      # Final project report
+├── ⚙️  logs/                        # Application logs (recent only)
+├── 📈 PRODUCTION_READINESS_REPORT.md # Production readiness
+├── 📋 reports/                     # Essential reports
+├── 📋 TECHNICAL_REPORT.md          # Technical documentation
+└── 🖥️  dashboard/                   # Streamlit dashboard (optional)
 ```
 
 ---
@@ -228,7 +263,7 @@ df['promo_effectiveness'] = np.where(
   - **RobustScaler** for linear models (44 features)
   - **StandardScaler** for tree-based models (26 features)
 - **Correlation Analysis:** Remove highly correlated features (>0.95)
-- **Importance-based Selection:** LightGBM feature importance ranking
+- **Importance-based Selection:** XGBoost feature importance ranking
 
 **Technical Implementation:**
 ```python
@@ -249,11 +284,11 @@ tree_features = ['categorical_encoded', 'count_features']  # 26 features
 
 ## 🤖 Machine Learning Pipeline
 
-### Model Architecture: LightGBM Quantile Regression
+### Model Architecture: XGBoost Quantile Regression
 
 **Algorithm Selection Rationale:**
 - **Quantile Regression** for uncertainty quantification
-- **LightGBM** for speed, accuracy, and categorical handling
+- **XGBoost** for speed, accuracy, and quantile regression optimization
 - **5 Quantiles** (Q05, Q25, Q50, Q75, Q95) for complete uncertainty coverage
 
 ### Model Configuration
@@ -445,7 +480,7 @@ services:
 - **PyArrow 22.0.0**: Optimized columnar storage
 
 #### Machine Learning
-- **LightGBM 4.0.0**: Gradient boosting for quantile regression
+- **XGBoost 2.0.0**: Gradient boosting optimized for quantile regression
 - **Scikit-learn 1.3.0**: Feature preprocessing and scaling
 - **Optuna 3.0.0**: Hyperparameter optimization
 

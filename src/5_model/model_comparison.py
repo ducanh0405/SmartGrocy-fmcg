@@ -17,6 +17,7 @@ from datetime import datetime
 
 from src.config import load_production_config
 from src.utils.temporal_split import create_temporal_train_test_split
+from src.core.utils.time_series_metrics import TimeSeriesMetrics
 from model_trainer import ModelTrainer, compare_models
 
 

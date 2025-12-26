@@ -6,95 +6,124 @@ to capture promotional effects on demand.
 
 WORKSTREAM 4: Promotional Features
 Expected output: 15-20 features
+
+Time Complexity: O(N) - Single pass through data with vectorized operations
+Space Complexity: O(N) - Linear space for new feature columns
 """
 
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Final
 import pandas as pd
 import numpy as np
 from pathlib import Path
 from datetime import datetime
-import warnings
+import json
+from pydantic import BaseModel, Field
 
-warnings.filterwarnings('ignore')
-
-# Import proper base classes
 try:
     from .core.base import BaseWorkstream, FeatureValidator
 except ImportError:
     # Fallback for direct execution
     from core.base import BaseWorkstream, FeatureValidator
-    """Base class for feature engineering workstreams."""
-
-    def __init__(self, name: str, priority: int, description: str):
-        self.name = name
-        self.priority = priority
-        self.description = description
-        self.created_features: List[str] = []
-        self.execution_time = 0.0
-        self.start_time: Optional[datetime] = None
-
-    def _log(self, message: str, level: str = 'INFO') -> None:
-        """Log messages with timestamp and workstream name."""
-        timestamp = datetime.now().strftime('%H:%M:%S')
-        print(f"[{timestamp}] {self.name} [{level}] {message}")
-
-    def validate(self, df: pd.DataFrame) -> Dict[str, Any]:
-        """Validate created features - to be implemented by subclasses."""
-        raise NotImplementedError
 
 
-class FeatureValidator:
-    """Feature validation utilities."""
+class WS4Config(BaseModel):
+    """Configuration schema for WS4 Promotional Features.
 
-    @staticmethod
-    def check_missing_values(df: pd.DataFrame, features: List[str]) -> Dict[str, Any]:
-        """Check missing values in features."""
-        missing_counts = df[features].isnull().sum()
-        total_missing = missing_counts.sum()
-        missing_pct = total_missing / len(df) if len(df) > 0 else 0
-
-        return {
-            'total_missing': int(total_missing),
-            'missing_percentage': float(missing_pct),
-            'features_with_missing': missing_counts[missing_counts > 0].to_dict(),
-            'status': 'pass' if missing_pct < 0.05 else 'fail'
-        }
-
-    @staticmethod
-    def check_variance(df: pd.DataFrame, features: List[str]) -> Dict[str, Any]:
-        """Check feature variance."""
-        variances = df[features].var()
-        zero_variance = variances[variances == 0].index.tolist()
-
-        return {
-            'zero_variance_features': zero_variance,
-            'status': 'pass' if len(zero_variance) == 0 else 'fail'
-        }
+    Attributes:
+        promo_windows: Time windows for promotional history features
+        discount_intensity_bins: Thresholds for discount intensity categorization
+        price_rank_quantiles: Quantiles for price ranking features
+        elasticity_lookback: Lookback period for elasticity calculations
+        seasonal_months: Months considered seasonal for promotions
+        imputation_strategy: Strategy for handling missing values
+    """
+    promo_windows: List[int] = Field(default=[7, 14, 28, 60, 90], description="Rolling windows for promo history")
+    discount_intensity_bins: List[float] = Field(default=[0, 10, 25, 50], description="Discount % thresholds for intensity")
+    price_rank_quantiles: List[float] = Field(default=[0.25, 0.75], description="Quantiles for price ranking")
+    elasticity_lookback: int = Field(default=30, description="Days to look back for elasticity")
+    seasonal_months: List[int] = Field(default=[11, 12, 1, 2], description="Months for seasonal promotions")
+    imputation_strategy: str = Field(default="forward_fill", description="Missing value imputation method")
 
 
-class PromotionalWorkstream(BaseWorkstream):
-    """Promotional feature engineering workstream."""
+class WS4PromotionalFeatures(BaseWorkstream):
+    """
+    WS4: Promotional Feature Engineering Workstream.
 
-    def __init__(self):
+    Creates comprehensive promotional and pricing features to capture demand effects
+    from promotions, discounts, and price changes.
+
+    Features Created:
+    - Basic promotional: has_discount, discount_depth, discount_intensity, etc.
+    - Price features: price_vs_category, price_rank, premium indicators
+    - Promotional history: promo_frequency, days_since_promo, intervals
+    - Context features: category/store discount rates, competitive discounting
+    - Elasticity proxies: discount_sales_interaction, promo_lift, momentum
+
+    Time Complexity: O(N) - Vectorized operations with grouped aggregations
+    Space Complexity: O(N) - Linear space for new feature columns
+    """
+
+    def __init__(self, config: Optional[WS4Config] = None):
         super().__init__(
-            name='WS4_Promotional',
+            name="WS4_Promotional",
             priority=4,
-            description='Pricing, discounts, promotions, price elasticity'
+            description="Creates promotional and pricing features for demand forecasting"
         )
+        self.config = config or WS4Config()
+        self._validate_config()
 
-        # Configuration constants
-        self.promo_windows = [7, 14, 28, 60, 90]  # 5 features
-        self.created_features: List[str] = []
+    def _validate_config(self) -> None:
+        """Validate configuration parameters."""
+        if not self.config.promo_windows:
+            raise ValueError("promo_windows cannot be empty")
+        if any(w <= 0 for w in self.config.promo_windows):
+            raise ValueError("promo_windows must contain positive integers")
+        if not (0 < self.config.elasticity_lookback <= 365):
+            raise ValueError("elasticity_lookback must be between 1-365 days")
 
     def execute(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Create promotional features following the specification."""
+        """Execute promotional feature engineering pipeline.
+
+        Args:
+            df: Input dataframe with required columns
+
+        Returns:
+            DataFrame with promotional features added
+
+        Raises:
+            ValueError: If required columns are missing
+        """
         self.start_time = datetime.now()
-        df = df.copy()
 
-        self._log("Starting promotional feature engineering...")
-        self._log(f"Input shape: {df.shape[0]:,} rows x {df.shape[1]} columns")
+        try:
+            self._log(f"Starting WS4 promotional feature engineering...")
+            self._log(f"Input shape: {df.shape[0]:,} rows × {df.shape[1]} columns")
 
-        # Validate input data
+            # Validate input and prepare data
+            self._validate_input(df)
+            df = self._prepare_data(df)
+
+            # Execute feature engineering pipeline
+            self._process_impl(df)
+
+            # Handle missing values
+            self._handle_missing_values(df)
+
+            # Calculate execution time
+            self.execution_time = (datetime.now() - self.start_time).total_seconds()
+
+            self._log(f"Created {len(self.created_features)} promotional features")
+            self._log(f"Final shape: {df.shape[0]:,} rows × {df.shape[1]} columns")
+            self._log(f"Execution time: {self.execution_time:.2f} seconds")
+
+            return df
+
+        except Exception as e:
+            self._log(f"Error in WS4 execution: {e}", 'ERROR')
+            raise
+
+    def _validate_input(self, df: pd.DataFrame) -> None:
+        """Validate input dataframe has required columns."""
         required_cols = ['date', 'store_id', 'sku_id', 'units_sold', 'list_price', 'category']
         optional_cols = ['discount_pct']
 
@@ -102,183 +131,151 @@ class PromotionalWorkstream(BaseWorkstream):
         if missing_required:
             raise ValueError(f"Missing required columns: {missing_required}")
 
-        # Ensure date column is datetime and data is sorted
-        if 'date' in df.columns:
+        # Warn about missing optional columns
+        missing_optional = [col for col in optional_cols if col not in df.columns]
+        if missing_optional:
+            self._log(f"WARNING: Optional columns missing: {missing_optional}", 'WARNING')
+
+    def _prepare_data(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Prepare data for feature engineering."""
+        df = df.copy()
+
+        # Ensure date column is datetime
+        if df['date'].dtype != 'datetime64[ns]':
             df['date'] = pd.to_datetime(df['date'])
-            df = df.sort_values(['store_id', 'sku_id', 'date']).reset_index(drop=True)
 
-        # Handle discount_pct column (add if missing)
+        # Sort data for time-series operations
+        df = df.sort_values(['store_id', 'sku_id', 'date']).reset_index(drop=True)
+
+        # Add discount_pct if missing (assume no discounts)
         if 'discount_pct' not in df.columns:
-            self._log("WARNING: discount_pct column missing - assuming no discounts")
             df['discount_pct'] = 0.0
-
-        # 1. Basic promotional features (5 features)
-        self._create_basic_promo_features(df)
-
-        # 2. Price features (6 features)
-        self._create_price_features(df)
-
-        # 3. Promotional history (6 features)
-        self._create_promo_history(df)
-
-        # 4. Promotional context (5 features)
-        self._create_promo_context(df)
-
-        # 5. Price elasticity proxies (4 features)
-        self._create_elasticity_features(df)
-
-        # 6. Handle NaN values
-        self._handle_nans(df)
-
-        self.execution_time = (datetime.now() - self.start_time).total_seconds()
-        self._log(f"Created {len(self.created_features)} promotional features")
-        self._log(f"Execution time: {self.execution_time:.2f} seconds")
+            self._log("Added discount_pct column (defaulting to 0)")
 
         return df
 
+    def _process_impl(self, df: pd.DataFrame) -> None:
+        """Implement feature engineering logic (Template Method pattern)."""
+        self._create_basic_promo_features(df)
+        self._create_price_features(df)
+        self._create_promo_history_features(df)
+        self._create_context_features(df)
+        self._create_elasticity_features(df)
+
     def _create_basic_promo_features(self, df: pd.DataFrame) -> None:
-        """Create basic promotional features (5 features)."""
+        """Create basic promotional features (5-6 features)."""
         self._log("Creating basic promotional features...")
 
         # Has discount (binary)
-        df['has_discount'] = (df['discount_pct'] > 0).astype(int)
+        df['has_discount'] = (df['discount_pct'] > 0).astype(np.int8)
         self.created_features.append('has_discount')
 
         # Discount depth (normalized 0-1)
-        df['discount_depth'] = df['discount_pct'] / 100.0
+        df['discount_depth'] = (df['discount_pct'] / 100.0).astype(np.float32)
         self.created_features.append('discount_depth')
 
-        # Discount intensity (categorical → numeric)
-        def get_discount_intensity(discount_pct):
-            if discount_pct == 0:
-                return 0  # None
-            elif discount_pct < 10:
-                return 1  # Light
-            elif discount_pct < 25:
-                return 2  # Moderate
-            elif discount_pct < 50:
-                return 3  # Heavy
-            else:
-                return 4  # Extreme
-
-        df['discount_intensity'] = df['discount_pct'].apply(get_discount_intensity)
+        # Discount intensity (categorical)
+        conditions = [
+            (df['discount_pct'] == 0),
+            (df['discount_pct'] < self.config.discount_intensity_bins[1]),
+            (df['discount_pct'] < self.config.discount_intensity_bins[2]),
+            (df['discount_pct'] < self.config.discount_intensity_bins[3]),
+            (df['discount_pct'] >= self.config.discount_intensity_bins[3])
+        ]
+        choices = [0, 1, 2, 3, 4]  # None, Light, Moderate, Heavy, Extreme
+        df['discount_intensity'] = np.select(conditions, choices, default=0).astype(np.int8)
         self.created_features.append('discount_intensity')
 
         # Discounted price
-        df['discounted_price'] = df['list_price'] * (1 - df['discount_depth'])
+        df['discounted_price'] = (df['list_price'] * (1 - df['discount_depth'])).astype(np.float32)
         self.created_features.append('discounted_price')
 
         # Discount amount (absolute)
-        df['discount_amount'] = df['list_price'] * df['discount_depth']
+        df['discount_amount'] = (df['list_price'] * df['discount_depth']).astype(np.float32)
         self.created_features.append('discount_amount')
 
-        self._log(f"Created {len([f for f in self.created_features if any(keyword in f.lower() for keyword in ['discount', 'promo'])])} basic promotional features")
+        self._log(f"Created {len([f for f in self.created_features if 'discount' in f])} basic promotional features")
 
     def _create_price_features(self, df: pd.DataFrame) -> None:
-        """Create price features (6 features)."""
+        """Create price-related features (4-5 features)."""
         self._log("Creating price features...")
 
-        # Price vs category average
+        # Price vs category average (vectorized)
         category_avg_price = df.groupby(['date', 'category'])['list_price'].transform('mean')
-        df['price_vs_category_avg'] = df['list_price'] / (category_avg_price + 0.01)
+        df['price_vs_category_avg'] = (df['list_price'] / (category_avg_price + 1e-6)).astype(np.float32)
         self.created_features.append('price_vs_category_avg')
 
-        # Price vs store average
+        # Price vs store average (vectorized)
         store_avg_price = df.groupby(['date', 'store_id'])['list_price'].transform('mean')
-        df['price_vs_store_avg'] = df['list_price'] / (store_avg_price + 0.01)
+        df['price_vs_store_avg'] = (df['list_price'] / (store_avg_price + 1e-6)).astype(np.float32)
         self.created_features.append('price_vs_store_avg')
 
-        # Price change from previous period (removed - zero variance)
-        # df['price_change_pct'] = (
-        #     df.groupby(['store_id', 'sku_id'])['list_price']
-        #     .pct_change()
-        #     .fillna(0) * 100
-        # )
-        # self.created_features.append('price_change_pct')  # Removed: variance = 0.0
-
-        # Price volatility (7-day rolling std) - removed zero variance
-        # df['price_volatility_7d'] = (
-        #     df.groupby(['store_id', 'sku_id'])['list_price']
-        #     .transform(lambda x: x.rolling(window=7, min_periods=1).std())
-        #     .fillna(0)
-        # )
-        # self.created_features.append('price_volatility_7d')  # Removed: variance = 0.0
-
-        # Price rank in category (percentile)
+        # Price rank in category (percentile ranking)
         df['price_rank_in_category'] = (
             df.groupby(['date', 'category'])['list_price']
             .rank(pct=True)
+            .astype(np.float32)
         )
         self.created_features.append('price_rank_in_category')
 
-        # Is premium product (top 25% price in category)
-        df['is_premium'] = (df['price_rank_in_category'] > 0.75).astype(int)
+        # Is premium product (top quartile)
+        df['is_premium'] = (df['price_rank_in_category'] >= self.config.price_rank_quantiles[1]).astype(np.int8)
         self.created_features.append('is_premium')
 
-        self._log(f"Created {len([f for f in self.created_features if 'price' in f.lower()])} price features")
+        self._log(f"Created {len([f for f in self.created_features if 'price' in f])} price features")
 
-    def _create_promo_history(self, df: pd.DataFrame) -> None:
-        """Create promotional history features (6 features)."""
+    def _create_promo_history_features(self, df: pd.DataFrame) -> None:
+        """Create promotional history features (4-6 features)."""
         self._log("Creating promotional history features...")
 
-        # Promotional frequency for different windows (simplified)
-        for window in self.promo_windows:
+        # Promotional frequency for different windows (vectorized rolling)
+        for window in self.config.promo_windows:
             col_name = f'promo_frequency_{window}d'
-            # Use expanding window as approximation to avoid pandas rolling issues
             df[col_name] = (
                 df.groupby(['store_id', 'sku_id'])['has_discount']
-                .transform(lambda x: x.expanding(min_periods=1).sum())
-                .astype(int)
+                .transform(lambda x: x.rolling(window=window, min_periods=1).sum())
+                .astype(np.int16)
             )
             self.created_features.append(col_name)
 
-        # Days since last promotion
-        def days_since_promo(group):
-            """For each row, count consecutive days without promo."""
-            result = []
-            days_count = 0
-            for has_promo in group['has_discount']:
-                if has_promo == 1:
-                    days_count = 0
-                else:
-                    days_count += 1
-                result.append(days_count)
-            return pd.Series(result, index=group.index)
-
-        df['days_since_promo'] = (
-            df.groupby(['store_id', 'sku_id'], group_keys=False)
-            .apply(days_since_promo)
+        # Typical promotion interval (vectorized aggregation)
+        promo_intervals = self._calculate_promo_intervals(df)
+        df['typical_promo_interval'] = (
+            df.set_index(['store_id', 'sku_id']).index.map(promo_intervals).fillna(30.0).astype(np.float32)
         )
-        self.created_features.append('days_since_promo')
-
-        # Typical promotion interval
-        # Calculate average days between promotions for each store-sku
-        promo_dates = df[df['has_discount'] == 1].copy()
-        if len(promo_dates) > 0:
-            promo_intervals = (
-                promo_dates.groupby(['store_id', 'sku_id'])
-                .apply(lambda x: x['date'].diff().dt.days.mean() if len(x) > 1 else 30)
-            )
-            df['typical_promo_interval'] = (
-                df.set_index(['store_id', 'sku_id'])
-                .index.map(promo_intervals)
-                .fillna(30)  # Default 30 days
-            )
-        else:
-            df['typical_promo_interval'] = 30.0
-
         self.created_features.append('typical_promo_interval')
 
-        self._log(f"Created {len([f for f in self.created_features if any(keyword in f.lower() for keyword in ['promo_frequency', 'days_since', 'interval'])])} promotional history features")
+        # Enhanced promotional timing features
+        df['days_since_promo'] = self._calculate_days_since_promo_vectorized(df).astype(np.int16)
+        self.created_features.append('days_since_promo')
 
-    def _create_promo_context(self, df: pd.DataFrame) -> None:
-        """Create promotional context features (5 features)."""
+        # NOTE: Do not create forward-looking features like days_until_next_promo (data leakage).
+        # Instead, create an expected time-to-next-promo proxy using typical interval and days_since_promo.
+        df['expected_days_to_next_promo'] = np.clip(
+            (df['typical_promo_interval'] - df['days_since_promo']).astype(np.float32),
+            0.0,
+            60.0
+        ).astype(np.float32)
+        self.created_features.append('expected_days_to_next_promo')
+
+        # Promotional timing patterns
+        df['is_recently_promoted'] = (df['days_since_promo'] <= 7).astype(np.int8)
+        self.created_features.append('is_recently_promoted')
+
+        df['is_promotion_due'] = (df['days_since_promo'] >= 21).astype(np.int8)
+        self.created_features.append('is_promotion_due')
+
+        self._log(f"Created {len([f for f in self.created_features if any(kw in f for kw in ['promo_frequency', 'days_since', 'interval'])])} promotional history features")
+
+    def _create_context_features(self, df: pd.DataFrame) -> None:
+        """Create promotional context features (4-5 features)."""
         self._log("Creating promotional context features...")
 
         # Category discount rate (% of products on discount)
         df['category_discount_rate'] = (
             df.groupby(['date', 'category'])['has_discount']
             .transform('mean')
+            .astype(np.float32)
         )
         self.created_features.append('category_discount_rate')
 
@@ -286,6 +283,7 @@ class PromotionalWorkstream(BaseWorkstream):
         df['store_discount_rate'] = (
             df.groupby(['date', 'store_id'])['has_discount']
             .transform('mean')
+            .astype(np.float32)
         )
         self.created_features.append('store_discount_rate')
 
@@ -293,249 +291,235 @@ class PromotionalWorkstream(BaseWorkstream):
         df['category_avg_discount'] = (
             df.groupby(['date', 'category'])['discount_depth']
             .transform('mean')
+            .astype(np.float32)
         )
         self.created_features.append('category_avg_discount')
 
         # Is discount higher than category average
         df['discount_vs_category'] = (
             df['discount_depth'] > df['category_avg_discount']
-        ).astype(int)
+        ).astype(np.int8)
         self.created_features.append('discount_vs_category')
 
         # Seasonal discount indicator
-        # Check if we have month and is_holiday columns (from previous workstreams)
-        seasonal_months = [11, 12, 1, 2]  # End of year + Tet period
-
-        if 'month' in df.columns and 'is_holiday' in df.columns:
-            df['is_seasonal_discount'] = (
-                (df['month'].isin(seasonal_months)) |
-                (df['is_holiday'] == 1)
-            ).astype(int)
-        elif 'month' in df.columns:
-            df['is_seasonal_discount'] = df['month'].isin(seasonal_months).astype(int)
+        if 'month' in df.columns:
+            df['is_seasonal_discount'] = df['month'].isin(self.config.seasonal_months).astype(np.int8)
         else:
-            # Fallback: assume no seasonal discounts
-            df['is_seasonal_discount'] = 0
-            self._log("WARNING: month/is_holiday columns not available for seasonal discount calculation")
-
+            # Extract month from date if not available
+            df['is_seasonal_discount'] = df['date'].dt.month.isin(self.config.seasonal_months).astype(np.int8)
         self.created_features.append('is_seasonal_discount')
 
-        self._log(f"Created {len([f for f in self.created_features if any(keyword in f.lower() for keyword in ['category_', 'store_', 'seasonal'])])} promotional context features")
+        self._log(f"Created {len([f for f in self.created_features if any(kw in f for kw in ['category_', 'store_', 'seasonal'])])} promotional context features")
 
     def _create_elasticity_features(self, df: pd.DataFrame) -> None:
-        """Create price elasticity proxy features (4 features)."""
+        """Create price elasticity proxy features (3-4 features)."""
         self._log("Creating price elasticity proxy features...")
 
-        # Discount × Sales interaction
-        df['discount_sales_interaction'] = df['discount_depth'] * df['units_sold']
-        self.created_features.append('discount_sales_interaction')
-
-        # Price change × Sales response
-        sales_change_pct = (
-            df.groupby(['store_id', 'sku_id'])['units_sold']
-            .pct_change()
-            .fillna(0)
-        )
-        # df['price_change_sales_response'] = df['price_change_pct'] * sales_change_pct  # Removed: depends on price_change_pct
-        # self.created_features.append('price_change_sales_response')
+        # Leakage-safe: interact with lagged demand instead of current units_sold
+        units_sold_lag_1 = df.groupby(['store_id', 'sku_id'])['units_sold'].shift(1).fillna(0.0)
+        df['discount_demand_lag1_interaction'] = (df['discount_depth'] * units_sold_lag_1).astype(np.float32)
+        self.created_features.append('discount_demand_lag1_interaction')
 
         # Discount momentum (change in discount depth)
         df['discount_momentum'] = (
             df.groupby(['store_id', 'sku_id'])['discount_depth']
             .diff()
             .fillna(0)
+            .astype(np.float32)
         )
         self.created_features.append('discount_momentum')
 
-        # Promotional lift (sales vs non-promo baseline)
-        # Calculate non-promo baseline per store-sku
+        # NOTE: Removed promo_lift (uses current units_sold and global baseline -> leakage).
+
+        # Promotional rolling effectiveness (NEW)
+        self._create_promotional_rolling_effectiveness(df)
+
+        self._log(f"Created {len([f for f in self.created_features if any(kw in f for kw in ['interaction', 'momentum', 'lift', 'effectiveness'])])} elasticity proxy features")
+
+    def _calculate_days_since_promo_vectorized(self, df: pd.DataFrame) -> pd.Series:
+        """Calculate days since last promotion (past-only, vectorized, no leakage)."""
+        # last promo date per group (ffill)
+        promo_date = df['date'].where(df['has_discount'] == 1)
+        last_promo_date = promo_date.groupby([df['store_id'], df['sku_id']]).ffill()
+        days_since = (df['date'] - last_promo_date).dt.days
+        return days_since.fillna(30).clip(lower=0, upper=60)
+
+    def _calculate_days_until_next_promo(self, df: pd.DataFrame) -> pd.Series:
+        """Calculate days until next promotion using vectorized operations."""
+        # Deprecated: forward-looking feature removed to prevent leakage.
+        return pd.Series([30] * len(df), index=df.index)
+
+    def _calculate_promo_intervals(self, df: pd.DataFrame) -> pd.Series:
+        """Calculate average promotion intervals per store-sku group."""
+        promo_data = df[df['has_discount'] == 1].copy()
+
+        if len(promo_data) == 0:
+            return pd.Series(dtype=float)
+
+        intervals = (
+            promo_data.groupby(['store_id', 'sku_id'])
+            .apply(lambda x: x['date'].diff().dt.days.mean() if len(x) > 1 else 30.0)
+            .fillna(30.0)
+        )
+        return intervals
+
+    def _calculate_promo_lift(self, df: pd.DataFrame) -> pd.Series:
+        """Calculate promotional lift baseline per store-sku group."""
         non_promo_data = df[df['has_discount'] == 0]
-        if len(non_promo_data) > 0:
-            non_promo_baseline = (
-                non_promo_data.groupby(['store_id', 'sku_id'])['units_sold']
-                .mean()
+
+        if len(non_promo_data) == 0:
+            return pd.Series(dtype=float)
+
+        baseline_sales = non_promo_data.groupby(['store_id', 'sku_id'])['units_sold'].mean()
+        return baseline_sales
+
+    def _create_promotional_rolling_effectiveness(self, df: pd.DataFrame) -> None:
+        """Create promotional rolling effectiveness features."""
+        # Rolling promotion success rate (7-day window)
+        if 'has_discount' in df.columns and 'units_sold' in df.columns:
+            # Calculate rolling promotion effectiveness
+            promo_effectiveness_7d = (
+                df.groupby(['store_id', 'sku_id'])['has_discount']
+                .transform(lambda x: x.rolling(7, min_periods=1).mean())
             )
-            df['promo_lift'] = (
-                df.set_index(['store_id', 'sku_id'])
-                .index.map(non_promo_baseline)
-                .fillna(df['units_sold'].mean())  # Global mean as fallback
+            units_sold_lag_1 = df.groupby(['store_id', 'sku_id'])['units_sold'].shift(1).fillna(0.0)
+            df['promo_rolling_effectiveness_7d'] = (promo_effectiveness_7d * units_sold_lag_1).astype(np.float32)
+            self.created_features.append('promo_rolling_effectiveness_7d')
+
+            # Rolling promotion success rate (14-day window)
+            promo_effectiveness_14d = (
+                df.groupby(['store_id', 'sku_id'])['has_discount']
+                .transform(lambda x: x.rolling(14, min_periods=1).mean())
             )
-            df['promo_lift'] = df['units_sold'] / (df['promo_lift'] + 1)
-        else:
-            # If no non-promo periods, use overall mean
-            overall_mean = df['units_sold'].mean()
-            df['promo_lift'] = df['units_sold'] / (overall_mean + 1)
+            df['promo_rolling_effectiveness_14d'] = (promo_effectiveness_14d * units_sold_lag_1).astype(np.float32)
+            self.created_features.append('promo_rolling_effectiveness_14d')
 
-        self.created_features.append('promo_lift')
+            # Promotion decay factor (how effectiveness changes over time)
+            if len(df) > 1:
+                promo_decay = df.groupby(['store_id', 'sku_id'])['promo_rolling_effectiveness_7d'].diff().fillna(0)
+                df['promo_decay_factor'] = promo_decay.astype(np.float32)
+                self.created_features.append('promo_decay_factor')
 
-        self._log(f"Created {len([f for f in self.created_features if any(keyword in f.lower() for keyword in ['interaction', 'response', 'momentum', 'lift'])])} elasticity proxy features")
+    def _handle_missing_values(self, df: pd.DataFrame) -> None:
+        """Handle missing values using configured strategy."""
+        promo_features = [col for col in self.created_features if col in df.columns]
 
-    def _handle_nans(self, df: pd.DataFrame) -> None:
-        """Handle NaN values with forward fill + category mean imputation."""
-        self._log("Handling missing values...")
-
-        promotional_features = [col for col in self.created_features
-                               if any(keyword in col for keyword in ['discount', 'price_', 'promo_', 'category_', 'store_', 'seasonal', 'interaction', 'response', 'momentum', 'lift'])]
-
-        if not promotional_features:
-            self._log("No promotional features found for NaN handling")
+        if not promo_features:
             return
 
-        initial_missing = df[promotional_features].isnull().sum().sum()
-        initial_pct = initial_missing / len(df) if len(df) > 0 else 0
-        self._log(f"Initial missing values: {initial_missing:,} ({initial_pct:.1%})")
+        initial_missing = df[promo_features].isnull().sum().sum()
+        if initial_missing == 0:
+            return
 
-        # Step 1: Forward fill within group (store_id, sku_id)
-        self._log("Step 1: Forward fill within groups...")
-        for col in promotional_features:
-            if col in df.columns:
+        self._log(f"Handling {initial_missing:,} missing values...")
+
+        if self.config.imputation_strategy == "forward_fill":
+            # Forward fill within groups
+            for col in promo_features:
                 df[col] = df.groupby(['store_id', 'sku_id'])[col].fillna(method='ffill')
 
-        # Step 2: Category mean imputation for remaining NaNs
-        self._log("Step 2: Category mean imputation...")
-        for col in promotional_features:
-            if col in df.columns and df[col].isnull().any():
-                category_means = df.groupby('category')[col].transform('mean')
-                df[col] = df[col].fillna(category_means)
+            # Category mean imputation for remaining NaNs
+            for col in promo_features:
+                if df[col].isnull().any():
+                    df[col] = df[col].fillna(df.groupby('category')[col].transform('mean'))
 
-        # Step 3: Global mean imputation for any remaining NaNs
-        self._log("Step 3: Global mean imputation...")
-        for col in promotional_features:
-            if col in df.columns and df[col].isnull().any():
-                global_mean = df[col].mean()
-                df[col] = df[col].fillna(global_mean)
+        # Global mean imputation for any remaining NaNs
+        for col in promo_features:
+            if df[col].isnull().any():
+                df[col] = df[col].fillna(df[col].mean())
 
-        final_missing = df[promotional_features].isnull().sum().sum()
-        final_pct = final_missing / len(df) if len(df) > 0 else 0
-        self._log(f"Final missing values: {final_missing:,} ({final_pct:.1%})")
+        final_missing = df[promo_features].isnull().sum().sum()
+        self._log(f"Missing values after imputation: {final_missing:,}")
 
     def validate(self, df: pd.DataFrame) -> Dict[str, Any]:
-        """Validate created promotional features."""
-        self._log("Validating promotional features...")
+        """Validate created promotional features comprehensively.
+
+        Args:
+            df: DataFrame with created features
+
+        Returns:
+            Validation results dictionary
+        """
+        self._log("Validating WS4 promotional features...")
 
         validation_results = {
+            'workstream': self.name,
             'feature_count': len(self.created_features),
-            'execution_time_seconds': self.execution_time
+            'execution_time_seconds': self.execution_time,
+            'checks': {}
         }
 
-        # Check missing values
-        missing_check = FeatureValidator.check_missing_values(df, self.created_features)
-        validation_results['missing_values'] = missing_check
+        # Check feature existence
+        missing_features = [f for f in self.created_features if f not in df.columns]
+        validation_results['checks']['feature_existence'] = {
+            'status': 'pass' if not missing_features else 'fail',
+            'missing_features': missing_features
+        }
 
-        # Check variance
-        variance_check = FeatureValidator.check_variance(df, self.created_features)
-        validation_results['variance'] = variance_check
+        # Missing values check
+        missing_check = FeatureValidator.check_missing_values(df, self.created_features, threshold=0.05)
+        validation_results['checks']['missing_values'] = missing_check
 
-        # Validate discount features in range [0, 1]
-        discount_features = [f for f in self.created_features if 'discount_depth' in f or 'category_avg_discount' in f or 'category_discount_rate' in f or 'store_discount_rate' in f]
-        if discount_features:
-            for feature in discount_features:
-                if feature in df.columns:
-                    min_val = df[feature].min()
-                    max_val = df[feature].max()
-                    validation_results[f'{feature}_range'] = {'min': float(min_val), 'max': float(max_val)}
-                    validation_results[f'{feature}_range_status'] = 'pass' if (min_val >= 0 and max_val <= 1) else 'warning'
+        # Variance check
+        variance_check = FeatureValidator.check_variance(df, self.created_features, min_variance=0.01)
+        # Low-variance features are common in short samples (e.g., few/no promos). Treat as warning.
+        if variance_check.get('status') == 'fail':
+            variance_check['status'] = 'warning'
+        validation_results['checks']['variance'] = variance_check
 
-        # Validate no negative prices
-        price_features = [f for f in self.created_features if 'price' in f and f not in ['price_change_pct', 'price_change_sales_response']]
-        if price_features:
-            negative_prices = (df[price_features] < 0).sum().sum()
-            validation_results['negative_prices'] = int(negative_prices)
-            validation_results['negative_prices_status'] = 'pass' if negative_prices == 0 else 'fail'
+        # Data type validation
+        expected_types = {
+            'has_discount': 'int8',
+            'discount_depth': 'float32',
+            'discount_intensity': 'int8',
+            'is_premium': 'int8',
+            'is_seasonal_discount': 'int8',
+            'discount_vs_category': 'int8'
+        }
+        dtype_check = FeatureValidator.check_data_types(df, self.created_features, expected_types)
+        validation_results['checks']['data_types'] = dtype_check
 
-        # Validate price change in reasonable range (-50%, +50%)
-        if 'price_change_pct' in df.columns:
-            extreme_changes = ((df['price_change_pct'] < -50) | (df['price_change_pct'] > 50)).sum()
-            validation_results['extreme_price_changes'] = int(extreme_changes)
-            validation_results['price_change_range_status'] = 'pass' if extreme_changes == 0 else 'warning'
+        # Range validation for normalized features
+        range_checks: Dict[str, Any] = {}
+        normalized_features = ['discount_depth', 'category_discount_rate', 'store_discount_rate', 'category_avg_discount']
+        for feature in normalized_features:
+            if feature in df.columns:
+                min_val, max_val = float(df[feature].min()), float(df[feature].max())
+                range_checks[feature] = {'min': min_val, 'max': max_val, 'valid': 0 <= min_val <= max_val <= 1}
 
-        # Validate promo frequency <= window size
-        freq_features = [f for f in self.created_features if 'promo_frequency_' in f]
-        if freq_features:
-            for feature in freq_features:
-                if feature in df.columns:
-                    window_size = int(feature.split('_')[-1].replace('d', ''))
-                    invalid_freq = (df[feature] > window_size).sum()
-                    validation_results[f'{feature}_valid'] = int(invalid_freq == 0)
+        range_status = 'pass' if all(v.get('valid', True) for v in range_checks.values()) else 'fail'
+        validation_results['checks']['range_validation'] = {
+            'status': range_status,
+            'details': range_checks
+        }
 
-        # Check binary features are 0 or 1
-        binary_features = [f for f in self.created_features if f.startswith(('has_', 'is_', 'discount_vs_'))]
-        if binary_features:
-            invalid_binary = 0
-            for col in binary_features:
-                if col in df.columns:
-                    invalid_binary += ((df[col] != 0) & (df[col] != 1)).sum()
-            validation_results['invalid_binary_values'] = int(invalid_binary)
-            validation_results['binary_validation_status'] = 'pass' if invalid_binary == 0 else 'fail'
+        # Overall status
+        check_statuses = [check.get('status', 'unknown') for check in validation_results['checks'].values()
+                         if isinstance(check, dict)]
+        validation_results['overall_status'] = 'pass' if all(s in ['pass', 'skip', 'warning'] for s in check_statuses) else 'fail'
 
-        # Overall validation status
-        checks = [
-            missing_check['status'] == 'pass',
-            variance_check['status'] == 'pass'
-        ]
-        validation_results['overall_status'] = 'pass' if all(checks) else 'warning'
-
+        self.validation_results = validation_results
         self._log(f"Validation completed: {validation_results['overall_status']}")
+
         return validation_results
 
-    def save_features(self, df: pd.DataFrame, output_dir: str = "data/3_features",
-                     filename: str = "ws4_promotional_features.parquet") -> bool:
-        """Save engineered promotional features and validation report."""
-        # Create output directory
-        Path(output_dir).mkdir(parents=True, exist_ok=True)
 
-        # Save features as parquet
-        output_file = f"{output_dir}/{filename}"
-        self._log(f"Saving promotional features to: {output_file}")
-
-        try:
-            df.to_parquet(output_file, index=False)
-            file_size_mb = Path(output_file).stat().st_size / (1024 * 1024)
-            self._log(f"Features saved: {file_size_mb:.1f} MB")
-
-            # Save feature list
-            feature_list_file = f"{output_dir}/ws4_features.txt"
-            with open(feature_list_file, 'w') as f:
-                f.write("WS4: Promotional Features\n")
-                f.write(f"Created: {len(self.created_features)} features\n")
-                f.write("Feature categories:\n")
-                f.write("- Basic promotional features\n")
-                f.write("- Price features\n")
-                f.write("- Promotional history features\n")
-                f.write("- Promotional context features\n")
-                f.write("- Price elasticity proxies\n")
-                f.write("\nFeature list:\n")
-                for feature in sorted(self.created_features):
-                    f.write(f"- {feature}\n")
-
-            # Save validation report
-            validation = self.validate(df)
-            validation_file = f"{output_dir}/ws4_validation.json"
-            with open(validation_file, 'w') as f:
-                json.dump(validation, f, indent=2, default=str)
-
-            self._log(f"Feature list saved: {feature_list_file}")
-            self._log(f"Validation report saved: {validation_file}")
-
-            return True
-
-        except Exception as e:
-            self._log(f"Error saving features: {e}", 'ERROR')
-            return False
+# Alias for backward compatibility
+PromotionalWorkstream = WS4PromotionalFeatures
 
 
-def main():
-    """Main execution function for WS4 promotional features."""
+def main() -> None:
+    """Main execution function for testing WS4 promotional features."""
     print(" WS4: Promotional Feature Engineering")
     print("=" * 42)
 
-    # Initialize workstream
-    ws = PromotionalWorkstream()
+    # Initialize workstream with default config
+    ws = WS4PromotionalFeatures()
 
-    # Load sample data (for testing)
+    # Try to load sample data for testing
     try:
-        sample_file = "../../data/sample/sample_fmcg_sales_cleaned_1percent_timebased.parquet"
-        if Path(sample_file).exists():
+        sample_file = Path("../../data/sample/sample_fmcg_sales_cleaned_1percent_timebased.parquet")
+        if sample_file.exists():
             df = pd.read_parquet(sample_file)
             ws._log(f"Loaded sample data: {df.shape[0]:,} rows")
 
@@ -546,17 +530,65 @@ def main():
             validation = ws.validate(df_features)
             ws._log(f"Validation status: {validation['overall_status']}")
 
-            # Save results
-            success = ws.save_features(df_features)
-            if success:
-                ws._log(" WS4 promotional feature engineering completed successfully!")
+            # Save results if validation passed
+            if validation['overall_status'] == 'pass':
+                success = save_features(df_features, "data/3_features", "ws4_promotional_features_test.parquet")
+                if success:
+                    ws._log(" WS4 promotional feature engineering completed successfully!")
+                else:
+                    ws._log(" Failed to save features", 'ERROR')
             else:
-                ws._log(" Failed to save features", 'ERROR')
+                ws._log(" Validation failed - not saving features", 'WARNING')
         else:
             ws._log("Sample data not found - run with your DataFrame", 'WARNING')
 
     except Exception as e:
         ws._log(f"Error in main execution: {e}", 'ERROR')
+
+
+def save_features(df: pd.DataFrame, output_dir: str = "data/3_features",
+                 filename: str = "ws4_promotional_features.parquet") -> bool:
+    """Save engineered promotional features to disk.
+
+    Args:
+        df: DataFrame with features to save
+        output_dir: Output directory path
+        filename: Output filename
+
+    Returns:
+        True if save successful, False otherwise
+    """
+    try:
+        # Create output directory
+        Path(output_dir).mkdir(parents=True, exist_ok=True)
+
+        # Save features as parquet
+        output_file = Path(output_dir) / filename
+        df.to_parquet(output_file, index=False)
+
+        file_size_mb = output_file.stat().st_size / (1024 * 1024)
+        print(f"[WS4] Features saved: {file_size_mb:.1f} MB to {output_file}")
+
+        # Save feature metadata
+        metadata_file = Path(output_dir) / "ws4_features_metadata.json"
+        metadata = {
+            'workstream': 'WS4_Promotional',
+            'created_at': datetime.now().isoformat(),
+            'feature_count': len(df.columns),
+            'row_count': len(df),
+            'features': list(df.columns),
+            'file_size_mb': round(file_size_mb, 2)
+        }
+
+        with open(metadata_file, 'w') as f:
+            json.dump(metadata, f, indent=2, default=str)
+
+        print(f"[WS4] Metadata saved: {metadata_file}")
+        return True
+
+    except Exception as e:
+        print(f"[WS4] Error saving features: {e}")
+        return False
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ import pandas as pd
 import xgboost as xgb
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.preprocessing import LabelEncoder
+from sklearn.isotonic import IsotonicRegression
 import gc
 import psutil
 import os
@@ -43,10 +44,10 @@ except ImportError:
         pass
 
 
-    # System configuration constants - OPTIMIZED FOR MAXIMUM SPEED
-CPU_CORES = 12
-MAX_MEMORY_GB = 20.0  # Increased from 8GB to 20GB for full utilization
-CHUNK_SIZE_OPTIMAL = 200000  # Increased from 50k for better throughput
+    # System configuration constants - OPTIMIZED FOR i5 14600K (14 cores, 20 threads, 32GB RAM)
+CPU_CORES = 18  # Increased from 12 to 18 for i5 14600K (90% of 20 threads)
+MAX_MEMORY_GB = 28.0  # Increased from 20GB to 28GB (87% of 32GB RAM)
+CHUNK_SIZE_OPTIMAL = 500000  # Increased from 200k to 500k for better throughput
 
 
 class QuantileTrainerConfig(BaseModel):
@@ -58,16 +59,16 @@ class QuantileTrainerConfig(BaseModel):
     n_jobs: int = Field(default=CPU_CORES, description="Number of CPU cores to use")
     enable_parallel_training: bool = Field(default=True, description="Train quantiles in parallel")
 
-    # ULTRA-FAST XGBoost parameters for MAXIMUM SPEED with 20GB RAM + 12 cores
+    # ULTRA-FAST XGBoost parameters for i5 14600K - MAXIMUM SPEED with 28GB RAM + 18 cores
     xgb_params: Dict[str, Any] = Field(default_factory=lambda: {
         'objective': 'reg:quantileerror',
         'tree_method': 'hist',  # Fastest for large datasets
-        'max_depth': 8,  # Optimized depth for speed vs quality balance
-        'learning_rate': 0.1,  # Faster learning for quicker convergence
-        'subsample': 0.8,  # Good balance of speed and quality
-        'colsample_bytree': 0.8,  # Feature sampling for speed
-        'colsample_bylevel': 0.8,  # Level-wise sampling
-        'min_child_weight': 10,  # Higher for speed
+        'max_depth': 10, # Increased for better performance (was 8)
+        'learning_rate': 0.12, # Optimized for convergence (was 0.15)
+        'subsample': 0.9,  # Increased for better performance
+        'colsample_bytree': 0.9, # Increased for more features
+        'colsample_bylevel': 0.9, # Increased for more features
+        'min_child_weight': 5,  # Lower for more complex trees
         'gamma': 0.1,  # Regularization for speed
         'reg_alpha': 0.1,  # L1 regularization
         'reg_lambda': 1.0,  # L2 regularization
@@ -75,67 +76,77 @@ class QuantileTrainerConfig(BaseModel):
         'grow_policy': 'depthwise',  # Fast growth policy
         'max_leaves': 127,  # Controlled leaves for speed
         'seed': 42,
-        'nthread': CPU_CORES,  # Maximum parallelization
+        'nthread': CPU_CORES,  # Maximum parallelization (18 cores)
         'verbosity': 0,  # Silent for speed
         'eval_metric': 'mae',  # Fast evaluation metric
-        'early_stopping_rounds': 30,  # Faster stopping for speed
+        'early_stopping_rounds': 25,  # Even faster stopping with more cores
         'maximize': False,  # Minimize loss
     })
 
     early_stopping_rounds: int = Field(default=30, description="Faster stopping for speed optimization")
     num_boost_round: int = Field(default=800, description="High capacity with early stopping")
 
-    # Quantile-specific parameters - OPTIMIZED FOR MAXIMUM COVERAGE
+    # Quantile-specific parameters - OPTIMIZED FOR COVERAGE CALIBRATION
     quantile_params: Dict[str, Dict[str, Any]] = Field(default_factory=lambda: {
-        'extreme_low': {  # Q05 - SPEED OPTIMIZED
+        'extreme_low': {  # Q05 - CONSERVATIVE for 5% coverage
+            'max_depth': 12,
+            'learning_rate': 0.06,
+            'num_boost_round': 500,
+            'early_stopping_rounds': 50,
+            'subsample': 0.9,
+            'colsample_bytree': 0.9,
+            'min_child_weight': 3,
+            'gamma': 0.02,
+            'reg_alpha': 0.05,  # Lower regularization for extreme quantiles
+            'reg_lambda': 0.5
+        },
+        'low': {  # Q25 - BALANCED for 25% coverage
             'max_depth': 10,
             'learning_rate': 0.08,
             'num_boost_round': 400,
             'early_stopping_rounds': 40,
-            'subsample': 0.8,
-            'colsample_bytree': 0.8,
+            'subsample': 0.85,
+            'colsample_bytree': 0.85,
             'min_child_weight': 5,
-            'gamma': 0.05
+            'gamma': 0.05,
+            'reg_alpha': 0.1,
+            'reg_lambda': 1.0
         },
-        'low': {  # Q25 - SPEED OPTIMIZED
-            'max_depth': 9,
-            'learning_rate': 0.09,
-            'num_boost_round': 350,
-            'early_stopping_rounds': 35,
-            'subsample': 0.8,
-            'colsample_bytree': 0.8,
-            'min_child_weight': 5,
-            'gamma': 0.05
-        },
-        'median': {  # Q50 - SPEED OPTIMIZED
-            'max_depth': 8,
-            'learning_rate': 0.1,
-            'num_boost_round': 300,
-            'early_stopping_rounds': 30,
-            'subsample': 0.8,
-            'colsample_bytree': 0.8,
-            'min_child_weight': 5,
-            'gamma': 0.05
-        },
-        'high': {  # Q75 - SPEED OPTIMIZED
-            'max_depth': 9,
-            'learning_rate': 0.09,
-            'num_boost_round': 350,
-            'early_stopping_rounds': 35,
-            'subsample': 0.8,
-            'colsample_bytree': 0.8,
-            'min_child_weight': 5,
-            'gamma': 0.05
-        },
-        'extreme_high': {  # Q95 - SPEED OPTIMIZED
-            'max_depth': 10,
+        'median': {  # Q50 - ACCURATE for 50% coverage - OPTIMIZED
+            'max_depth': 12,
             'learning_rate': 0.08,
-            'num_boost_round': 400,
-            'early_stopping_rounds': 40,
+            'num_boost_round': 600,
+            'early_stopping_rounds': 50,
             'subsample': 0.8,
             'colsample_bytree': 0.8,
+            'min_child_weight': 10,
+            'gamma': 0.1,
+            'reg_alpha': 0.2,
+            'reg_lambda': 2.0
+        },
+        'high': {  # Q75 - BALANCED for 75% coverage - OPTIMIZED
+            'max_depth': 12,
+            'learning_rate': 0.07,
+            'num_boost_round': 600,
+            'early_stopping_rounds': 50,
+            'subsample': 0.85,
+            'colsample_bytree': 0.85,
             'min_child_weight': 5,
-            'gamma': 0.05
+            'gamma': 0.05,
+            'reg_alpha': 0.1,
+            'reg_lambda': 1.0
+        },
+        'extreme_high': {  # Q95 - CONSERVATIVE for 95% coverage
+            'max_depth': 12,
+            'learning_rate': 0.06,
+            'num_boost_round': 500,
+            'early_stopping_rounds': 50,
+            'subsample': 0.9,
+            'colsample_bytree': 0.9,
+            'min_child_weight': 3,
+            'gamma': 0.02,
+            'reg_alpha': 0.05,  # Lower regularization for extreme quantiles
+            'reg_lambda': 0.5
         }
     })
 
@@ -171,6 +182,63 @@ class XGBoostQuantileTrainer:
         self._encoders: Dict[str, LabelEncoder] = {}
         self._validate_config()
 
+    def _validate_training_inputs(self, X_train: pd.DataFrame, y_train: pd.Series,
+                                 X_val: Optional[pd.DataFrame] = None, y_val: Optional[pd.Series] = None) -> None:
+        """Validate training inputs comprehensively."""
+        if X_train.empty or y_train.empty:
+            raise ValueError("Training data cannot be empty")
+
+        if len(X_train) != len(y_train):
+            raise ValueError(f"X_train ({len(X_train)}) and y_train ({len(y_train)}) must have same length")
+
+        if X_val is not None and y_val is not None:
+            if len(X_val) != len(y_val):
+                raise ValueError(f"X_val ({len(X_val)}) and y_val ({len(y_val)}) must have same length")
+
+        # Check for NaN/Inf values
+        if X_train.isna().any().any():
+            self.logger.warning("X_train contains NaN values, will be handled by XGBoost")
+
+        if y_train.isna().any():
+            raise ValueError("y_train contains NaN values, cannot proceed")
+
+        # Memory check
+        estimated_memory_gb = (X_train.memory_usage(deep=True).sum() / (1024**3)) * 2  # Rough estimate
+        if estimated_memory_gb > self.config.max_memory_gb:
+            self.logger.warning(f"Estimated memory usage ({estimated_memory_gb:.2f}GB) exceeds limit "
+                              f"({self.config.max_memory_gb}GB). Consider using chunked training.")
+
+    def _get_current_memory_usage(self) -> float:
+        """Get current memory usage in GB."""
+        try:
+            process = psutil.Process()
+            memory_gb = process.memory_info().rss / (1024 ** 3)
+            return memory_gb
+        except Exception:
+            return 0.0
+
+    def _log_memory_usage(self, operation: str = "") -> None:
+        """Log current memory usage."""
+        try:
+            current_memory = self._get_current_memory_usage()
+            memory_delta = current_memory - getattr(self, '_initial_memory', 0)
+            self.logger.info(f"Memory usage {operation}: {current_memory:.2f}GB "
+                           f"(Δ{memory_delta:+.2f}GB)")
+        except Exception as e:
+            self.logger.warning(f"Failed to log memory usage: {e}")
+
+    def _force_memory_cleanup(self) -> None:
+        """Force garbage collection and memory cleanup."""
+        try:
+            # Force garbage collection
+            collected = gc.collect()
+            self.logger.info(f"Garbage collection: {collected} objects collected")
+
+            # Log memory after cleanup
+            self._log_memory_usage("after cleanup")
+        except Exception as e:
+            self.logger.warning(f"Memory cleanup failed: {e}")
+
     def _validate_config(self) -> None:
         """Validate trainer configuration."""
         if not 0 < self.config.chunk_size <= 1000000:
@@ -186,7 +254,23 @@ class XGBoostQuantileTrainer:
     def train(self, X_train: pd.DataFrame, y_train: pd.Series,
               X_val: Optional[pd.DataFrame] = None, y_val: Optional[pd.Series] = None) -> Dict[float, TrainingResult]:
         """
-        Train quantile regression models for all configured quantiles.
+        Train quantile regression models with comprehensive error handling and recovery.
+
+        Args:
+            X_train: Training features
+            y_train: Training target
+            X_val: Optional validation features for early stopping
+            y_val: Optional validation target for early stopping
+
+        Returns:
+            Dictionary mapping quantile to TrainingResult
+
+        Raises:
+            RuntimeError: If training fails completely
+            ValueError: If input validation fails
+        """
+        """
+        Train quantile regression models for all configured quantiles with chunked processing support.
 
         Args:
             X_train: Training features
@@ -197,8 +281,94 @@ class XGBoostQuantileTrainer:
         Returns:
             Dictionary mapping quantile to TrainingResult
         """
-        self.logger.info(f"Starting XGBoost quantile training for {len(self.config.quantiles)} quantiles")
-        self.logger.info(f"Configuration: {self.config.n_jobs} cores, {self.config.max_memory_gb}GB RAM")
+        try:
+            self.logger.info(f"Starting XGBoost quantile training for {len(self.config.quantiles)} quantiles")
+            self.logger.info(f"Configuration: {self.config.n_jobs} cores, {self.config.max_memory_gb}GB RAM")
+
+            # Memory monitoring
+            self._initial_memory = self._get_current_memory_usage()
+            self.logger.info(f"Initial memory usage: {self._initial_memory:.2f}GB")
+
+            # Input validation
+            self._validate_training_inputs(X_train, y_train, X_val, y_val)
+
+            # Continue with training logic
+            return self._execute_training(X_train, y_train, X_val, y_val)
+
+        except Exception as e:
+            self.logger.error(f"Training initialization failed: {e}")
+            raise RuntimeError(f"Failed to initialize training: {e}") from e
+
+    def _execute_training(self, X_train: pd.DataFrame, y_train: pd.Series,
+                         X_val: Optional[pd.DataFrame] = None, y_val: Optional[pd.Series] = None) -> Dict[float, TrainingResult]:
+        """Execute the actual training logic with error handling."""
+        try:
+            # Check if chunking is needed for memory efficiency
+            dataset_size = len(X_train)
+            if dataset_size > self.config.chunk_size:
+                self.logger.info(f"Large dataset detected ({dataset_size:,} rows). Using chunked training.")
+                return self._train_chunked(X_train, y_train, X_val, y_val)
+            else:
+                return self._train_standard(X_train, y_train, X_val, y_val)
+
+        except MemoryError as e:
+            self.logger.error(f"Memory error during training: {e}")
+            # Try chunked training as fallback
+            try:
+                self.logger.info("Attempting chunked training as memory fallback...")
+                return self._train_chunked(X_train, y_train, X_val, y_val)
+            except Exception as fallback_e:
+                self.logger.error(f"Chunked training also failed: {fallback_e}")
+                raise RuntimeError(f"Training failed due to memory constraints: {e}") from e
+
+        except Exception as e:
+            self.logger.error(f"Training execution failed: {e}")
+            raise RuntimeError(f"Training execution failed: {e}") from e
+
+    def _train_chunked(self, X_train: pd.DataFrame, y_train: pd.Series,
+                      X_val: Optional[pd.DataFrame] = None, y_val: Optional[pd.Series] = None) -> Dict[float, TrainingResult]:
+        """Train with chunked processing for memory efficiency."""
+        self.logger.info(f"Training with chunked processing (chunk size: {self.config.chunk_size:,})")
+
+        # Split data into chunks
+        n_chunks = int(np.ceil(len(X_train) / self.config.chunk_size))
+        self.logger.info(f"Dataset split into {n_chunks} chunks")
+
+        results = {}
+        chunk_results = []
+
+        for i in range(n_chunks):
+            start_idx = i * self.config.chunk_size
+            end_idx = min((i + 1) * self.config.chunk_size, len(X_train))
+
+            self.logger.info(f"Processing chunk {i+1}/{n_chunks} (rows {start_idx:,}-{end_idx:,})")
+
+            # Get chunk data
+            X_chunk = X_train.iloc[start_idx:end_idx]
+            y_chunk = y_train.iloc[start_idx:end_idx]
+
+            # Train on chunk (get results)
+            chunk_result = self._train_standard(X_chunk, y_chunk, X_val, y_val)
+            chunk_results.append(chunk_result)
+
+            # Memory cleanup
+            del X_chunk, y_chunk
+            gc.collect()
+
+        # Average results across chunks (simple ensemble)
+        for quantile in self.config.quantiles:
+            quantile_results = [chunk[quantile] for chunk in chunk_results if quantile in chunk]
+
+            if quantile_results:
+                # Use the best performing chunk result for this quantile
+                best_result = max(quantile_results, key=lambda x: x.validation_score or 0)
+                results[quantile] = best_result
+
+        self.logger.info(f"Chunked training completed. Results: {len(results)} quantiles")
+        return results
+
+    def _train_standard(self, X_train: pd.DataFrame, y_train: pd.Series,
+                       X_val: Optional[pd.DataFrame] = None, y_val: Optional[pd.Series] = None) -> Dict[float, TrainingResult]:
 
         # Encode categorical features if needed
         X_train_encoded, self._encoders = self._encode_categorical_features(X_train)
@@ -208,15 +378,28 @@ class XGBoostQuantileTrainer:
 
         # Pre-create DMatrix objects (memory efficient)
         self.logger.info("Creating DMatrix objects...")
-        dtrain = xgb.DMatrix(X_train_encoded.values, label=y_train.values, 
+        self._log_memory_usage("before DMatrix creation")
+
+        dtrain = xgb.DMatrix(X_train_encoded.values, label=y_train.values,
                             feature_names=list(X_train_encoded.columns), nthread=self.config.n_jobs)
+
+        # Delete encoded data to free memory
+        del X_train_encoded
+        self._force_memory_cleanup()
+
         dval = None
         if X_val_encoded is not None:
             dval = xgb.DMatrix(X_val_encoded.values, label=y_val.values,
                               feature_names=list(X_val_encoded.columns), nthread=self.config.n_jobs)
+            del X_val_encoded
+            self._force_memory_cleanup()
+
+        self._log_memory_usage("after DMatrix creation")
 
         total_start_time = time.time()
         results = {}
+
+        self._log_memory_usage("before training start")
 
         if self.config.enable_parallel_training and len(self.config.quantiles) > 1:
             # PARALLEL TRAINING for maximum speed
@@ -291,6 +474,10 @@ class XGBoostQuantileTrainer:
 
         total_time = time.time() - total_start_time
         self.logger.info(f" All quantiles trained in {total_time:.1f}s ({'PARALLEL' if self.config.enable_parallel_training else 'SEQUENTIAL'})")
+
+        # Final memory cleanup and monitoring
+        self._force_memory_cleanup()
+        self._log_memory_usage("after training completion")
 
         return results
 
@@ -381,30 +568,91 @@ class XGBoostQuantileTrainer:
         )
 
     def predict(self, models: Dict[float, TrainingResult], X: pd.DataFrame) -> pd.DataFrame:
-        """Generate predictions for all quantiles."""
-        self.logger.info(f"Generating predictions for {len(models)} quantiles")
+        """
+        Generate predictions for all quantiles with error handling.
 
-        X_encoded, _ = self._encode_categorical_features(X, self._encoders)
-        dtest = xgb.DMatrix(X_encoded.values, feature_names=list(X_encoded.columns), nthread=self.config.n_jobs)
+        Args:
+            models: Trained quantile models
+            X: Input features for prediction
 
-        predictions = {}
-        for quantile, result in sorted(models.items()):
-            pred = result.model.predict(dtest)
-            predictions[f'q_{int(quantile*100):02d}'] = pred
+        Returns:
+            DataFrame with quantile predictions
 
-        pred_df = pd.DataFrame(predictions, index=X.index)
-        pred_df = self._enforce_quantile_ordering(pred_df)
+        Raises:
+            RuntimeError: If prediction fails
+        """
+        try:
+            self.logger.info(f"Generating predictions for {len(models)} quantiles")
 
-        return pred_df
+            # Input validation
+            if X.empty:
+                raise ValueError("Input data cannot be empty")
+
+            if not models:
+                raise ValueError("No trained models provided")
+
+            X_encoded, _ = self._encode_categorical_features(X, self._encoders)
+
+            # Memory monitoring for large prediction datasets
+            self._log_memory_usage("before prediction")
+
+            dtest = xgb.DMatrix(X_encoded.values, feature_names=list(X_encoded.columns), nthread=self.config.n_jobs)
+
+            # Clean up encoded data to free memory
+            del X_encoded
+            self._force_memory_cleanup()
+
+            predictions = {}
+            failed_quantiles = []
+
+            for quantile, result in sorted(models.items()):
+                try:
+                    pred = result.model.predict(dtest)
+                    predictions[f'q_{int(quantile*100):02d}'] = pred
+                except Exception as e:
+                    self.logger.error(f"Prediction failed for quantile {quantile}: {e}")
+                    failed_quantiles.append(quantile)
+                    continue
+
+            if failed_quantiles:
+                self.logger.warning(f"Predictions failed for quantiles: {failed_quantiles}")
+
+            if not predictions:
+                raise RuntimeError("All predictions failed")
+
+            # Create predictions DataFrame
+            pred_df = pd.DataFrame(predictions, index=X.index)
+
+            # Enforce quantile ordering
+            try:
+                pred_df = self._enforce_quantile_ordering(pred_df)
+            except Exception as e:
+                self.logger.warning(f"Quantile ordering enforcement failed: {e}, continuing without ordering")
+
+            # Final memory cleanup
+            self._force_memory_cleanup()
+
+            return pred_df
+
+        except Exception as e:
+            self.logger.error(f"Prediction failed: {e}")
+            raise RuntimeError(f"Prediction failed: {e}") from e
 
     def _enforce_quantile_ordering(self, predictions: pd.DataFrame) -> pd.DataFrame:
-        """Enforce quantile ordering to prevent quantile crossings."""
+        """Enforce quantile ordering using isotonic regression to prevent quantile crossings."""
         columns = sorted(predictions.columns)
 
+        # Apply isotonic regression to ensure monotonic ordering
         for i in range(1, len(columns)):
             prev_col = columns[i-1]
             curr_col = columns[i]
-            predictions[curr_col] = predictions[[prev_col, curr_col]].max(axis=1)
+
+            # Use isotonic regression to enforce q_{i} >= q_{i-1}
+            iso_reg = IsotonicRegression(out_of_bounds='clip')
+            y_iso = iso_reg.fit_transform(predictions.index, predictions[curr_col])
+
+            # Ensure minimum constraint with previous quantile
+            predictions[curr_col] = np.maximum(predictions[prev_col], y_iso)
 
         return predictions
 
@@ -510,6 +758,105 @@ class XGBoostQuantileTrainer:
             })
 
         return metrics
+
+    def analyze_shap_importance(self, models: Dict[float, TrainingResult],
+                               X_data: pd.DataFrame, max_evals: int = 100) -> Dict[float, pd.DataFrame]:
+        """
+        Analyze SHAP importance for trained quantile models.
+
+        Args:
+            models: Dictionary of trained quantile models
+            X_data: Feature data for SHAP analysis
+            max_evals: Maximum evaluations for SHAP
+
+        Returns:
+            Dictionary mapping quantile to SHAP importance DataFrame
+        """
+        try:
+            import shap
+        except ImportError:
+            self.logger.warning("SHAP not available. Install with: pip install shap")
+            return {}
+
+        shap_results = {}
+
+        # Sample data for SHAP (avoid memory issues)
+        n_samples = min(1000, len(X_data))
+        sample_indices = np.random.RandomState(42).choice(len(X_data), n_samples, replace=False)
+        X_sample = X_data.iloc[sample_indices].copy()
+
+        self.logger.info(f"Starting SHAP analysis on {n_samples} samples for {len(models)} quantiles")
+
+        for quantile, result in models.items():
+            try:
+                self.logger.info(f"Computing SHAP for quantile {quantile}")
+
+                # Create SHAP explainer for XGBoost
+                explainer = shap.TreeExplainer(result.model)
+
+                # Compute SHAP values
+                shap_values = explainer(X_sample, max_evals=max_evals)
+
+                # Extract importance scores
+                if hasattr(shap_values, 'values'):
+                    if len(shap_values.values.shape) == 2:
+                        # Single output
+                        importance_scores = np.abs(shap_values.values).mean(axis=0)
+                    else:
+                        # Multi-output (shouldn't happen for single quantile)
+                        importance_scores = np.abs(shap_values.values).mean(axis=(0, 1))
+                else:
+                    importance_scores = np.abs(shap_values).mean(axis=0)
+
+                # Create importance DataFrame
+                importance_df = pd.DataFrame({
+                    'feature': X_sample.columns,
+                    'shap_importance': importance_scores
+                }).sort_values('shap_importance', ascending=False)
+
+                shap_results[quantile] = importance_df
+                self.logger.info(f"SHAP analysis completed for quantile {quantile}")
+
+            except Exception as e:
+                self.logger.error(f"SHAP analysis failed for quantile {quantile}: {e}")
+                continue
+
+        # Log top features across quantiles
+        if shap_results:
+            self._log_shap_summary(shap_results)
+
+        return shap_results
+
+    def _log_shap_summary(self, shap_results: Dict[float, pd.DataFrame]) -> None:
+        """Log summary of SHAP importance across quantiles."""
+        self.logger.info("\n" + "="*60)
+        self.logger.info("SHAP FEATURE IMPORTANCE SUMMARY")
+        self.logger.info("="*60)
+
+        # Get average importance across quantiles
+        all_features = set()
+        for df in shap_results.values():
+            all_features.update(df['feature'].tolist())
+
+        avg_importance = {}
+        for feature in all_features:
+            scores = []
+            for quantile_df in shap_results.values():
+                if feature in quantile_df['feature'].values:
+                    score = quantile_df[quantile_df['feature'] == feature]['shap_importance'].iloc[0]
+                    scores.append(score)
+            if scores:
+                avg_importance[feature] = np.mean(scores)
+
+        # Sort and display top 10 features
+        top_features = sorted(avg_importance.items(), key=lambda x: x[1], reverse=True)[:10]
+
+        self.logger.info(f"{'Feature':<30} {'Avg SHAP Importance':<20}")
+        self.logger.info("-"*50)
+        for feature, importance in top_features:
+            self.logger.info(f"{feature:<30} {importance:<20.6f}")
+
+        self.logger.info("="*60)
 
     def _print_evaluation_summary(self, results: Dict[float, TrainingResult]) -> None:
         """Print comprehensive evaluation summary for all trained quantiles."""

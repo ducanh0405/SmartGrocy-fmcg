@@ -10,7 +10,7 @@ def create_stratified_sample():
     """Create 1% stratified sample from master table."""
 
     # Load master table
-    df = pd.read_parquet('data/3_features/master_table_optimized.parquet')
+    df = pd.read_parquet('data/3_features/final_selected_features.parquet')
     print(f'Loaded master table: {df.shape[0]:,} rows × {df.shape[1]} columns')
 
     # Create 1% sample (stratified by store and sku for better representation)

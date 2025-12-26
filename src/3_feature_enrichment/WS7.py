@@ -19,8 +19,30 @@ import pandas as pd
 import numpy as np
 from pathlib import Path
 from typing import Dict, List, Any, Optional, Final
-from ..core.base import BaseWorkstream
-from ..core.logger import PipelineLogger
+# Import with fallback for different contexts
+try:
+    from ..core.base import BaseWorkstream
+    from ..core.logger import PipelineLogger
+except ImportError:
+    # Fallback for direct execution
+    try:
+        from core.base import BaseWorkstream
+        from core.logger import PipelineLogger
+    except ImportError:
+        # Basic fallback implementations
+        class BaseWorkstream:
+            def __init__(self, name, priority=1, description=""):
+                self.name = name
+                self.priority = priority
+                self.description = description
+                self.created_features = []
+
+        class PipelineLogger:
+            def __init__(self, name="WS7", **kwargs):
+                self.name = name
+            def info(self, msg): print(f"[INFO] {msg}")
+            def warning(self, msg): print(f"[WARNING] {msg}")
+            def error(self, msg): print(f"[ERROR] {msg}")
 
 
 class UncertaintyFeaturesWorkstream(BaseWorkstream):

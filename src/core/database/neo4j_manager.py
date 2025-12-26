@@ -138,12 +138,12 @@ class Neo4jManager:
                 with self._get_session() as session:
                     if write:
                         # Use write transaction for modifications
-                        result = session.execute_write(lambda tx: tx.run(query, **parameters))
+                        consumed_result = session.execute_write(lambda tx: tx.run(query, **parameters).consume())
                     else:
                         # Use read transaction for queries
-                        result = session.execute_read(lambda tx: tx.run(query, **parameters))
+                        consumed_result = session.execute_read(lambda tx: tx.run(query, **parameters).consume())
 
-                    return result
+                    return consumed_result
 
             except Exception as e:
                 logger.warning(f"Query attempt {attempt + 1} failed: {e}")
@@ -235,6 +235,7 @@ class Neo4jManager:
                 logger.warning(f"Index creation failed (may already exist): {e}")
 
         logger.info(" Schema created successfully with constraints and indices")
+        return True
 
     def load_products(self, products_df: pd.DataFrame, batch_size: int = 1000) -> int:
         """
@@ -259,8 +260,8 @@ class Neo4jManager:
         products_df = products_df.copy()
         products_df['product_id'] = products_df['sku_id'].astype(str)
         products_df['category'] = products_df['category'].astype(str)
-        products_df['subcategory'] = products_df.get('subcategory', '').astype(str)
-        products_df['brand'] = products_df.get('brand', '').astype(str)
+        products_df['subcategory'] = products_df.get('subcategory', pd.Series('', index=products_df.index)).astype(str)
+        products_df['brand'] = products_df.get('brand', pd.Series('', index=products_df.index)).astype(str)
         products_df['price'] = pd.to_numeric(products_df.get('price', 0), errors='coerce').fillna(0)
 
         total_loaded = 0
@@ -284,8 +285,8 @@ class Neo4jManager:
             """
 
             try:
-                result = self._execute_with_retry(query, {"products": batch_data}, write=True)
-                batch_loaded = result.consume().counters.nodes_created
+                consumed_result = self._execute_with_retry(query, {"products": batch_data}, write=True)
+                batch_loaded = consumed_result.counters.nodes_created
                 total_loaded += batch_loaded
                 logger.info(f"  Loaded batch {i//batch_size + 1}: {batch_loaded} products")
             except Exception as e:
@@ -337,8 +338,8 @@ class Neo4jManager:
         """
 
         try:
-            result = self._execute_with_retry(query, {"stores": stores_data}, write=True)
-            stores_loaded = result.consume().counters.nodes_created
+            consumed_result = self._execute_with_retry(query, {"stores": stores_data}, write=True)
+            stores_loaded = consumed_result.counters.nodes_created
             logger.info(f" Loaded {stores_loaded} stores")
             return stores_loaded
         except Exception as e:
@@ -402,8 +403,8 @@ class Neo4jManager:
             """
 
             try:
-                result = self._execute_with_retry(query, {"transactions": batch_data}, write=True)
-                batch_loaded = result.consume().counters.relationships_created
+                consumed_result = self._execute_with_retry(query, {"transactions": batch_data}, write=True)
+                batch_loaded = consumed_result.counters.relationships_created
                 total_loaded += batch_loaded
                 logger.info(f"  Loaded batch {i//batch_size + 1}: {batch_loaded} transactions")
             except Exception as e:

@@ -160,7 +160,7 @@ class ProductionDeployer:
 
         # Check data files exist
         data_files = [
-            "data/3_features/master_table_optimized.parquet",
+            "data/3_features/final_selected_features.parquet",
             "data/4_predictions/quantile_predictions.parquet"
         ]
 
@@ -181,7 +181,7 @@ class ProductionDeployer:
         # Quick data validation
         try:
             import pandas as pd
-            df = pd.read_parquet("data/3_features/master_table_optimized.parquet")
+            df = pd.read_parquet("data/3_features/final_selected_features.parquet")
 
             # Basic checks
             if len(df) == 0:
@@ -281,7 +281,7 @@ class ProductionDeployer:
         try:
             # Test data loading
             import pandas as pd
-            df = pd.read_parquet("data/3_features/master_table_optimized.parquet", nrows=100)
+            df = pd.read_parquet("data/3_features/final_selected_features.parquet", nrows=100)
             logger.info(f"✓ Data loading: {len(df)} rows")
 
             # Test model loading

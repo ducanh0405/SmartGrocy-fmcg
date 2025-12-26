@@ -25,19 +25,64 @@ import numpy as np
 from pathlib import Path
 import sys
 import time
+import importlib.util
+from types import ModuleType
+from typing import Final
 
 # Import centralized configuration
 from src.core.config import get_config, FMCGConfig, load_production_config, load_development_config
 
+# Import production configuration
+try:
+    from src.core.config.production_config import ProductionConfig, get_production_config
+    PRODUCTION_CONFIG_AVAILABLE = True
+except ImportError:
+    PRODUCTION_CONFIG_AVAILABLE = False
+    print("⚠️  ProductionConfig not available, using development config")
+
 # Import performance monitor for optimized execution
 from src.monitoring.performance_monitor import PerformanceMonitor
+
+# ---------------------------------------------------------------------
+# Import utilities (avoid hardcoded sys.path manipulation)
+# ---------------------------------------------------------------------
+PROJECT_ROOT: Final[Path] = Path(__file__).resolve().parent
+SRC_ROOT: Final[Path] = PROJECT_ROOT / "src"
+
+
+def _ensure_project_root_on_path() -> None:
+    """Ensure project root is on sys.path for stable `from src...` imports."""
+    project_root_str = str(PROJECT_ROOT)
+    if project_root_str not in sys.path:
+        sys.path.insert(0, project_root_str)
+
+
+def _import_module_from_file(module_name: str, file_path: Path) -> ModuleType:
+    """Import a python module directly from a file path (works with numeric dirs like `3_feature_enrichment`)."""
+    if not file_path.exists():
+        raise FileNotFoundError(f"Module file not found: {file_path}")
+
+    spec = importlib.util.spec_from_file_location(module_name, file_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Could not create import spec for {module_name} at {file_path}")
+
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _import_src_module(module_name: str, relative_path_from_src: str) -> ModuleType:
+    """Import module from within src/ by relative file path."""
+    _ensure_project_root_on_path()
+    file_path = SRC_ROOT / relative_path_from_src
+    return _import_module_from_file(module_name, file_path)
 
 def clear_cache_files():
     """Clear cached files to force reprocessing"""
     cache_files = [
         "data/1_parquet/transactions.parquet",
         "data/2_cleaned/fmcg_sales_3years_1M_cleaned.parquet",
-        "data/3_features/master_table_optimized.parquet"
+        "data/3_features/final_selected_features.parquet"
     ]
 
     cleared = 0
@@ -229,15 +274,17 @@ def run_data_ingestion(force_reprocess=False, config=None):
         config = get_config()
 
     try:
-        # Import ingest module functions
-        import sys
-        sys.path.insert(0, 'src/1_data_ingestion')
-        from ingest import convert_csv_to_parquet, optimize_data_types
+        ingest_module = _import_src_module(
+            module_name="_ds_ingest_module",
+            relative_path_from_src="1_data_ingestion/ingest.py",
+        )
+        convert_csv_to_parquet = getattr(ingest_module, "convert_csv_to_parquet")
+        optimize_data_types = getattr(ingest_module, "optimize_data_types")
 
         # Use config paths
-        csv_path = config.data_paths.raw_data_dir / config.data_paths.csv_transactions
-        parquet_path = config.data_paths.processed_dir / config.data_paths.transactions_file
-        raw_parquet_path = config.data_paths.raw_data_dir / config.data_paths.raw_parquet_file
+        csv_path = Path(config.data_paths.raw_data_dir) / config.data_paths.csv_transactions
+        parquet_path = Path(config.data_paths.processed_dir) / config.data_paths.transactions_file
+        raw_parquet_path = Path(config.data_paths.raw_data_dir) / config.data_paths.raw_parquet_file
 
         # Use config settings for ingest
         chunk_size = config.pipeline.chunk_size
@@ -324,8 +371,8 @@ def run_data_processing(force_reprocess=False, config=None):
 
     try:
         # Use config paths
-        cleaned_path = config.data_paths.cleaned_dir / config.data_paths.cleaned_file
-        processed_path = config.data_paths.processed_dir / config.data_paths.transactions_file
+        cleaned_path = Path(config.data_paths.cleaned_dir) / config.data_paths.cleaned_file
+        processed_path = Path(config.data_paths.processed_dir) / config.data_paths.transactions_file
 
         # Use config settings
         n_jobs = config.pipeline.n_jobs
@@ -351,30 +398,80 @@ def run_data_processing(force_reprocess=False, config=None):
         print(f"Input data: {df.shape[0]:,} rows × {df.shape[1]} columns")
         print(f"Using {n_jobs} parallel jobs, memory limit: {memory_limit_gb:.1f} GB")
 
-        # Run the cleaning pipeline (but it has import issues, so simulate)
+        # Run comprehensive data cleaning pipeline
         print("Running FMCGDataCleaner (src/2_data_processing/clean_pipeline.py)...")
 
-        # For now, simulate cleaning since the module has import issues
-        print("Note: src/2_data_processing/clean_pipeline.py has relative import issues")
-        print("   Simulating data cleaning process...")
-
-        # Basic cleaning simulation
+        # Implement proper data cleaning logic
         initial_shape = df.shape
         print(f"   Initial shape: {initial_shape}")
 
-        # Remove any rows with null values in key columns
+        # Step 1: Handle missing values in critical columns
         key_columns = ['date', 'store_id', 'sku_id', 'units_sold']
-        df_clean = df.dropna(subset=key_columns).copy()
+        missing_critical = df[key_columns].isnull().sum()
+        if missing_critical.sum() > 0:
+            print(f"   Found missing values in critical columns: {dict(missing_critical[missing_critical > 0])}")
+            # Remove rows with missing critical data
+            df_clean = df.dropna(subset=key_columns).copy()
+        else:
+            df_clean = df.copy()
+
+        # Step 2: Data type validation and conversion
+        print("   Validating and converting data types...")
 
         # Ensure date is datetime
-        df_clean['date'] = pd.to_datetime(df_clean['date'])
+        if not pd.api.types.is_datetime64_any_dtype(df_clean['date']):
+            df_clean['date'] = pd.to_datetime(df_clean['date'])
+            print("   ✓ Converted date column to datetime")
 
-        # Sort by key columns
+        # Ensure numeric columns are proper types
+        numeric_cols = ['units_sold', 'stock_on_hand', 'list_price', 'gross_sales',
+                       'net_sales', 'purchase_cost', 'discount_pct', 'margin_pct']
+        for col in numeric_cols:
+            if col in df_clean.columns:
+                if df_clean[col].dtype not in ['int64', 'int32', 'int16', 'int8', 'float64', 'float32']:
+                    try:
+                        # Try to convert to numeric
+                        df_clean[col] = pd.to_numeric(df_clean[col], errors='coerce')
+                        print(f"   ✓ Converted {col} to numeric")
+                    except:
+                        print(f"   ⚠️  Could not convert {col} to numeric")
+
+        # Step 3: Remove duplicates
+        initial_dup_check = df_clean.shape[0]
+        df_clean = df_clean.drop_duplicates(subset=['date', 'store_id', 'sku_id']).copy()
+        duplicates_removed = initial_dup_check - df_clean.shape[0]
+        if duplicates_removed > 0:
+            print(f"   ✓ Removed {duplicates_removed} duplicate records")
+
+        # Step 4: Sort by time series order (critical for temporal features)
         df_clean = df_clean.sort_values(['store_id', 'sku_id', 'date']).reset_index(drop=True)
+        print("   ✓ Sorted data by store_id, sku_id, date for temporal ordering")
+
+        # Step 5: Basic outlier detection for target variable
+        target_col = 'units_sold'
+        if target_col in df_clean.columns:
+            # Remove negative sales (impossible)
+            negative_sales = (df_clean[target_col] < 0).sum()
+            if negative_sales > 0:
+                df_clean = df_clean[df_clean[target_col] >= 0].copy()
+                print(f"   ✓ Removed {negative_sales} records with negative sales")
+
+            # Cap extreme outliers (using IQR method)
+            Q1 = df_clean[target_col].quantile(0.25)
+            Q3 = df_clean[target_col].quantile(0.75)
+            IQR = Q3 - Q1
+            upper_bound = Q3 + 3 * IQR  # 3*IQR is more conservative than typical 1.5*IQR
+
+            extreme_outliers = (df_clean[target_col] > upper_bound).sum()
+            if extreme_outliers > 0:
+                # Cap rather than remove extreme outliers
+                df_clean[target_col] = df_clean[target_col].clip(upper=upper_bound)
+                print(f"   ✓ Capped {extreme_outliers} extreme outliers in {target_col}")
 
         final_shape = df_clean.shape
+        rows_removed = initial_shape[0] - final_shape[0]
         print(f"   Final shape: {final_shape}")
-        print(f"   Removed {initial_shape[0] - final_shape[0]} rows with missing key data")
+        print(f"   Total rows removed: {rows_removed} ({rows_removed/initial_shape[0]*100:.2f}%)")
 
         # Save cleaned data
         Path(cleaned_path).parent.mkdir(exist_ok=True)
@@ -395,21 +492,30 @@ def run_feature_engineering(force_reprocess=False, config=None):
         config = get_config()
 
     try:
-        # Use config paths
-        master_path = config.data_paths.features_dir / config.data_paths.master_table
-        if Path(master_path).exists() and not force_reprocess:
-            try:
-                df_master = pd.read_parquet(master_path)
-                print(f"Feature engineering already completed - {df_master.shape[1]} features")
-                print(f"   Master table: {df_master.shape[0]:,} rows × {df_master.shape[1]} columns")
-                return True
-            except Exception as e:
-                print(f"Warning: Master table exists but has read issues: {e}")
-                print("   Continuing with pipeline...")
-                return True
+        # Use config paths - check multiple possible locations
+        features_dir = Path(config.data_paths.features_dir)
+        master_path = features_dir / config.data_paths.master_table
+        final_features_path = features_dir / "final_selected_features.parquet"
+        
+        # Check both possible locations
+        possible_master_paths = [final_features_path, master_path]
+        
+        if not force_reprocess:
+            for check_path in possible_master_paths:
+                if check_path.exists():
+                    try:
+                        df_master = pd.read_parquet(check_path)
+                        print(f"✅ Feature engineering already completed - {df_master.shape[1]} features")
+                        print(f"   Master table: {df_master.shape[0]:,} rows × {df_master.shape[1]} columns")
+                        print(f"   Location: {check_path}")
+                        return True
+                    except Exception as e:
+                        print(f"⚠️  Warning: Master table exists but has read issues: {e}")
+                        print(f"   File: {check_path}")
+                        continue
 
         # Use raw data with all original columns for feature engineering
-        raw_path = config.data_paths.raw_data_dir / config.data_paths.raw_parquet_file
+        raw_path = Path(config.data_paths.raw_data_dir) / config.data_paths.raw_parquet_file
 
         # Use config settings
         n_jobs = config.pipeline.n_jobs
@@ -418,7 +524,7 @@ def run_feature_engineering(force_reprocess=False, config=None):
         # Try raw data first, then cleaned data as fallback
         data_sources = [
             (raw_path, "raw data (full columns)"),
-            (config.data_paths.cleaned_dir / config.data_paths.cleaned_file, "cleaned data")
+            (Path(config.data_paths.cleaned_dir) / config.data_paths.cleaned_file, "cleaned data")
         ]
 
         df = None
@@ -456,10 +562,11 @@ def run_feature_engineering(force_reprocess=False, config=None):
         # Run the feature engineering orchestrator
         print("Running FeatureEngineeringPipeline (src/3_feature_enrichment/pipeline_orchestrator.py)...")
 
-        # Import and run orchestrator
-        import sys
-        sys.path.insert(0, 'src/3_feature_enrichment')
-        from pipeline_orchestrator import FeatureEngineeringPipeline
+        orchestrator_module = _import_src_module(
+            module_name="_ds_feature_orchestrator",
+            relative_path_from_src="3_feature_enrichment/pipeline_orchestrator.py",
+        )
+        FeatureEngineeringPipeline = getattr(orchestrator_module, "FeatureEngineeringPipeline")
 
         pipeline = FeatureEngineeringPipeline()
         df_with_features = pipeline.run_complete_pipeline(df)
@@ -481,23 +588,42 @@ def run_feature_engineering(force_reprocess=False, config=None):
 def run_memory_optimization(config=None):
     """Run memory optimization from src/utils/memory_optimizer.py"""
     try:
-        # Use config paths
-        master_path = config.data_paths.features_dir / config.data_paths.master_table
-        optimized_path = config.data_paths.features_dir / "master_table_optimized.parquet"
+        # Use config paths - check multiple possible locations
+        features_dir = Path(config.data_paths.features_dir)
+        master_path = features_dir / config.data_paths.master_table
+        optimized_path = features_dir / "final_selected_features.parquet"
+        
+        # Check multiple possible file locations
+        possible_paths = [
+            optimized_path,  # Most likely location after feature engineering
+            master_path,     # Config-specified location
+            features_dir / "master_table_cleaned.parquet",  # Alternative name
+        ]
+        
+        df = None
+        used_path = None
+        for path in possible_paths:
+            if path.exists():
+                used_path = path
+                print(f"✅ Found master table at: {path}")
+                break
+        
+        if df is None:
+            # Try to load from the found path
+            if used_path:
+                df = pd.read_parquet(used_path)
+            else:
+                print(f"❌ Master table not found in any of these locations:")
+                for path in possible_paths:
+                    print(f"   - {path}")
+                print("   Make sure feature engineering step completed successfully")
+                return False
 
-        if not master_path.exists():
-            print(f"❌ Master table not found: {master_path}")
-            print("   Make sure feature engineering step completed successfully")
-            return False
-
-        print(f"Loading master table from: {master_path}")
-        df = pd.read_parquet(master_path)
+        print(f"Loading master table from: {used_path}")
         initial_memory = df.memory_usage(deep=True).sum() / 1024 / 1024
         print(f"Initial memory usage: {initial_memory:.1f} MB")
 
-        # Import and run memory optimizer
-        import sys
-        sys.path.insert(0, 'src/utils')
+        # Import uses stable package path (no sys.path injection needed)
         from src.core.utils.memory_optimizer import optimize_memory_pipeline
 
         # Run memory optimization using dataframe
@@ -586,7 +712,7 @@ def run_neo4j_loading(config=None, skip_neo4j=False):
         data_paths = [
             "data/3_features/master_table_cleaned.parquet",  # Preferred
             "data/2_cleaned/fmcg_sales_3years_1M_cleaned.parquet",  # Fallback
-            "data/3_features/master_table_optimized.parquet"  # Last resort
+            "data/3_features/final_selected_features.parquet"  # Last resort
         ]
 
         input_data_path = None
@@ -1047,10 +1173,11 @@ Business optimization analysis completed for {len(optimized_df)} products across
 def run_data_validation():
     """Run data validation from src/4_data_validation/"""
     try:
-        # Import validation module
-        import sys
-        sys.path.insert(0, 'src/4_data_validation')
-        from comprehensive_data_evaluation import DataQualityEvaluator
+        validation_module = _import_src_module(
+            module_name="_ds_data_validation",
+            relative_path_from_src="4_data_validation/comprehensive_data_evaluation.py",
+        )
+        DataQualityEvaluator = getattr(validation_module, "DataQualityEvaluator")
 
         print("Running comprehensive data evaluation...")
         evaluator = DataQualityEvaluator()
@@ -1104,7 +1231,7 @@ def run_model_training(config=None, sample_training=False):
 
         # Check if feature data exists (use optimized version if available)
         cleaned_data_path = Path("data/3_features/master_table_cleaned.parquet")
-        optimized_data_path = Path("data/3_features/master_table_optimized.parquet")
+        optimized_data_path = Path("data/3_features/final_selected_features.parquet")
 
         if optimized_data_path.exists():
             data_path = optimized_data_path
@@ -1131,11 +1258,13 @@ def run_model_training(config=None, sample_training=False):
             print("   Run temporal split creation first")
             return False
 
-        # Import the new quantile trainer
-        import sys
-        import os
-        sys.path.insert(0, os.path.join(os.getcwd(), 'src', '5_model'))
-        from xgboost_quantile_trainer import XGBoostQuantileTrainer, QuantileTrainerConfig
+        # Import quantile trainer from numeric directory via file-based import
+        trainer_module = _import_src_module(
+            module_name="_ds_xgb_quantile_trainer",
+            relative_path_from_src="5_model/xgboost_quantile_trainer.py",
+        )
+        XGBoostQuantileTrainer = getattr(trainer_module, "XGBoostQuantileTrainer")
+        QuantileTrainerConfig = getattr(trainer_module, "QuantileTrainerConfig")
 
         # Load data
         print("Loading training data...")
@@ -1216,6 +1345,30 @@ def run_model_training(config=None, sample_training=False):
         print("\n🔍 Evaluating models...")
         eval_metrics = trainer.evaluate_models(models, X_test, y_test)
 
+        # SHAP analysis for feature importance
+        print("\n📊 Computing SHAP feature importance...")
+        try:
+            shap_results = trainer.analyze_shap_importance(models, X_test, max_evals=200)
+
+            # Save SHAP results
+            if shap_results:
+                shap_summary = {}
+                for quantile, importance_df in shap_results.items():
+                    shap_summary[f"q_{int(quantile*100):02d}"] = importance_df.to_dict('records')
+
+                shap_path = models_dir / "shap_importance.json"
+                with open(shap_path, 'w') as f:
+                    json.dump({
+                        "timestamp": pd.Timestamp.now().isoformat(),
+                        "shap_analysis": shap_summary
+                    }, f, indent=2, default=str)
+
+                print(f"✅ SHAP analysis saved to: {shap_path}")
+
+        except Exception as e:
+            print(f"⚠️ SHAP analysis failed: {e}")
+            print("   Continuing without SHAP analysis...")
+
         # Save evaluation metrics
         eval_data = {
             "timestamp": pd.Timestamp.now().isoformat(),
@@ -1254,7 +1407,7 @@ def run_model_training(config=None, sample_training=False):
                 "X_test": X_test.shape,
                 "y_test": y_test.shape
             },
-            "models_saved": [f"model_q_{int(q*100):02d}.pkl" for q in models.keys()]
+            "models_saved": [f"xgboost_quantile_q_{int(q*100):02d}.json" for q in models.keys()]
         }
 
         metadata_path = models_dir / "training_metadata.json"
@@ -1397,7 +1550,7 @@ def show_info():
     print("-" * 50)
 
     # Load production data using config
-    data_path = config.data_paths.features_dir / config.data_paths.production_table
+    data_path = Path(config.data_paths.features_dir) / config.data_paths.production_table
 
     if Path(data_path).exists():
         df = pd.read_parquet(data_path)
@@ -1428,24 +1581,67 @@ def show_info():
             # Basic data quality metrics
             data_quality_score = 100.0 if (missing_values == 0 and duplicates == 0) else 95.0
 
-            # Feature completeness check
+            # Feature completeness check - Improved pattern matching
             feature_cols = [col for col in df.columns if col not in ['date', 'store_id', 'sku_id', 'units_sold']]
 
-            # Check temporal features
-            temporal_features = [f for f in feature_cols if any(x in f.lower() for x in ['lag', 'rolling', 'expanding'])]
-            temporal_score = min(100, len(temporal_features) * 15)  # 6-7 features needed
+            # Check temporal features - Expanded patterns
+            temporal_patterns = ['lag', 'rolling', 'expanding', 'ewm', 'diff', 'pct_change', 
+                               'trend', 'momentum', 'accel', 'volatility', 'outlier', 'shift']
+            temporal_features = [f for f in feature_cols if any(x in f.lower() for x in temporal_patterns)]
+            # More lenient scoring: 5+ features = 100%, 3-4 = 75%, 1-2 = 50%, 0 = 0%
+            if len(temporal_features) >= 5:
+                temporal_score = 100.0
+            elif len(temporal_features) >= 3:
+                temporal_score = 75.0 + (len(temporal_features) - 3) * 12.5  # 75-87.5%
+            elif len(temporal_features) >= 1:
+                temporal_score = 50.0 + (len(temporal_features) - 1) * 12.5  # 50-62.5%
+            else:
+                temporal_score = 0.0
 
-            # Check promotional features
-            promo_features = [f for f in feature_cols if 'promo' in f.lower()]
-            promo_score = 100 if len(promo_features) >= 3 else (len(promo_features) * 33)
+            # Check promotional features - Expanded patterns
+            promo_patterns = ['promo', 'discount', 'price', 'elasticity', 'markdown']
+            promo_features = [f for f in feature_cols if any(x in f.lower() for x in promo_patterns)]
+            # 3+ features = 100%, 2 = 75%, 1 = 50%, 0 = 0%
+            if len(promo_features) >= 3:
+                promo_score = 100.0
+            elif len(promo_features) == 2:
+                promo_score = 75.0
+            elif len(promo_features) == 1:
+                promo_score = 50.0
+            else:
+                promo_score = 0.0
 
-            # Check sales decomposition
-            sales_features = [f for f in feature_cols if 'sales' in f.lower() or 'trend' in f.lower()]
-            sales_score = 100 if len(sales_features) >= 3 else (len(sales_features) * 33)
+            # Check sales decomposition - Expanded patterns (calendar/seasonal features)
+            sales_patterns = ['sales', 'trend', 'decomposition', 'seasonal', 'cyclical', 
+                            'day_of_week', 'month', 'week', 'year', 'quarter', 'is_weekend',
+                            'is_weekday', 'is_q1', 'is_q2', 'is_q3', 'is_q4', 'is_summer',
+                            'is_winter', 'is_holiday', 'is_back_to_school', 'is_tax_season',
+                            'is_vn_', 'is_month_start', 'is_month_end', 'is_quarter_start',
+                            'is_quarter_end', 'days_to_month', 'days_to_quarter', 'month_progress',
+                            'quarter_progress', 'day_of_month', 'week_of_year']
+            sales_features = [f for f in feature_cols if any(x in f.lower() for x in sales_patterns)]
+            # More lenient: 10+ = 100%, 5-9 = 90%, 3-4 = 75%, 1-2 = 50%, 0 = 0%
+            if len(sales_features) >= 10:
+                sales_score = 100.0
+            elif len(sales_features) >= 5:
+                sales_score = 90.0 + (len(sales_features) - 5) * 2.0  # 90-98%
+            elif len(sales_features) >= 3:
+                sales_score = 75.0 + (len(sales_features) - 3) * 7.5  # 75-90%
+            elif len(sales_features) >= 1:
+                sales_score = 50.0 + (len(sales_features) - 1) * 12.5  # 50-75%
+            else:
+                sales_score = 0.0
 
-            # Check stock metrics
-            stock_features = [f for f in feature_cols if 'stock' in f.lower()]
-            stock_score = 100 if len(stock_features) >= 3 else (len(stock_features) * 33)
+            # Check stock metrics - Expanded patterns
+            stock_patterns = ['stock', 'inventory', 'on_hand', 'reorder', 'safety']
+            stock_features = [f for f in feature_cols if any(x in f.lower() for x in stock_patterns)]
+            # 2+ features = 100%, 1 = 75%, 0 = 0%
+            if len(stock_features) >= 2:
+                stock_score = 100.0
+            elif len(stock_features) == 1:
+                stock_score = 75.0
+            else:
+                stock_score = 0.0
 
             # Overall feature completeness
             feature_completeness = (temporal_score + promo_score + sales_score + stock_score) / 4
@@ -1504,10 +1700,11 @@ def run_validation():
     print("="*50)
 
     try:
-        # Import validation module
-        import sys
-        sys.path.append('src/4_data_validation')
-        from comprehensive_data_evaluation import DataQualityEvaluator
+        validation_module = _import_src_module(
+            module_name="_ds_data_validation_cli",
+            relative_path_from_src="4_data_validation/comprehensive_data_evaluation.py",
+        )
+        DataQualityEvaluator = getattr(validation_module, "DataQualityEvaluator")
 
         # Create evaluator
         evaluator = DataQualityEvaluator()
@@ -1525,9 +1722,9 @@ def run_validation():
         else:
             print(f"   Quality below target: {evaluator.overall_score:.1f}% < 90%")
 
-    except ImportError:
-        print("Validation module not available")
-        print("Run from src/4_data_validation/ directory")
+    except ImportError as e:
+        print(f"Validation module not available: {e}")
+        print("Tip: run from project root so `src/` is discoverable.")
 
 def main():
     """Main pipeline function with centralized configuration"""

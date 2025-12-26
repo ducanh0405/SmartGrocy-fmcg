@@ -13,6 +13,8 @@ WORKSTREAM EXECUTION ORDER:
 4. WS4: Promotional Features (Depends on temporal)
 5. WS5: Interaction Features (Depends on all previous)
 6. WS6: Feature Selection (Final validation and selection)
+7. WS7: Graph Features (Optional - depends on graph data)
+8. WS8: Advanced Features (Optional - external data + ensemble modeling)
 
 Usage:
     from src.3_feature_enrichment.pipeline_orchestrator import FeatureEngineeringPipeline
@@ -30,7 +32,8 @@ import json
 import warnings
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from src.core.advanced_parallel import AdvancedParallelProcessor, ParallelConfig, ParallelMode
+# Temporarily disable advanced parallel processor due to pickling issues
+# from src.core.advanced_parallel import AdvancedParallelProcessor, ParallelConfig, ParallelMode
 
 warnings.filterwarnings('ignore')
 
@@ -45,9 +48,7 @@ workstream_modules = {}
 # Try relative imports first
 try:
     from .WS1 import TemporalWorkstream
-    from .WS7_UncertaintyFeatures import UncertaintyFeaturesWorkstream
     workstream_modules['WS1'] = TemporalWorkstream
-    workstream_modules['WS7'] = UncertaintyFeaturesWorkstream
 except ImportError:
     try:
         # Fallback to direct import
@@ -56,6 +57,21 @@ except ImportError:
     except ImportError as e:
         print(f"Warning: WS1 not available: {e}")
         workstream_modules['WS1'] = None
+
+# WS7 (Graph Features) - DISABLED due to data type mismatch issues
+# TODO: Fix sku_id data type consistency before re-enabling
+workstream_modules['WS7'] = None
+
+try:
+    from .WS6 import WS8AdvancedFeatures
+    workstream_modules['WS8'] = WS8AdvancedFeatures
+except ImportError:
+    try:
+        import WS6
+        workstream_modules['WS8'] = WS6.WS8AdvancedFeatures
+    except ImportError as e:
+        print(f"Warning: WS8 not available - skipping advanced features: {e}")
+        workstream_modules['WS8'] = None
 
 try:
     from .WS2 import AggregatedWorkstream as WS2AggregatedFeatures
@@ -69,23 +85,23 @@ except ImportError:
         workstream_modules['WS2'] = None
 
 try:
-    from .WS3 import ExogenousWorkstream as WS3ExogenousFeatures
-    workstream_modules['WS3'] = WS3ExogenousFeatures
+    from .WS3 import WS3_TimeSeriesFeatures
+    workstream_modules['WS3'] = WS3_TimeSeriesFeatures
 except ImportError:
     try:
         import WS3
-        workstream_modules['WS3'] = WS3.ExogenousWorkstream
+        workstream_modules['WS3'] = WS3.WS3_TimeSeriesFeatures
     except ImportError as e:
         print(f"Warning: WS3 not available: {e}")
         workstream_modules['WS3'] = None
 
 try:
-    from .WS4 import PromotionalWorkstream as WS4PromotionalFeatures
-    workstream_modules['WS4'] = WS4PromotionalFeatures
+    from .WS4_UncertaintyAware import WS4_UncertaintyAware
+    workstream_modules['WS4'] = WS4_UncertaintyAware
 except ImportError:
     try:
-        import WS4
-        workstream_modules['WS4'] = WS4.PromotionalWorkstream
+        import WS4_UncertaintyAware
+        workstream_modules['WS4'] = WS4_UncertaintyAware.WS4_UncertaintyAware
     except ImportError as e:
         print(f"Warning: WS4 not available: {e}")
         workstream_modules['WS4'] = None
@@ -102,12 +118,12 @@ except ImportError:
         workstream_modules['WS5'] = None
 
 try:
-    from .WS6 import SelectionWorkstream as WS6FeatureSelection
-    workstream_modules['WS6'] = WS6FeatureSelection
+    from .WS8 import SelectionWorkstream as WS8FeatureSelection
+    workstream_modules['WS6'] = WS8FeatureSelection
 except ImportError:
     try:
-        import WS6
-        workstream_modules['WS6'] = WS6.SelectionWorkstream
+        import WS8
+        workstream_modules['WS6'] = WS8.SelectionWorkstream
     except ImportError as e:
         print(f"Warning: WS6 not available: {e}")
         workstream_modules['WS6'] = None
@@ -115,7 +131,7 @@ except ImportError:
 # Assign to global variables for backward compatibility
 TemporalWorkstream = workstream_modules['WS1']
 WS2AggregatedFeatures = workstream_modules['WS2']
-WS3ExogenousFeatures = workstream_modules['WS3']
+WS3TimeSeriesFeatures = workstream_modules['WS3']
 WS4PromotionalFeatures = workstream_modules['WS4']
 WS5InteractionFeatures = workstream_modules['WS5']
 WS6FeatureSelection = workstream_modules['WS6']
@@ -126,11 +142,11 @@ try:
     from .core.logger import PipelineLogger
     from .core.validators import FeatureValidator
 except ImportError:
-    # Fallback to local imports
+    # Fallback for direct execution / script-style import (sys.path contains current_dir)
     try:
-        from .WS1 import BaseWorkstream
-        from .core.logger import PipelineLogger
-        from .core.validators import FeatureValidator
+        from core.base import BaseWorkstream
+        from core.logger import PipelineLogger
+        from core.validators import FeatureValidator
     except ImportError:
         print("Warning: Core modules not available, using basic implementations")
         class BaseWorkstream:
@@ -195,8 +211,8 @@ class FeatureEngineeringPipeline:
             'error_recovery': True,
             'memory_efficient': True,
             'parallel_execution': True,  # Enable parallel execution
-            'max_parallel_workers': 12,  # Maximum CPU cores for speed
-            'chunk_size': 500000,  # Larger chunks for speed (was 200000)
+            'max_parallel_workers': 18,  # Maximum CPU cores for i5 14600K (18/20 threads)
+            'chunk_size': 1000000,  # Larger chunks for speed (was 500000, now 1M)
             'feature_selection_target': 70,
             'output_dir': Path('data/3_features'),
             'intermediate_dir': Path('data/3_features/intermediates'),
@@ -227,9 +243,20 @@ class FeatureEngineeringPipeline:
         if workstream_modules.get('WS5'):
             workstreams.append(workstream_modules['WS5']())
 
-        # WS7: Uncertainty Features (for quantile regression improvement)
+        # WS7: Graph Features (Optional - depends on graph data)
         if workstream_modules.get('WS7'):
-            workstreams.append(workstream_modules['WS7']())
+            try:
+                workstreams.append(workstream_modules['WS7']())
+            except Exception as e:
+                self.logger.warning(f"Failed to initialize WS7: {e}")
+
+        # WS8: Advanced Features (Optional - external data + ensemble modeling)
+        # NOTE: must run BEFORE WS6 so WS6 can select/prune advanced features and avoid collinearity/NaNs in final output
+        if workstream_modules.get('WS8'):
+            try:
+                workstreams.append(workstream_modules['WS8']())
+            except Exception as e:
+                self.logger.warning(f"Failed to initialize WS8: {e}")
 
         # WS6: Feature Selection
         if workstream_modules.get('WS6'):
@@ -239,7 +266,7 @@ class FeatureEngineeringPipeline:
 
     def _execute_parallel_stage(self, workstreams: List[BaseWorkstream], df: pd.DataFrame) -> pd.DataFrame:
         """
-        Execute multiple workstreams in parallel using advanced parallel processing.
+        Execute multiple workstreams in parallel using ThreadPoolExecutor to avoid pickling issues.
 
         Args:
             workstreams: List of workstreams to execute in parallel
@@ -251,22 +278,11 @@ class FeatureEngineeringPipeline:
         if not workstreams:
             return df
 
-        # Create advanced parallel processor with optimal configuration
-        parallel_config = ParallelConfig(
-            mode=ParallelMode.PROCESS,  # CPU-intensive feature engineering
-            max_workers=min(len(workstreams), self.config.get('max_parallel_workers', 12)),
-            max_memory_gb=18.0,  # Leave 2GB buffer
-            adaptive_batching=True,
-            memory_monitoring=True,
-            emergency_gc=True
-        )
+        max_workers = min(len(workstreams), self.config.get('max_parallel_workers', 4))
+        self.logger.info(f" Executing {len(workstreams)} workstreams with ThreadPoolExecutor")
+        self.logger.info(f"Using {max_workers} threads")
 
-        processor = AdvancedParallelProcessor(parallel_config)
-
-        self.logger.info(f" Executing {len(workstreams)} workstreams with advanced parallel processing")
-        self.logger.info(f"Configuration: {parallel_config.max_workers} workers, {parallel_config.max_memory_gb}GB memory limit")
-
-        # Create execution functions and data
+        # Create execution function
         def execute_workstream(ws):
             """Execute a single workstream and return result."""
             try:
@@ -290,6 +306,8 @@ class FeatureEngineeringPipeline:
 
             except Exception as e:
                 self.logger.error(f" {ws.name} failed: {e}")
+                import traceback
+                traceback.print_exc()
                 return {
                     'ws_name': ws.name,
                     'result_df': None,
@@ -298,20 +316,92 @@ class FeatureEngineeringPipeline:
                     'error': str(e)
                 }
 
-        # Prepare functions and data for parallel execution
-        functions = [execute_workstream] * len(workstreams)
-        data_chunks = workstreams
-
-        # Execute in parallel
+        # Execute in parallel using ThreadPoolExecutor with timeout protection
         start_time = time.time()
-        results = processor.execute_parallel(functions, data_chunks, ParallelMode.PROCESS)
-        total_parallel_time = time.time() - start_time
+        # Adaptive timeout: 30 minutes for large datasets, 10 minutes for small
+        # WS3 can take 15-20 minutes with full dataset, so increase timeout
+        dataset_size = len(df)
+        if dataset_size > 500000:
+            timeout_seconds = 1800  # 30 minutes for large datasets
+        elif dataset_size > 100000:
+            timeout_seconds = 900   # 15 minutes for medium datasets
+        else:
+            timeout_seconds = 600   # 10 minutes for small datasets
+        self.logger.info(f"Timeout set to {timeout_seconds}s ({timeout_seconds/60:.1f} minutes) for dataset size {dataset_size:,}")
 
-        # Get performance report
-        perf_report = processor.get_performance_report()
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            # Submit all tasks
+            future_to_ws = {executor.submit(execute_workstream, ws): ws for ws in workstreams}
+
+            # Collect results with timeout handling
+            results = []
+            completed_futures = set()
+            
+            try:
+                for future in as_completed(future_to_ws, timeout=timeout_seconds):
+                    try:
+                        result = future.result(timeout=300)  # 5 minute result timeout per workstream
+                        results.append(result)
+                        completed_futures.add(future)
+                    except TimeoutError:
+                        ws = future_to_ws[future]
+                        self.logger.error(f"Timeout in {ws.name} - cancelling execution")
+                        future.cancel()
+                        results.append({
+                            'ws_name': ws.name,
+                            'result_df': None,
+                            'features': [],
+                            'execution_time': 0.0,
+                            'error': f'Timeout after {timeout_seconds}s'
+                        })
+                        completed_futures.add(future)
+            except Exception as e:
+                ws = future_to_ws[future]
+                self.logger.error(f"Exception in {ws.name}: {e}")
+                results.append({
+                    'ws_name': ws.name,
+                    'result_df': None,
+                    'features': [],
+                    'execution_time': 0.0,
+                    'error': str(e)
+                })
+                completed_futures.add(future)
+            except TimeoutError:
+                # Handle overall timeout - check which futures are still running
+                self.logger.warning(f"Overall timeout ({timeout_seconds}s) reached - checking remaining workstreams...")
+                for future, ws in future_to_ws.items():
+                    if future not in completed_futures:
+                        if future.running():
+                            self.logger.warning(f"{ws.name} still running - will wait for completion or cancel")
+                            try:
+                                result = future.result(timeout=60)  # Give 1 more minute
+                                results.append(result)
+                                completed_futures.add(future)
+                            except:
+                                future.cancel()
+                                results.append({
+                                    'ws_name': ws.name,
+                                    'result_df': None,
+                                    'features': [],
+                                    'execution_time': 0.0,
+                                    'error': f'Timeout after {timeout_seconds}s'
+                                })
+                        elif future.done():
+                            try:
+                                result = future.result(timeout=10)
+                                results.append(result)
+                                completed_futures.add(future)
+                            except Exception as e:
+                                results.append({
+                                    'ws_name': ws.name,
+                                    'result_df': None,
+                                    'features': [],
+                                    'execution_time': 0.0,
+                                    'error': str(e)
+                                })
+
+        total_parallel_time = time.time() - start_time
         self.logger.info(f" Parallel execution completed in {total_parallel_time:.2f}s")
-        self.logger.info(f" Performance: Peak memory {perf_report['resource_usage']['memory_used_gb']:.1f}GB, "
-                        f"Avg CPU {perf_report['resource_usage']['cpu_percent']:.1f}%")
 
         # Process results and merge
         final_df = df.copy()
@@ -319,9 +409,6 @@ class FeatureEngineeringPipeline:
         failed_workstreams = []
 
         for result in results:
-            if result is None:
-                continue
-
             ws_name = result['ws_name']
             result_df = result['result_df']
             features = result['features']
@@ -344,13 +431,22 @@ class FeatureEngineeringPipeline:
                         final_df[feature] = result_df[feature]
 
                 total_features_created += len(new_features)
+                # Update execution summary for successful workstreams
+                self.execution_summary['workstreams_executed'].append(ws_name)
+                self.execution_summary['successful_workstreams'] += 1
+                self.execution_summary['features_created'] += len(new_features)
                 self.logger.info(f" Merged {len(new_features)} features from {ws_name} ({execution_time:.2f}s)")
 
         if failed_workstreams:
             self.logger.warning(f" {len(failed_workstreams)} workstreams failed: {failed_workstreams}")
+            self.logger.warning(f" Continuing with {len(workstreams) - len(failed_workstreams)} successful workstreams")
 
         self.logger.info(f" Parallel stage completed: {total_features_created} total features created")
-        self.logger.info(f" Recommendations: {perf_report['recommendations']}")
+        self.logger.info(f" Final dataframe shape: {final_df.shape[0]:,} rows × {final_df.shape[1]} columns")
+
+        # Ensure we have at least the original dataframe even if all workstreams failed
+        if final_df.shape[1] == df.shape[1] and total_features_created == 0:
+            self.logger.warning(" No features were created - returning original dataframe")
 
         return final_df
 
@@ -409,6 +505,15 @@ class FeatureEngineeringPipeline:
 
         except Exception as e:
             self.logger.error(f" Pipeline failed: {str(e)}")
+            # Save partial results even if pipeline failed
+            try:
+                self.logger.warning(" Attempting to save partial results...")
+                self._finalize_pipeline(current_df, initial_feature_count)
+                self.logger.info(" Partial results saved successfully")
+            except Exception as save_error:
+                self.logger.error(f" Failed to save partial results: {save_error}")
+            
+            # Re-raise original error
             raise
 
     def _validate_input_data(self, df: pd.DataFrame) -> bool:
@@ -459,17 +564,34 @@ class FeatureEngineeringPipeline:
     def _finalize_pipeline(self, df: pd.DataFrame, initial_feature_count: int):
         """Finalize pipeline execution and create summary."""
         # Update final statistics
-        self.execution_summary['end_time'] = datetime.now()
-        self.execution_summary['total_time'] = (
-            self.execution_summary['end_time'] - self.execution_summary['start_time']
-        ).total_seconds()
+        if self.execution_summary['end_time'] is None:
+            self.execution_summary['end_time'] = datetime.now()
+
+        if self.execution_summary['start_time']:
+            self.execution_summary['total_time'] = (
+                self.execution_summary['end_time'] - self.execution_summary['start_time']
+            ).total_seconds()
+
         self.execution_summary['final_dataset_shape'] = df.shape
         self.execution_summary['features_created'] = df.shape[1] - initial_feature_count
 
-        # Save final results
-        final_output = self.config['output_dir'] / "master_table_optimized.parquet"
+        # Save final results - ensure directory exists
+        final_output = self.config['output_dir'] / "final_selected_features.parquet"
         self.config['output_dir'].mkdir(parents=True, exist_ok=True)
-        df.to_parquet(final_output, index=False)
+
+        try:
+            df.to_parquet(final_output, index=False)
+            self.logger.info(f" Successfully saved final features to: {final_output}")
+        except Exception as e:
+            self.logger.error(f" Failed to save final features: {e}")
+            # Try saving to alternative location
+            alt_output = self.config['output_dir'] / f"final_selected_features_backup_{int(time.time())}.parquet"
+            try:
+                df.to_parquet(alt_output, index=False)
+                self.logger.warning(f" Saved to backup location: {alt_output}")
+            except Exception as backup_error:
+                self.logger.error(f" Backup save also failed: {backup_error}")
+                raise
 
         # Save execution summary
         summary_path = self.config['output_dir'] / "pipeline_execution_summary.json"
@@ -500,7 +622,7 @@ class FeatureEngineeringPipeline:
 
         # Group workstreams by execution stage
         stage1_workstreams = []  # Sequential: WS1 (Temporal - foundation)
-        stage2_workstreams = []  # Parallel: WS2, WS3, WS4, WS5
+        stage2_workstreams = []  # Parallel: WS2, WS3, WS4, WS5, WS7
         stage3_workstreams = []  # Sequential: WS6 (Feature Selection)
 
         for ws in self.workstreams:
@@ -510,7 +632,7 @@ class FeatureEngineeringPipeline:
             # Group by workstream name or class name
             if 'WS1' in ws_name or 'Temporal' in ws_class_name:
                 stage1_workstreams.append(ws)
-            elif any(x in ws_name or x in ws_class_name for x in ['WS2', 'WS3', 'WS4', 'WS5', 'Aggregated', 'Exogenous', 'Promotional', 'Interaction']):
+            elif any(x in ws_name or x in ws_class_name for x in ['WS2', 'WS3', 'WS4', 'WS5', 'WS7', 'WS8', 'Aggregated', 'Exogenous', 'Promotional', 'Interaction', 'Uncertainty', 'Advanced']):
                 stage2_workstreams.append(ws)
             elif 'WS6' in ws_name or 'Selection' in ws_class_name:
                 stage3_workstreams.append(ws)

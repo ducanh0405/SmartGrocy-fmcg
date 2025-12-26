@@ -198,8 +198,18 @@ class AggregatedWorkstream(BaseWorkstream):
         df['category_sales_prev'] = df.groupby('category')['category_sales_current'].shift(7)
         df['category_growth_rate_7d'] = (
             (df['category_sales_current'] - df['category_sales_prev']) /
-            (df['category_sales_prev'] + 1).fillna(1)
+            df['category_sales_prev'].replace(0, 1)  # Avoid division by zero
         )
+
+        # Handle missing values: forward-fill within each category, then median imputation
+        df['category_growth_rate_7d'] = (
+            df.groupby('category')['category_growth_rate_7d']
+            .fillna(method='ffill')
+            .groupby(df['category'])
+            .fillna(df.groupby('category')['category_growth_rate_7d'].transform('median'))
+            .fillna(0)  # Final fallback
+        )
+
         # Clean up intermediate columns
         df = df.drop(['category_sales_current', 'category_sales_prev'], axis=1)
         self.created_features.append('category_growth_rate_7d')
@@ -234,7 +244,9 @@ class AggregatedWorkstream(BaseWorkstream):
 
         # SKU market share in category
         category_total_sales = df.groupby(['date', 'category'])['units_sold'].transform('sum')
-        df['sku_category_market_share'] = df['units_sold'] / category_total_sales
+        # Avoid divide-by-zero and NaNs (important for validation stability)
+        denom = category_total_sales.replace(0, np.nan)
+        df['sku_category_market_share'] = (df['units_sold'] / denom).replace([np.inf, -np.inf], np.nan).fillna(0.0)
         self.created_features.append('sku_category_market_share')
 
         # SKU price percentile in category

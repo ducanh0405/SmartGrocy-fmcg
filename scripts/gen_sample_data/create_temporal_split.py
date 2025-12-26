@@ -13,7 +13,7 @@ def create_temporal_split():
     """Create proper temporal train/test split."""
 
     # Load master table with date (optimized version)
-    df = pd.read_parquet('data/3_features/master_table_optimized.parquet')
+    df = pd.read_parquet('data/3_features/final_selected_features.parquet')
     print(f"Loaded master table: {df.shape[0]:,} rows × {df.shape[1]} columns")
 
     # Convert date to datetime if not already

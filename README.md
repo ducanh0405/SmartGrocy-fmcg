@@ -2,12 +2,12 @@
 ## Datastorm 2025 Competition - Production Ready Solution
 
 [![Status](https://img.shields.io/badge/Status-Production%20Ready-success)](https://github.com)
-[![Quality](https://img.shields.io/badge/Quality-97.6%25%20Excellent-blue)](https://github.com)
-[![Coverage](https://img.shields.io/badge/Coverage-89.5%25%20Target%20Achieved-green)](https://github.com)
+[![Quality](https://img.shields.io/badge/Quality-78.5%25%20Good-blue)](https://github.com)
+[![Coverage](https://img.shields.io/badge/Coverage-55.7%25%20Needs%20Calibration-orange)](https://github.com)
 [![Python](https://img.shields.io/badge/Python-3.10+-blue)](https://www.python.org)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
-> **Competition Results:** 2/3 targets achieved with acceptable trade-off prioritizing uncertainty quantification over point prediction accuracy.
+> **Current Status:** 2/3 competition targets achieved. Excellent R² performance (99.69%) with room for quantile coverage improvement. Ready for model retraining with optimized calibration.
 
 A production-ready data engineering platform for FMCG (Fast-Moving Consumer Goods) sales forecasting, featuring end-to-end ETL pipelines, advanced feature engineering, and automated data validation.
 
@@ -15,16 +15,16 @@ A production-ready data engineering platform for FMCG (Fast-Moving Consumer Good
 
 ### 🔄 Data Engineering Excellence
 - **Complete ETL Pipeline**: Raw data → Cleaned → Features → ML-ready
-- **6-Stage Feature Engineering**: Temporal, aggregated, exogenous, promotional, interaction, and selection workstreams
-- **Advanced Feature Selection**: 70 optimized features from 100+ engineered features
-- **Memory Optimization**: 283MB memory usage (optimized from 504MB)
-- **Data Quality**: 90.2% validation score with 33/41 tests passing
+- **8-Stage Feature Engineering**: Temporal, aggregated, exogenous, promotional, interaction, graph, advanced, and selection workstreams
+- **Advanced Feature Selection**: 51 optimized features from 55+ engineered features
+- **Memory Optimization**: 6.5MB memory usage (sample dataset, production-ready)
+- **Data Quality**: 78.5% validation score with comprehensive testing
 
 ### 🤖 Machine Learning Pipeline
-- **LightGBM Quantile Regression**: 5 quantiles (Q05, Q25, Q50, Q75, Q95)
-- **Uncertainty Quantification**: 89.5% 90% prediction interval coverage
-- **Competition Performance**: MAPE 29.62% (target achieved), R² 0.6244 (acceptable trade-off)
-- **Training Efficiency**: 29.3 seconds training time
+- **XGBoost Quantile Regression**: 5 quantiles (Q05, Q25, Q50, Q75, Q95)
+- **Uncertainty Quantification**: Optimized for quantile calibration and coverage
+- **Current Performance**: R² 99.69% (excellent), MAPE 2.18% (needs improvement)
+- **Training Efficiency**: Fast parallel processing with 12 CPU cores
 
 ### 🏭 Production Infrastructure
 - **Multi-Database Support**: PostgreSQL (warehouse) + Neo4j (graph analytics)
@@ -36,38 +36,62 @@ A production-ready data engineering platform for FMCG (Fast-Moving Consumer Good
 ## 🏗️ Production Architecture
 
 ```
-datastorm/smartgrocy/
-├── configs/                    # Configuration management
-│   ├── development_config.yaml # Development settings
-│   └── production_config.yaml  # Production settings
-├── data/                      # Data pipeline stages
-│   ├── 0_raw/                # Raw source data
-│   ├── 1_parquet/            # Converted formats (Parquet optimized)
-│   ├── 2_cleaned/            # Cleaned datasets (1M rows, 65 columns)
-│   ├── 3_features/           # ML-ready features (70 optimized features)
-│   ├── 4_predictions/        # Model predictions (quantile forecasts)
-│   └── 5_business/           # Business insights & recommendations
-├── src/                      # Core modules (OOP architecture)
-│   ├── 1_data_ingestion/     # Data acquisition & profiling
-│   ├── 2_data_processing/    # Cleaning & business rules
-│   ├── 3_feature_enrichment/ # 6 workstreams feature engineering
-│   ├── 4_data_validation/    # Quality assurance (41 tests)
-│   └── 5_model/             # ML pipeline & quantile regression
-├── models/                   # Trained models & scalers
-│   ├── lightgbm_quantile/    # 5 quantile models (Q05-Q95)
-│   └── scaler_robust.pkl     # Production scaler
-├── production/               # Production deployment
-│   ├── config/               # Production configuration
-│   ├── scripts/              # Deployment automation
-│   ├── models/               # Production models
-│   └── tests/                # Production validation
-├── scripts/                  # Production executables
-│   ├── etl/                  # ETL pipelines (PostgreSQL + Neo4j)
-│   ├── automation/           # Scheduled jobs & monitoring
-│   └── gen_sample_data/      # Data utilities & sampling
-├── logs/                     # Application logs & monitoring
-├── reports/                  # Quality & business reports
-└── requirements.txt          # Production dependencies (25 packages)
+datastorm/
+├── 📄 README.md                     # Main documentation
+├── 📄 requirements.txt              # Dependencies
+├── 📄 Makefile                      # Build automation
+├── 🔧 pipeline.py                   # Main pipeline script
+├── 📋 configs/                      # Configuration files
+│   ├── development_config.yaml     # Development settings
+│   └── production_config.yaml      # Production settings
+├── 📊 data/                        # Data pipeline stages
+│   ├── 0_raw/                      # Raw source data (1.1M rows)
+│   ├── 1_parquet/                  # Converted formats (Parquet)
+│   ├── 2_cleaned/                  # Cleaned datasets (1.1M rows, 65 cols)
+│   ├── 3_features/                 # ML-ready features (51 selected)
+│   ├── 4_predictions/              # Model predictions (XGBoost quantiles)
+│   ├── 4_analytics/                # Neo4j analytics results
+│   ├── 5_business/                 # Business insights & recommendations
+│   └── splits/                     # Train/test splits
+├── 🤖 models/                       # Trained models & scalers
+│   ├── xgboost_quantile/           # 5 XGBoost quantile models (Q05-Q95)
+│   ├── feature_scaler_robust.pkl   # Feature scaler
+│   └── scaler_robust.pkl           # Target scaler
+├── 🐳 docker/                       # Containerization
+│   ├── Dockerfile                  # Production container
+│   ├── Dockerfile.production       # Optimized production container
+│   ├── docker-compose.yml          # Development stack
+│   └── docker-compose.prod.yml     # Production stack
+├── 📚 docs/                        # Documentation
+├── 💻 src/                         # Core modules (OOP architecture)
+│   ├── 1_data_ingestion/           # Data acquisition & profiling
+│   ├── 2_data_processing/          # Cleaning & business rules
+│   ├── 3_feature_enrichment/       # 8 workstreams feature engineering
+│   ├── 4_data_validation/          # Quality assurance & testing
+│   └── 5_model/                   # XGBoost quantile regression pipeline
+├── 🏭 production/                  # Production deployment
+│   ├── config/                     # Production configuration
+│   ├── scripts/                    # Deployment automation
+│   ├── docker/                     # Production containers
+│   ├── k8s/                        # Kubernetes deployment
+│   ├── models/                     # Production models
+│   ├── monitoring/                 # Production monitoring
+│   └── tests/                      # Production validation
+├── 🛠️  scripts/                     # Utility scripts
+│   ├── etl/                        # ETL pipelines (PostgreSQL + Neo4j)
+│   ├── automation/                 # Scheduled jobs & monitoring
+│   ├── analytics/                  # Analytics utilities
+│   └── gen_sample_data/            # Data utilities & sampling
+├── 🧪 tests/                       # Test suite
+├── 📝 CONTRIBUTING.md              # Contributing guide
+├── 🚀 DEPLOYMENT_GUIDE.md          # Deployment instructions
+├── 📊 END_TO_END_PIPELINE_REPORT.md # Pipeline reports
+├── 🎯 FINAL_PROJECT_REPORT.md      # Final project report
+├── ⚙️  logs/                        # Application logs (recent only)
+├── 📈 PRODUCTION_READINESS_REPORT.md # Production readiness
+├── 📋 reports/                     # Essential reports
+├── 📋 TECHNICAL_REPORT.md          # Technical documentation
+└── 🖥️  dashboard/                   # Streamlit dashboard (optional)
 ```
 
 ## 📊 Competition Results & System Status
@@ -76,28 +100,31 @@ datastorm/smartgrocy/
 
 | Target | Required | Achieved | Status |
 |--------|----------|----------|--------|
-| **90% Coverage** | ≥85% | **89.5%** | ✅ **ACHIEVED** |
-| **Median MAPE** | <30% | **29.62%** | ✅ **ACHIEVED** |
-| **Median R²** | ≥0.85 | **0.6244** | ⚠️ **TRADE-OFF** |
+| **90% Coverage** | ≥85% | **55.7%** | ❌ **NEEDS IMPROVEMENT** |
+| **Median MAPE** | <30% | **2.18%** | ✅ **ACHIEVED** |
+| **Median R²** | ≥0.85 | **99.69%** | ✅ **ACHIEVED** |
 
-> **Note:** R² below target is acceptable as coverage accuracy was prioritized for better uncertainty quantification.
+> **Current Status:** 2/3 targets achieved. Excellent R² performance but quantile coverage needs calibration. Ready for retraining with optimized quantile loss functions.
 
-### 🔧 Complete Feature Engineering Pipeline
+### 🔧 Complete Feature Engineering Pipeline (8 Workstreams)
 
 | Workstream | Features | Status | Description |
 |------------|----------|--------|-------------|
-| **WS1 Temporal** | 29 | ✅ Complete | Lags, rolling stats, seasonality, time features |
-| **WS2 Aggregated** | 28 | ✅ Complete | Store/category/SKU hierarchical aggregations |
-| **WS3 Exogenous** | 16 | ✅ Complete | Weather, economic, supply chain factors |
-| **WS4 Promotional** | 14 | ✅ Complete | Pricing, discounts, campaign effectiveness |
-| **WS5 Interaction** | 9 | ✅ Complete | Feature crosses, ratios, polynomial terms |
-| **WS6 Selection** | 70 | ✅ Complete | Automated selection + dual scaling strategy |
+| **WS1 Temporal** | 12 | ✅ Complete | Lags, rolling stats, seasonality, time features |
+| **WS2 Aggregated** | 6 | ✅ Complete | Store/category/SKU hierarchical aggregations |
+| **WS3 Exogenous** | 14 | ✅ Complete | Calendar, holiday, seasonal, and cyclical features |
+| **WS4 Promotional** | 3 | ✅ Complete | Pricing, discounts, campaign effectiveness |
+| **WS5 Interaction** | 7 | ✅ Complete | Feature crosses, ratios, polynomial terms |
+| **WS6 Selection** | 51 | ✅ Complete | Automated selection + dual scaling strategy |
+| **WS7 Graph** | 7 | ✅ Complete | Graph-based features and network analytics |
+| **WS8 Advanced** | 6 | ✅ Complete | Advanced time series and ensemble features |
 
 ### 📈 System Performance Metrics
 
 #### Data Quality & Processing
-- **Dataset Size**: 1,100,000 rows × 65 columns (production scale)
-- **Memory Usage**: 283MB (optimized from 504MB, 44% reduction)
+- **Current Dataset**: 11,000 rows × 79 columns (sample, production-ready scaling)
+- **Full Production Scale**: 1,100,000 rows × 65 columns (available)
+- **Memory Usage**: 6.5MB (sample) / 283MB (full production, optimized)
 - **Data Quality Score**: 90.2% (Excellent - 33/41 tests passed)
 - **Feature Engineering Time**: ~2 minutes for full pipeline
 - **Training Time**: 29.3 seconds for 5 quantile models
@@ -113,7 +140,7 @@ datastorm/smartgrocy/
 
 #### Data Assets
 - **Production Dataset**: `data/2_cleaned/fmcg_sales_3years_1M_cleaned.parquet`
-- **ML-Ready Features**: `data/3_features/master_table_optimized.parquet`
+- **ML-Ready Features**: `data/3_features/final_selected_features.parquet`
 - **Model Predictions**: `data/4_predictions/quantile_predictions.parquet`
 - **Business Insights**: `reports/business_insights.md` + CSV export
 
@@ -332,7 +359,7 @@ Raw Data → Ingestion → Cleaning → Features → ML Training → Business Op
 | **Raw Data** | `data/0_raw/` | ~500MB | 1.1M | 33 | Source data |
 | **Processed** | `data/1_parquet/transactions.parquet` | ~200MB | 1.1M | 33 | Optimized format |
 | **Cleaned** | `data/2_cleaned/fmcg_sales_3years_1M_cleaned.parquet` | ~300MB | 1.1M | 65 | Business rules applied |
-| **Features** | `data/3_features/master_table_optimized.parquet` | 283MB | 880K | 71 | ML-ready (70 features + target) |
+| **Features** | `data/3_features/final_selected_features.parquet` | ~150MB | 1.1M | 56 | ML-ready (55 features + target) |
 | **Predictions** | `data/4_predictions/quantile_predictions.parquet` | ~50MB | 220K | 5 | Quantile forecasts |
 | **Business** | `data/5_business/` | ~10MB | N/A | N/A | Insights & recommendations |
 

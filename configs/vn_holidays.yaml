@@ -1,0 +1,13 @@
+years:
+  "2023":
+    - { date: "2023-01-22", name: "Tet", type: "vn_lunar" }
+    - { date: "2023-04-29", name: "HungKingsFestival", type: "vn_lunar" }
+  "2024":
+    - { date: "2024-02-10", name: "Tet", type: "vn_lunar" }
+    - { date: "2024-04-18", name: "HungKingsFestival", type: "vn_lunar" }
+  "2025":
+    - { date: "2025-01-29", name: "Tet", type: "vn_lunar" }
+    - { date: "2025-04-07", name: "HungKingsFestival", type: "vn_lunar" }
+  "2026":
+    - { date: "2026-02-17", name: "Tet", type: "vn_lunar" }
+    - { date: "2026-03-27", name: "HungKingsFestival", type: "vn_lunar" }

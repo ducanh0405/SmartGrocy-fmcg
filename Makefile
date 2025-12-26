@@ -90,7 +90,7 @@ logs: ## Show recent logs
 
 status: ## Show pipeline status
 	@echo "=== Pipeline Status ==="
-	@if [ -f data/3_features/master_table_optimized.parquet ]; then echo "✅ Features ready"; else echo "❌ Features not ready"; fi
+	@if [ -f data/3_features/final_selected_features.parquet ]; then echo "✅ Features ready"; else echo "❌ Features not ready"; fi
 	@if [ -d models/lightgbm_quantile/ ]; then echo "✅ Models ready"; else echo "❌ Models not ready"; fi
 	@if [ -f data/4_predictions/evaluation_metrics.json ]; then echo "✅ Predictions ready"; else echo "❌ Predictions not ready"; fi
 

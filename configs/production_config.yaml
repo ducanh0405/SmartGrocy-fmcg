@@ -7,8 +7,8 @@ data_paths:
   cleaned_dir: data\2_cleaned
   cleaned_file: fmcg_sales_3years_1M_cleaned.parquet
   features_dir: data\3_features
-  master_table: master_table_optimized.parquet
-  production_table: master_table_optimized.parquet
+  master_table: final_selected_features.parquet
+  production_table: final_selected_features.parquet
   sample_file: master_table_sample.csv
   models_dir: models
   config_dir: configs

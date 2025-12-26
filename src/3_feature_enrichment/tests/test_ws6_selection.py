@@ -18,7 +18,7 @@ from pathlib import Path
 # Add parent directory to path to import workstream
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
-from WS6 import SelectionWorkstream
+from WS8 import SelectionWorkstream
 
 
 def create_sample_fmcg_data() -> pd.DataFrame:

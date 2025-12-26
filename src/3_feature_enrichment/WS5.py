@@ -111,6 +111,12 @@ class InteractionWorkstream(BaseWorkstream):
         # 4. Category × Context (4 features)
         self._create_category_context_interactions(df)
 
+        # 5. Seasonal × Price interactions (4 features) - NEW
+        self._create_seasonal_price_interactions(df)
+
+        # 5. Seasonal × Price interactions (4 features) - NEW
+        self._create_seasonal_price_interactions(df)
+
         # 5. Polynomial features (3 features)
         self._create_polynomial_features(df)
 
@@ -256,6 +262,32 @@ class InteractionWorkstream(BaseWorkstream):
         #             self.created_features.append('category_season_interaction')
         # except Exception as e:
         #     self._log(f"Warning: Could not create category_season_interaction: {e}")
+
+    def _create_seasonal_price_interactions(self, df: pd.DataFrame) -> None:
+        """Create seasonal × price interactions as requested (4 features)."""
+        self._log("Creating seasonal × price interactions...")
+
+        # Price × Holiday interaction (price elasticity on holidays)
+        if 'list_price' in df.columns and 'is_holiday' in df.columns:
+            df['price_holiday_interaction'] = df['list_price'] * df['is_holiday']
+            self.created_features.append('price_holiday_interaction')
+
+        # Discount × Weekend interaction (weekend promotions)
+        if 'discount_depth' in df.columns and 'is_weekend' in df.columns:
+            df['discount_weekend_interaction'] = df['discount_depth'] * df['is_weekend']
+            self.created_features.append('discount_weekend_interaction')
+
+        # Price × Seasonal period (seasonal pricing strategy)
+        if 'list_price' in df.columns and 'is_seasonal_discount' in df.columns:
+            df['price_seasonal_interaction'] = df['list_price'] * df['is_seasonal_discount']
+            self.created_features.append('price_seasonal_interaction')
+
+        # Discount effectiveness × day type (weekday vs weekend)
+        if 'discount_depth' in df.columns and 'is_weekday' in df.columns:
+            df['discount_weekday_effectiveness'] = df['discount_depth'] * df['is_weekday']
+            self.created_features.append('discount_weekday_effectiveness')
+
+        self._log(f"Created {len([f for f in self.created_features if 'holiday' in f or 'weekend' in f or 'seasonal' in f])} seasonal × price features")
 
     def _create_polynomial_features(self, df: pd.DataFrame) -> None:
         """Create polynomial features (3 features)."""
