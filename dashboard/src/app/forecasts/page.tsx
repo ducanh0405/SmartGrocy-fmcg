@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesionGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { useStore } from '@/components/StoreContext';
 
 interface Forecast {
     store_id: string;
@@ -12,154 +12,145 @@ interface Forecast {
 }
 
 export default function ForecastsPage() {
+    const { selectedStore } = useStore();
     const [forecasts, setForecasts] = useState<Forecast[]>([]);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
 
-    // Fetch real data from API
     useEffect(() => {
+        if (!selectedStore) return;
+
         setLoading(true);
         fetch('/api/forecasts')
             .then(res => res.json())
             .then(data => {
                 if (data.success && data.data) {
-                    console.log(`✅ Loaded ${data.data.length} forecasts from API`);
-                    setForecasts(data.data.slice(0, 200)); // Take first 200
-                } else {
-                    setError('No data available');
+                    const storeForecasts = data.data.filter((f: Forecast) =>
+                        f.store_id === selectedStore.id
+                    );
+                    setForecasts(storeForecasts.slice(0, 50));
                 }
                 setLoading(false);
             })
-            .catch(err => {
-                console.error('API Error:', err);
-                setError('Failed to load forecast data');
-                setLoading(false);
-            });
-    }, []);
+            .catch(() => setLoading(false));
+    }, [selectedStore]);
 
     if (loading) {
         return (
             <div className='flex items-center justify-center min-h-screen'>
                 <div className='text-center'>
-                    <div className='text-6xl mb-4'>⏳</div>
-                    <div className='text-2xl text-gray-700 font-semibold'>Loading Real Forecast Data...</div>
-                    <div className='text-gray-500 mt-2'>Fetching from pipeline JSON files</div>
+                    <div className='text-5xl mb-4'>⏳</div>
+                    <div className='text-xl text-gray-700'>Loading forecasts...</div>
                 </div>
             </div>
         );
     }
 
-    if (error) {
-        return (
-            <div className='flex items-center justify-center min-h-screen'>
-                <div className='text-center'>
-                    <div className='text-6xl mb-4'>❌</div>
-                    <div className='text-2xl text-red-600 font-semibold'>{error}</div>
-                    <div className='text-gray-500 mt-2'>Check API route: /api/forecasts</div>
-                </div>
-            </div>
-        );
-    }
-
-    // Calculate stats from real data
     const totalForecasts = forecasts.length;
-    const avgQ50 = forecasts.length > 0
+    const avgExpected = forecasts.length > 0
         ? Math.round(forecasts.reduce((sum, f) => sum + (f.q_50 || (f.q_02 + f.q_98) / 2), 0) / totalForecasts)
         : 0;
-    const avgSpread = forecasts.length > 0
-        ? Math.round(forecasts.reduce((sum, f) => sum + Math.abs(f.q_98 - f.q_02), 0) / totalForecasts)
-        : 0;
-    const uniqueSkus = Array.from(new Set(forecasts.map(f => f.sku_id))).length;
-    const uniqueStores = Array.from(new Set(forecasts.map(f => f.store_id))).length;
+    const uniqueProducts = Array.from(new Set(forecasts.map(f => f.sku_id))).length;
 
     return (
         <div className='space-y-6'>
-            {/* Header */}
-            <div>
-                <h1 className='text-3xl font-bold text-gray-900'>📈 Demand Forecasts</h1>
-                <p className='text-gray-500 mt-1'>Real data from pipeline - {totalForecasts.toLocaleString()} predictions loaded</p>
+            {/* Header with Store Context */}
+            <div className='bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl p-6 text-white'>
+                <h1 className='text-3xl font-bold'>📈 Demand Forecasts</h1>
+                <p className='text-blue-100 mt-2'>
+                    Sales predictions for <span className='font-bold bg-white/20 px-2 py-1 rounded'>{selectedStore?.name}</span>
+                </p>
             </div>
 
-            {/* Stats Cards */}
-            <div className='grid grid-cols-1 md:grid-cols-4 gap-4'>
-                <div className='card bg-gradient-to-br from-blue-50 to-blue-100 border-l-4 border-blue-500'>
+            {/* Summary Cards */}
+            <div className='grid grid-cols-1 md:grid-cols-3 gap-4'>
+                <div className='card bg-blue-50 border-l-4 border-blue-500'>
                     <div className='text-sm text-blue-700 font-medium'>Total Forecasts</div>
-                    <div className='text-3xl font-bold text-blue-900 mt-1'>{totalForecasts.toLocaleString()}</div>
-                    <div className='text-xs text-blue-600 mt-1'>✅ Real pipeline data</div>
+                    <div className='text-3xl font-bold text-blue-900 mt-1'>{totalForecasts}</div>
+                    <div className='text-xs text-blue-600 mt-1'>Tracked products</div>
                 </div>
-                <div className='card bg-gradient-to-br from-green-50 to-green-100 border-l-4 border-green-500'>
-                    <div className='text-sm text-green-700 font-medium'>Avg Prediction</div>
-                    <div className='text-3xl font-bold text-green-900 mt-1'>{avgQ50.toLocaleString()}</div>
-                    <div className='text-xs text-green-600 mt-1'>Units (median Q50)</div>
+                <div className='card bg-green-50 border-l-4 border-green-500'>
+                    <div className='text-sm text-green-700 font-medium'>Expected Sales (Avg)</div>
+                    <div className='text-3xl font-bold text-green-900 mt-1'>{avgExpected.toLocaleString()}</div>
+                    <div className='text-xs text-green-600 mt-1'>Units/day (average)</div>
                 </div>
-                <div className='card bg-gradient-to-br from-purple-50 to-purple-100 border-l-4 border-purple-500'>
-                    <div className='text-sm text-purple-700 font-medium'>SKUs Covered</div>
-                    <div className='text-3xl font-bold text-purple-900 mt-1'>{uniqueSkus}</div>
-                    <div className='text-xs text-purple-600 mt-1'>{uniqueStores} stores</div>
-                </div>
-                <div className='card bg-gradient-to-br from-orange-50 to-orange-100 border-l-4 border-orange-500'>
-                    <div className='text-sm text-orange-700 font-medium'>Avg Spread</div>
-                    <div className='text-3xl font-bold text-orange-900 mt-1'>{avgSpread.toLocaleString()}</div>
-                    <div className='text-xs text-orange-600 mt-1'>Q98 - Q02 range</div>
+                <div className='card bg-purple-50 border-l-4 border-purple-500'>
+                    <div className='text-sm text-purple-700 font-medium'>Unique Products</div>
+                    <div className='text-3xl font-bold text-purple-900 mt-1'>{uniqueProducts}</div>
+                    <div className='text-xs text-purple-600 mt-1'>Different SKU codes</div>
                 </div>
             </div>
 
-            {/* Real Data Info */}
-            <div className='card bg-gradient-to-r from-indigo-600 to-purple-600 text-white'>
-                <div className='flex items-center gap-4'>
-                    <div className='text-5xl'>🎯</div>
+            {/* Explanation Box */}
+            <div className='card bg-amber-50 border-l-4 border-amber-500'>
+                <div className='flex items-start gap-3'>
+                    <div className='text-2xl'>💡</div>
                     <div>
-                        <h3 className='text-2xl font-bold'>Live Data from Pipeline</h3>
-                        <div className='mt-2 text-indigo-100'>
-                            Showing <strong>{totalForecasts}</strong> real forecasts across <strong>{uniqueSkus} SKUs</strong> and <strong>{uniqueStores} stores</strong>
-                        </div>
-                        <div className='mt-1 text-sm text-indigo-200'>
-                            Source: data/5_business/demand_forecasts.json via /api/forecasts
+                        <div className='font-bold text-amber-900 mb-1'>How to Read Forecast Table:</div>
+                        <div className='text-sm text-amber-800 space-y-1'>
+                            <div>• <strong>Conservative</strong>: Minimum expected sales (2% chance of being lower)</div>
+                            <div>• <strong>Expected</strong>: Most likely sales volume (median value)</div>
+                            <div>• <strong>Optimistic</strong>: Maximum potential sales (2% chance of being higher)</div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            {/* Forecast Table - Showing real data */}
+            {/* Compact Forecast Table */}
             <div className='card'>
-                <h3 className='section-title'>📊 Top 100 Forecasts (Real Data)</h3>
+                <h3 className='text-lg font-bold text-gray-900 mb-4 flex items-center gap-2'>
+                    <span>📋</span>
+                    <span>Detailed Forecast Table</span>
+                    <span className='text-sm font-normal text-gray-500'>({totalForecasts} products)</span>
+                </h3>
+
                 <div className='overflow-x-auto'>
-                    <table className='w-full'>
-                        <thead>
-                            <tr className='text-left text-sm text-gray-500 border-b'>
-                                <th className='pb-3 font-medium'>SKU ID</th>
-                                <th className='pb-3 font-medium'>Store</th>
-                                <th className='pb-3 font-medium'>Date</th>
-                                <th className='pb-3 font-medium text-right'>Median (Q50)</th>
-                                <th className='pb-3 font-medium text-right'>Lower (Q02)</th>
-                                <th className='pb-3 font-medium text-right'>Upper (Q98)</th>
-                                <th className='pb-3 font-medium'>Spread</th>
+                    <table className='w-full text-sm'>
+                        <thead className='bg-gray-100 border-y border-gray-200'>
+                            <tr>
+                                <th className='py-3 px-4 text-left font-semibold text-gray-700'>
+                                    Product Code
+                                    <div className='text-xs font-normal text-gray-500'>SKU ID</div>
+                                </th>
+                                <th className='py-3 px-4 text-left font-semibold text-gray-700'>
+                                    Forecast Date
+                                    <div className='text-xs font-normal text-gray-500'>Date</div>
+                                </th>
+                                <th className='py-3 px-4 text-right font-semibold text-gray-700'>
+                                    Conservative
+                                    <div className='text-xs font-normal text-gray-500'>Minimum Expected</div>
+                                </th>
+                                <th className='py-3 px-4 text-right font-semibold text-gray-700 bg-green-50'>
+                                    Expected
+                                    <div className='text-xs font-normal text-gray-500'>Most Likely</div>
+                                </th>
+                                <th className='py-3 px-4 text-right font-semibold text-gray-700'>
+                                    Optimistic
+                                    <div className='text-xs font-normal text-gray-500'>Maximum Expected</div>
+                                </th>
                             </tr>
                         </thead>
-                        <tbody>
-                            {forecasts.slice(0, 100).map((forecast, idx) => {
-                                const median = forecast.q_50 || Math.round((forecast.q_02 + forecast.q_98) / 2);
-                                const spread = Math.round(forecast.q_98 - forecast.q_02);
-                                const spreadPct = forecast.q_98 > 0 ? ((spread / forecast.q_98) * 100).toFixed(0) : 0;
+                        <tbody className='divide-y divide-gray-200'>
+                            {forecasts.slice(0, 20).map((forecast, idx) => {
+                                const expected = forecast.q_50 || Math.round((forecast.q_02 + forecast.q_98) / 2);
 
                                 return (
-                                    <tr key={idx} className='border-b hover:bg-gray-50'>
-                                        <td className='py-3 font-mono text-sm font-semibold text-blue-600'>{forecast.sku_id}</td>
-                                        <td className='py-3 text-sm'>{forecast.store_id}</td>
-                                        <td className='py-3 text-sm text-gray-600'>{forecast.date.split('T')[0]}</td>
-                                        <td className='py-3 text-right font-bold text-lg'>{median.toLocaleString()}</td>
-                                        <td className='py-3 text-right text-gray-600'>{Math.round(forecast.q_02).toLocaleString()}</td>
-                                        <td className='py-3 text-right text-gray-600'>{Math.round(forecast.q_98).toLocaleString()}</td>
-                                        <td className='py-3'>
-                                            <div className='flex items-center gap-2'>
-                                                <div className='w-24 bg-gray-200 rounded-full h-2'>
-                                                    <div
-                                                        className='bg-gradient-to-r from-green-400 to-blue-500 h-2 rounded-full'
-                                                        style={{ width: `${Math.min(100, Number(spreadPct))}%` }}
-                                                    ></div>
-                                                </div>
-                                                <span className='text-xs text-gray-500'>{spreadPct}%</span>
-                                            </div>
+                                    <tr key={idx} className='hover:bg-gray-50 transition'>
+                                        <td className='py-3 px-4 font-mono text-blue-600 font-semibold'>
+                                            {forecast.sku_id}
+                                        </td>
+                                        <td className='py-3 px-4 text-gray-600'>
+                                            {new Date(forecast.date).toLocaleDateString('en-US')}
+                                        </td>
+                                        <td className='py-3 px-4 text-right text-orange-700 font-medium'>
+                                            {Math.round(forecast.q_02).toLocaleString()}
+                                        </td>
+                                        <td className='py-3 px-4 text-right bg-green-50'>
+                                            <span className='text-green-900 font-bold text-base'>
+                                                {expected.toLocaleString()}
+                                            </span>
+                                        </td>
+                                        <td className='py-3 px-4 text-right text-blue-700 font-medium'>
+                                            {Math.round(forecast.q_98).toLocaleString()}
                                         </td>
                                     </tr>
                                 );
@@ -167,11 +158,25 @@ export default function ForecastsPage() {
                         </tbody>
                     </table>
                 </div>
+
+                {forecasts.length > 20 && (
+                    <div className='mt-4 text-center text-sm text-gray-500'>
+                        Showing 20/{totalForecasts} forecasts. Contact to view all.
+                    </div>
+                )}
             </div>
 
-            {/* Footer Note */}
-            <div className='text-center text-sm text-gray-500 py-4'>
-                ✅ Displaying real forecast data from FMCG sales pipeline  |  Total: {totalForecasts.toLocaleString()} predictions
+            {/* Quick Actions */}
+            <div className='flex gap-3'>
+                <a href='/inventory' className='px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition'>
+                    View Inventory →
+                </a>
+                <a href='/pricing' className='px-6 py-3 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition'>
+                    Pricing Strategy →
+                </a>
+                <a href='/stores' className='px-6 py-3 border-2 border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition'>
+                    Change Store
+                </a>
             </div>
         </div>
     );

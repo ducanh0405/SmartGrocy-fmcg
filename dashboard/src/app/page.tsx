@@ -1,65 +1,89 @@
 ﻿'use client';
-import { useState, useEffect } from 'react';
-import { KPICards } from '@/components/KPICards';
-import { ChannelChart } from '@/components/ChannelChart';
-import { InventoryTable } from '@/components/InventoryTable';
-import { ForecastChart } from '@/components/ForecastChart';
 
-// Sample data - replace with Supabase fetch
-const sampleChannels = [
-  { name: 'Hypermarket', revenue: 265132080, share: 54.7, color: '#1976D2' },
-  { name: 'E-commerce', revenue: 115518088, share: 23.8, color: '#2196F3' },
-  { name: 'Supermarket', revenue: 91210032, share: 18.8, color: '#FF9800' },
-  { name: 'Convenience', revenue: 12888497, share: 2.7, color: '#9C27B0' },
-];
+import { useEffect, useState } from 'react';
+import { useStore } from '@/components/StoreContext';
+import { useRouter } from 'next/navigation';
 
-const sampleKPIs = {
-  totalRevenue: 484748697,
-  activeAlerts: 24,
-  growthRate: 12.5,
-  accuracy: 87,
-};
+export default function Home() {
+  const { selectedStore } = useStore();
+  const router = useRouter();
 
-const sampleInventory = [
-  { sku: 'SKU0001', store: 'STORE0001', stock: 150, reorder: 50, status: 'CRITICAL', action: 'REORDER' },
-  { sku: 'SKU0002', store: 'STORE0001', stock: 300, reorder: 0, status: 'OK', action: 'MAINTAIN' },
-  { sku: 'SKU0003', store: 'STORE0002', stock: 80, reorder: 100, status: 'WARNING', action: 'REORDER' },
-  { sku: 'SKU0004', store: 'STORE0003', stock: 500, reorder: 0, status: 'OK', action: 'MAINTAIN' },
-  { sku: 'SKU0005', store: 'STORE0004', stock: 25, reorder: 200, status: 'CRITICAL', action: 'URGENT' },
-];
+  // Redirect if no store selected
+  useEffect(() => {
+    if (!selectedStore) {
+      router.push('/stores');
+    }
+  }, [selectedStore, router]);
 
-const sampleForecasts = [
-  { date: 'Jan', prediction: 4000, lower: 3200, upper: 4800 },
-  { date: 'Feb', prediction: 3000, lower: 2400, upper: 3600 },
-  { date: 'Mar', prediction: 5000, lower: 4000, upper: 6000 },
-  { date: 'Apr', prediction: 4500, lower: 3600, upper: 5400 },
-  { date: 'May', prediction: 6000, lower: 4800, upper: 7200 },
-  { date: 'Jun', prediction: 5500, lower: 4400, upper: 6600 },
-];
+  if (!selectedStore) return null;
 
-export default function Dashboard() {
   return (
-    <div className='space-y-6'>
-      {/* KPI Cards */}
-      <KPICards data={sampleKPIs} />
-      
-      {/* Charts Row */}
-      <div className='grid grid-cols-1 lg:grid-cols-3 gap-6'>
-        <div className='lg:col-span-2'>
-          <ForecastChart data={sampleForecasts} />
+    <div className="space-y-6">
+      {/* Welcome Banner */}
+      <div className="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-2xl p-8 text-white shadow-xl relative overflow-hidden">
+        <div className="relative z-10">
+          <h1 className="text-3xl font-bold mb-2">Welcome Back 👋</h1>
+          <p className="text-blue-100 text-lg mb-6">
+            Here's what's happening at <span className="font-bold text-white bg-white/20 px-2 py-1 rounded">{selectedStore.name}</span> today.
+          </p>
+          <div className="flex gap-4">
+            <a href="/forecasts" className="px-6 py-2 bg-white text-blue-600 font-semibold rounded-lg hover:bg-blue-50 transition">
+              View Forecasts
+            </a>
+            <a href="/inventory" className="px-6 py-2 bg-blue-500/30 text-white font-semibold rounded-lg hover:bg-blue-500/40 transition">
+              Manage Inventory
+            </a>
+          </div>
         </div>
-        <div>
-          <ChannelChart data={sampleChannels} />
+
+        {/* Decorative Circles */}
+        <div className="absolute top-0 right-0 -mt-10 -mr-10 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
+        <div className="absolute bottom-0 left-0 -mb-10 -ml-10 w-48 h-48 bg-blue-500/20 rounded-full blur-2xl"></div>
+      </div>
+
+      {/* Quick Access Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <a href="/forecasts" className="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition">
+          <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center text-2xl mb-4 group-hover:bg-blue-600 group-hover:text-white transition">
+            📈
+          </div>
+          <h3 className="text-xl font-bold text-gray-900 mb-2">Demand Forecasts</h3>
+          <p className="text-gray-500 text-sm">View predicted sales (Conservative vs Optimistic) for the next 30 days.</p>
+        </a>
+
+        <a href="/pricing" className="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition">
+          <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center text-2xl mb-4 group-hover:bg-green-600 group-hover:text-white transition">
+            🏷️
+          </div>
+          <h3 className="text-xl font-bold text-gray-900 mb-2">Dynamic Pricing</h3>
+          <p className="text-gray-500 text-sm">Optimize prices based on demand elasticity and competitor data.</p>
+        </a>
+
+        <a href="/inventory" className="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition">
+          <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center text-2xl mb-4 group-hover:bg-purple-600 group-hover:text-white transition">
+            📦
+          </div>
+          <h3 className="text-xl font-bold text-gray-900 mb-2">Inventory Management</h3>
+          <p className="text-gray-500 text-sm">Track stock levels, reorder points, and reduce stockout risks.</p>
+        </a>
+      </div>
+
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-gray-900">Current Store Config</h3>
+          <a href="/stores" className="text-blue-600 hover:text-blue-700 text-sm font-medium">Change Store &rarr;</a>
+        </div>
+        <div className="grid grid-cols-2 gap-4 text-sm">
+          <div className="p-3 bg-gray-50 rounded-lg">
+            <span className="text-gray-500 block">Store ID</span>
+            <span className="font-mono font-medium text-gray-900">{selectedStore.id}</span>
+          </div>
+          <div className="p-3 bg-gray-50 rounded-lg">
+            <span className="text-gray-500 block">Region</span>
+            <span className="font-medium text-gray-900">{selectedStore.name.split(' - ')[1]}</span>
+          </div>
         </div>
       </div>
-      
-      {/* Inventory Section */}
-      <InventoryTable data={sampleInventory} />
-      
-      {/* Footer */}
-      <footer className='text-center text-gray-500 text-sm py-4'>
-        DataStorm BI Platform | Real-time Analytics via Supabase
-      </footer>
     </div>
   );
 }

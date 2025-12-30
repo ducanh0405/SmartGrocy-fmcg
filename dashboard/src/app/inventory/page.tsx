@@ -1,177 +1,144 @@
 'use client';
-import { useState } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 
-const inventoryData = [
-  { sku: 'SKU0001', store: 'STORE0001', stock: 45, reorder: 200, safety: 50, status: 'CRITICAL', risk: 'HIGH', daysLeft: 2 },
-  { sku: 'SKU0002', store: 'STORE0001', stock: 320, reorder: 0, safety: 100, status: 'OK', risk: 'LOW', daysLeft: 15 },
-  { sku: 'SKU0003', store: 'STORE0002', stock: 85, reorder: 150, safety: 80, status: 'WARNING', risk: 'MEDIUM', daysLeft: 5 },
-  { sku: 'SKU0004', store: 'STORE0003', stock: 550, reorder: 0, safety: 120, status: 'OK', risk: 'LOW', daysLeft: 22 },
-  { sku: 'SKU0005', store: 'STORE0004', stock: 18, reorder: 250, safety: 60, status: 'CRITICAL', risk: 'CRITICAL', daysLeft: 1 },
-  { sku: 'SKU0006', store: 'STORE0005', stock: 180, reorder: 50, safety: 90, status: 'WARNING', risk: 'MEDIUM', daysLeft: 7 },
-  { sku: 'SKU0007', store: 'STORE0006', stock: 420, reorder: 0, safety: 110, status: 'OK', risk: 'LOW', daysLeft: 18 },
-  { sku: 'SKU0008', store: 'STORE0007', stock: 72, reorder: 180, safety: 75, status: 'WARNING', risk: 'MEDIUM', daysLeft: 4 },
-];
+import { useState, useEffect } from 'react';
+import { useStore } from '@/components/StoreContext';
 
-const stockLevelData = [
-  { range: '0-50', count: 3, color: '#F44336' },
-  { range: '51-100', count: 2, color: '#FF9800' },
-  { range: '101-200', count: 1, color: '#FFC107' },
-  { range: '201+', count: 2, color: '#4CAF50' },
-];
+interface InventoryItem {
+  sku_id: string;
+  current_stock: number;
+  reorder_point: number;
+  safety_stock: number;
+  priority: string;
+}
 
 export default function InventoryPage() {
-  const [filter, setFilter] = useState('all');
-  
-  const filteredData = filter === 'all' ? inventoryData : inventoryData.filter(i => i.status === filter);
-  const critical = inventoryData.filter(i => i.status === 'CRITICAL').length;
-  const warning = inventoryData.filter(i => i.status === 'WARNING').length;
-  const ok = inventoryData.filter(i => i.status === 'OK').length;
+  const { selectedStore } = useStore();
+  const [items, setItems] = useState<InventoryItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!selectedStore) return;
+
+    setLoading(true);
+    fetch('/api/inventory')
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.data) {
+          setItems(data.data.slice(0, 100));
+        }
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, [selectedStore]);
+
+  if (loading) return <div className="text-center p-10 text-xl text-gray-500">Loading...</div>;
+
+  const criticalCount = items.filter(i => i.priority === 'HIGH_RISK' || i.priority === 'CRITICAL').length;
+  const reorderCount = items.filter(i => i.current_stock <= i.reorder_point).length;
+  const healthyCount = items.filter(i => i.current_stock > i.reorder_point + i.safety_stock).length;
 
   return (
     <div className='space-y-6'>
-      {/* Header */}
-      <div>
-        <h1 className='text-3xl font-bold text-gray-900'>Inventory Management</h1>
-        <p className='text-gray-500 mt-1'>Real-time stock levels and reorder recommendations</p>
+      <div className='bg-gradient-to-r from-purple-600 to-indigo-600 rounded-xl p-6 text-white'>
+        <h1 className='text-3xl font-bold'>📦 Inventory Management</h1>
+        <p className='text-purple-100 mt-2'>
+          Stock monitoring for <span className='font-bold bg-white/20 px-2 py-1 rounded'>{selectedStore?.name}</span>
+        </p>
       </div>
 
-      {/* Summary Cards */}
-      <div className='grid grid-cols-1 md:grid-cols-4 gap-4'>
-        <div className='card border-l-4 border-red-500'>
-          <div className='text-sm text-gray-500'>Critical Items</div>
-          <div className='text-3xl font-bold text-red-600 mt-1'>{critical}</div>
-          <div className='text-xs text-red-600 mt-1'>Immediate action required</div>
-        </div>
-        <div className='card border-l-4 border-yellow-500'>
-          <div className='text-sm text-gray-500'>Warning Items</div>
-          <div className='text-3xl font-bold text-yellow-600 mt-1'>{warning}</div>
-          <div className='text-xs text-yellow-600 mt-1'>Needs attention soon</div>
-        </div>
-        <div className='card border-l-4 border-green-500'>
-          <div className='text-sm text-gray-500'>Healthy Stock</div>
-          <div className='text-3xl font-bold text-green-600 mt-1'>{ok}</div>
-          <div className='text-xs text-green-600 mt-1'>Optimal levels</div>
-        </div>
-        <div className='card border-l-4 border-blue-500'>
-          <div className='text-sm text-gray-500'>Total Reorder Value</div>
-          <div className='text-3xl font-bold text-blue-600 mt-1'>$125K</div>
-          <div className='text-xs text-gray-500 mt-1'>Across all items</div>
-        </div>
-      </div>
-
-      {/* Charts Row */}
-      <div className='grid grid-cols-1 lg:grid-cols-2 gap-6'>
-        <div className='card'>
-          <h3 className='section-title'>Stock Level Distribution</h3>
-          <ResponsiveContainer width='100%' height={250}>
-            <BarChart data={stockLevelData}>
-              <CartesianGrid strokeDasharray='3 3' stroke='#eee' />
-              <XAxis dataKey='range' stroke='#888' />
-              <YAxis stroke='#888' />
-              <Tooltip />
-              <Bar dataKey='count' radius={[8, 8, 0, 0]}>
-                {stockLevelData.map((entry, index) => (
-                  <Cell key={index} fill={entry.color} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-        
-        <div className='card'>
-          <h3 className='section-title'>Risk Summary</h3>
-          <div className='space-y-4 mt-4'>
-            <div className='flex items-center justify-between p-4 bg-red-50 rounded-lg'>
-              <div>
-                <div className='text-sm text-gray-600'>Critical Risk</div>
-                <div className='text-2xl font-bold text-red-600'>2 items</div>
-              </div>
-              <div className='text-4xl'></div>
+      <div className='grid grid-cols-1 md:grid-cols-3 gap-4'>
+        <div className='card border-l-4 border-red-500 bg-red-50'>
+          <div className='flex items-center justify-between'>
+            <div>
+              <div className='text-sm text-red-700 font-bold'>CRITICAL</div>
+              <div className='text-3xl font-bold text-red-900 mt-1'>{criticalCount}</div>
+              <div className='text-xs text-red-600'>Immediate reorder needed</div>
             </div>
-            <div className='flex items-center justify-between p-4 bg-yellow-50 rounded-lg'>
-              <div>
-                <div className='text-sm text-gray-600'>Medium Risk</div>
-                <div className='text-2xl font-bold text-yellow-600'>3 items</div>
-              </div>
-              <div className='text-4xl'></div>
+            <div className='text-4xl'>🚨</div>
+          </div>
+        </div>
+        <div className='card border-l-4 border-yellow-500 bg-yellow-50'>
+          <div className='flex items-center justify-between'>
+            <div>
+              <div className='text-sm text-yellow-700 font-bold'>WARNING</div>
+              <div className='text-3xl font-bold text-yellow-900 mt-1'>{reorderCount}</div>
+              <div className='text-xs text-yellow-600'>Below reorder point</div>
             </div>
-            <div className='flex items-center justify-between p-4 bg-green-50 rounded-lg'>
-              <div>
-                <div className='text-sm text-gray-600'>Low Risk</div>
-                <div className='text-2xl font-bold text-green-600'>3 items</div>
-              </div>
-              <div className='text-4xl'></div>
+            <div className='text-4xl'>⚠️</div>
+          </div>
+        </div>
+        <div className='card border-l-4 border-green-500 bg-green-50'>
+          <div className='flex items-center justify-between'>
+            <div>
+              <div className='text-sm text-green-700 font-bold'>HEALTHY</div>
+              <div className='text-3xl font-bold text-green-900 mt-1'>{healthyCount}</div>
+              <div className='text-xs text-green-600'>Adequate stock</div>
             </div>
+            <div className='text-4xl'>✅</div>
           </div>
         </div>
       </div>
 
-      {/* Filter Tabs */}
       <div className='card'>
-        <div className='flex gap-2 mb-4'>
-          {['all', 'CRITICAL', 'WARNING', 'OK'].map(f => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
-                filter === f ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              {f === 'all' ? 'All Items' : f}
-            </button>
-          ))}
-        </div>
-
-        {/* Inventory Table */}
+        <h3 className='font-bold text-lg mb-4'>📋 Detailed Inventory Table</h3>
         <div className='overflow-x-auto'>
-          <table className='w-full'>
-            <thead>
-              <tr className='text-left text-sm text-gray-500 border-b'>
-                <th className='pb-3 font-medium'>SKU</th>
-                <th className='pb-3 font-medium'>Store</th>
-                <th className='pb-3 font-medium text-right'>Current</th>
-                <th className='pb-3 font-medium text-right'>Safety</th>
-                <th className='pb-3 font-medium text-right'>Reorder</th>
-                <th className='pb-3 font-medium'>Status</th>
-                <th className='pb-3 font-medium'>Risk</th>
-                <th className='pb-3 font-medium text-right'>Days Left</th>
-                <th className='pb-3 font-medium'>Action</th>
+          <table className='w-full text-sm'>
+            <thead className='bg-gray-100 border-y'>
+              <tr>
+                <th className='py-3 px-4 text-left text-gray-700'>
+                  SKU
+                  <div className='text-xs font-normal text-gray-500'>Product Code</div>
+                </th>
+                <th className='py-3 px-4 text-center text-gray-700'>
+                  Status
+                  <div className='text-xs font-normal text-gray-500'>Health</div>
+                </th>
+                <th className='py-3 px-4 text-right text-gray-700'>
+                  Current Stock
+                  <div className='text-xs font-normal text-gray-500'>On Hand</div>
+                </th>
+                <th className='py-3 px-4 text-right text-gray-700'>
+                  Reorder Point
+                  <div className='text-xs font-normal text-gray-500'>Trigger Level</div>
+                </th>
+                <th className='py-3 px-4 text-right text-gray-700'>
+                  Safety Stock
+                  <div className='text-xs font-normal text-gray-500'>Buffer</div>
+                </th>
+                <th className='py-3 px-4 text-center text-gray-700'>
+                  Action
+                  <div className='text-xs font-normal text-gray-500'>Next Step</div>
+                </th>
               </tr>
             </thead>
-            <tbody>
-              {filteredData.map((item, idx) => (
-                <tr key={idx} className='border-b hover:bg-gray-50'>
-                  <td className='py-3 font-mono text-sm font-medium'>{item.sku}</td>
-                  <td className='py-3 text-sm'>{item.store}</td>
-                  <td className='py-3 text-right font-bold'>{item.stock}</td>
-                  <td className='py-3 text-right text-gray-600'>{item.safety}</td>
-                  <td className='py-3 text-right'>{item.reorder}</td>
-                  <td className='py-3'>
-                    <span className={
-                      item.status === 'CRITICAL' ? 'badge-critical' :
-                      item.status === 'WARNING' ? 'badge-warning' : 'badge-success'
-                    }>{item.status}</span>
-                  </td>
-                  <td className='py-3'>
-                    <span className={
-                      item.risk === 'CRITICAL' ? 'badge-critical' :
-                      item.risk === 'HIGH' ? 'badge-critical' :
-                      item.risk === 'MEDIUM' ? 'badge-warning' : 'badge-success'
-                    }>{item.risk}</span>
-                  </td>
-                  <td className='py-3 text-right font-medium'>{item.daysLeft}d</td>
-                  <td className='py-3'>
-                    {item.reorder > 0 ? (
-                      <button className='text-sm font-medium text-blue-600 hover:text-blue-800'>
-                        Reorder Now
-                      </button>
-                    ) : (
-                      <span className='text-sm text-gray-400'>No action</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
+            <tbody className='divide-y'>
+              {items.slice(0, 30).map((item, idx) => {
+                const isCritical = item.priority === 'HIGH_RISK';
+                const isReorder = item.current_stock <= item.reorder_point;
+
+                return (
+                  <tr key={idx} className='hover:bg-gray-50'>
+                    <td className='py-3 px-4 font-mono font-semibold text-blue-600'>{item.sku_id}</td>
+                    <td className='py-3 px-4 text-center'>
+                      {isCritical && <span className='px-3 py-1 bg-red-100 text-red-800 rounded-full text-xs font-bold'>CRITICAL</span>}
+                      {!isCritical && isReorder && <span className='px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-bold'>WARNING</span>}
+                      {!isCritical && !isReorder && <span className='px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-bold'>HEALTHY</span>}
+                    </td>
+                    <td className='py-3 px-4 text-right font-bold text-lg'>{item.current_stock?.toLocaleString()}</td>
+                    <td className='py-3 px-4 text-right text-gray-600'>{item.reorder_point?.toLocaleString()}</td>
+                    <td className='py-3 px-4 text-right text-gray-400'>{item.safety_stock?.toLocaleString()}</td>
+                    <td className='py-3 px-4 text-center'>
+                      {isReorder ? (
+                        <button className='px-4 py-2 bg-red-600 text-white text-xs font-bold rounded-lg hover:bg-red-700'>
+                          ORDER NOW
+                        </button>
+                      ) : (
+                        <span className='text-gray-400'>-</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -51,38 +51,6 @@
 - **Customer Intelligence**: Market Basket, Recommendations, Segmentation
 - **Output**: JSON reports, CSV analytics, Dashboard integration
 
-### High-Level Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                    DataStorm BI Platform                            │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                     │
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐             │
-│  │   Data      │ -> │  Feature    │ -> │   Model     │             │
-│  │ Ingestion   │    │ Engineering │    │  Training   │             │
-│  └─────────────┘    └─────────────┘    └─────────────┘             │
-│         │                  │                  │                     │
-│         v                  v                  v                     │
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐             │
-│  │   Neo4j     │    │    Data     │    │    CQR      │             │
-│  │   Graph     │    │ Validation  │    │ Calibration │             │
-│  └─────────────┘    └─────────────┘    └─────────────┘             │
-│                                                │                    │
-│                    ┌───────────────────────────┘                    │
-│                    v                                                │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │              Business Intelligence Modules                   │   │
-│  │  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐            │   │
-│  │  │Demand   │ │Inventory│ │Dynamic  │ │  LLM    │            │   │
-│  │  │Forecast │ │Management│ │Pricing │ │Insights │            │   │
-│  │  └─────────┘ └─────────┘ └─────────┘ └─────────┘            │   │
-│  │  ┌─────────┐ ┌─────────┐ ┌─────────┐                        │   │
-│  │  │ Market  │ │Product  │ │Customer │                        │   │
-│  │  │ Basket  │ │Recommend│ │Segment  │                        │   │
-│  │  └─────────┘ └─────────┘ └─────────┘                        │   │
-│  └─────────────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Tech Stack
@@ -130,91 +98,7 @@ datastorm/
 
 ---
 
-## 🔄 Data Pipeline
 
-### Stage 1: Data Ingestion
-
-**Location**: `src/1_data_ingestion/`
-
-**Process**:
-- Input: CSV files (raw transaction data)
-- Output: Parquet format (compressed, columnar)
-- Chunked processing: 10,000 rows/chunk
-- Type optimization: int64 → int32, float64 → float32
-
-**Data Schema**:
-```
-Columns: date, store_id, sku_id, category, units_sold, list_price, 
-         discount_pct, is_promo, inventory_level
-Records: ~1,100,000 transactions
-Period: 3 years (2022-2024)
-```
-
-### Stage 2: Data Processing
-
-**Location**: `src/2_data_processing/`
-
-**Cleaning Steps**:
-1. Missing value handling (forward-fill for inventory)
-2. Outlier detection (IQR method)
-3. Date parsing and validation
-4. Duplicate removal
-5. Negative value correction
-
-### Stage 3: Feature Engineering (8 Workstreams)
-
-**Location**: `src/3_feature_enrichment/`
-
-| Workstream | Features | Description |
-|------------|----------|-------------|
-| **WS1** | Basic temporal | day_of_week, month, is_weekend |
-| **WS2** | Lag features | sales_lag_1d, sales_lag_7d, sales_lag_30d |
-| **WS3** | Rolling stats | rolling_mean_7d, rolling_std_7d |
-| **WS4** | Promotional | is_promo, discount_pct, promo_duration |
-| **WS5** | Price features | price_ratio, price_elasticity |
-| **WS6** | Feature selection | Top 51 features (RF importance) |
-| **WS7** | Graph features | Neo4j cross-sell, store clustering |
-| **WS8** | Advanced | Demand momentum, stock velocity |
-
-**Final Features**: 51 selected (from 120+ candidates)
-
-### Stage 4: Data Validation
-
-**Location**: `src/4_data_validation/`
-
-**Tests**:
-- Schema validation
-- Statistical range checks
-- Temporal consistency
-- Feature distribution tests
-- Business rule validation
-
-### Stage 5: Model Training
-
-**Location**: `src/5_model/`
-
----
-
-## 🤖 Model Architecture
-
-### XGBoost Quantile Regression
-
-**Configuration**:
-```python
-{
-    'objective': 'reg:quantileerror',
-    'quantile_alpha': [0.02, 0.05, 0.25, 0.50, 0.75, 0.95, 0.98],
-    'tree_method': 'hist',
-    'max_depth': 12,
-    'learning_rate': 0.03,
-    'n_estimators': 1000,
-    'subsample': 0.8,
-    'colsample_bytree': 0.8,
-    'min_child_weight': 3,
-    'reg_alpha': 0.1,
-    'reg_lambda': 1.0
-}
-```
 
 **Target Transformation**:
 ```python
@@ -430,29 +314,6 @@ xgboost:
   n_estimators: 1000
 ```
 
----
-
-## 📊 Performance Metrics
-
-### Model Performance
-
-| Metric | Formula | Value |
-|--------|---------|-------|
-| **R²** | 1 - SS_res/SS_tot | 0.8587 |
-| **SMAPE** | 200 × Σ\|y-ŷ\|/(y+ŷ) / n | 30.59% |
-| **Coverage** | P(q_low ≤ y ≤ q_high) | 90.9% |
-| **MAE** | Σ\|y-ŷ\| / n | 12.3 units |
-
-### Business Impact
-
-| Module | Metric | Value |
-|--------|--------|-------|
-| EOQ Optimization | Cost Savings | -73.7% (45M VND/year) |
-| ABC Analysis | Focus Efficiency | 49 SKUs = 80% revenue |
-| Recommendations | Basket Size | +15-25% |
-| Bundles | Revenue Uplift | +117% |
-
----
 
 ## 🚀 Deployment
 
@@ -485,15 +346,6 @@ docker-compose up -d  # Start Neo4j
 docker build -t datastorm .
 docker run -p 8000:8000 datastorm
 ```
-
----
-
-## 📈 Future Enhancements
-
-1. **Real-time Demand Sensing**: Streaming predictions
-2. **Price Elasticity**: Demand sensitivity analysis
-3. **Weather Integration**: External data features
-4. **Interactive Dashboard**: Streamlit/Plotly
 
 ---
 

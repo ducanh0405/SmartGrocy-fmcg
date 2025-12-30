@@ -53,50 +53,8 @@
 
 ---
 
-## 🏗️ Architecture
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│              DataStorm BI Platform                          │
-└─────────────────────────────────────────────────────────────┘
-                           │
-    ┌──────────────────────┼───────────────────────┐
-    ▼                      ▼                       ▼
-┌──────────┐        ┌──────────────┐        ┌──────────────┐
-│ Demand   │   →    │  Inventory   │   →    │   Pricing    │
-│Forecasting│       │  Management  │        │ Optimization │
-└──────────┘        └──────────────┘        └──────────────┘
-    │                      │                       │
-    └──────────────────────┼───────────────────────┘
-                           ▼
-              ┌─────────────────────────┐
-              │  Analytics & Insights   │
-              │  ┌───────┐ ┌─────────┐  │
-              │  │Basket │ │Customer │  │
-              │  │Analysis│ │Segment │  │
-              │  └───────┘ └─────────┘  │
-              │  ┌───────┐ ┌─────────┐  │
-              │  │ Recom │ │   LLM   │  │
-              │  │-mender│ │Insights │  │
-              │  └───────┘ └─────────┘  │
-              └─────────────────────────┘
-```
-
----
-
 ## 🚀 Quick Start
 
-### 1. Installation
-
-```bash
-# Clone repository
-git clone https://github.com/your-org/datastorm.git
-cd datastorm
-
-# Create virtual environment
-python -m venv venv
-.\venv\Scripts\activate  # Windows
-# source venv/bin/activate  # Linux/Mac
 
 # Install dependencies
 pip install -r requirements.txt
@@ -195,20 +153,11 @@ datastorm/
 ## 📊 Performance Results
 
 ### Model Metrics
-| Metric | Target | Achieved |
-|--------|--------|----------|
-| R² Score | ≥ 0.85 | **0.8587** ✅ |
-| SMAPE | < 35% | **30.59%** ✅ |
-| Coverage | ≥ 85% | **90.9%** ✅ |
-
-### Business Impact
-| Module | Metric | Impact |
-|--------|--------|--------|
-| Inventory (EOQ) | Cost Savings | **-73.7%** (45M VND/year) |
-| ABC Analysis | Focus Efficiency | **49 SKUs = 80% revenue** |
-| Recommendations | Basket Size | **+15-25%** |
-| Bundles | Revenue Uplift | **+117%** vs random |
-
+|  Metric  |  Target  |   Achieved    | 
+|----------|----------|-------------- |
+| R² Score | ≥ 0.85   | **0.8587**    |
+| SMAPE    | < 35%    | **30.59%**    |
+| Coverage | ≥ 85%    | **90.9%**     |
 ---
 
 ## 🔧 Configuration
