@@ -205,7 +205,7 @@ class TemporalValidator:
                                 'correlation': corr,
                                 'pattern': pattern
                             })
-                    except:
+                    except Exception:
                         continue
 
         if results['improperly_shifted_features']:

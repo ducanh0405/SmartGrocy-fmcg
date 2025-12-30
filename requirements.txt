@@ -32,3 +32,20 @@ plotly>=5.0.0
 scipy>=1.11.0
 statsmodels>=0.14.0
 seaborn>=0.12.0
+
+# Development & Testing
+pytest>=7.0.0
+pytest-cov>=4.0.0
+black>=23.0.0
+flake8>=6.0.0
+mypy>=1.0.0
+pre-commit>=3.0.0
+isort>=5.12.0
+hypothesis>=6.100.0
+bandit>=1.7.0
+
+# Observability & MLOps
+mlflow>=2.10.0
+structlog>=24.1.0
+opentelemetry-api>=1.22.0
+opentelemetry-sdk>=1.22.0

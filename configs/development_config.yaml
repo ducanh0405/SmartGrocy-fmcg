@@ -17,17 +17,17 @@ data_paths:
   config_dir: configs
 
 database:
-  neo4j_uri: bolt://localhost:7687
-  neo4j_host: localhost
-  neo4j_port: 7687
-  neo4j_user: neo4j
-  neo4j_password: datastorm2025
-  neo4j_database: neo4j
-  postgres_host: localhost
-  postgres_port: 5432
-  postgres_user: postgres
-  postgres_password: ''
-  postgres_database: fmcg_sales
+  neo4j_uri: ${NEO4J_URI:-bolt://localhost:7687}
+  neo4j_host: ${NEO4J_HOST:-localhost}
+  neo4j_port: ${NEO4J_PORT:-7687}
+  neo4j_user: ${NEO4J_USER:-neo4j}
+  neo4j_password: ${NEO4J_PASSWORD} # Set in .env file - DO NOT HARDCODE
+  neo4j_database: ${NEO4J_DATABASE:-neo4j}
+  postgres_host: ${POSTGRES_HOST:-localhost}
+  postgres_port: ${POSTGRES_PORT:-5432}
+  postgres_user: ${POSTGRES_USER:-postgres}
+  postgres_password: ${POSTGRES_PASSWORD} # Set in .env file
+  postgres_database: ${POSTGRES_DATABASE:-fmcg_sales}
   sqlite_path: data/fmcg_sales.db
 
 pipeline:
@@ -35,20 +35,20 @@ pipeline:
   enable_caching: true
   force_reprocess: false
   verbose_logging: true
-  max_memory_gb: 28.0  # Optimized for i5 14600K 32GB RAM (87% utilization)
-  n_jobs: 18  # Optimized for i5 14600K (18/20 threads)
-  chunk_size: 1000000  # Increased for maximum throughput
-  min_data_quality_score: 70.0  # More lenient to allow pipeline completion
+  max_memory_gb: 28.0 # Optimized for i5 14600K 32GB RAM (87% utilization)
+  n_jobs: 18 # Optimized for i5 14600K (18/20 threads)
+  chunk_size: 1000000 # Increased for maximum throughput
+  min_data_quality_score: 70.0 # More lenient to allow pipeline completion
   max_missing_percentage: 5.0
-  min_feature_variance: 0.005  # More lenient for speed
+  min_feature_variance: 0.005 # More lenient for speed
   enable_comprehensive_validation: true
-  validation_timeout_seconds: 180  # Reduced for speed
+  validation_timeout_seconds: 180 # Reduced for speed
   enable_etl: true
   enable_neo4j_loading: true
-  etl_chunk_size: 20000  # Increased batch size
-  neo4j_batch_size: 8000  # Increased batch size
-  parallel_processing: true  # Enable parallel processing
-  max_workers: 18  # Optimized for i5 14600K
+  etl_chunk_size: 20000 # Increased batch size
+  neo4j_batch_size: 8000 # Increased batch size
+  parallel_processing: true # Enable parallel processing
+  max_workers: 18 # Optimized for i5 14600K
   memory_efficient: true
 
 features:
@@ -117,9 +117,9 @@ validation:
   enable_unit_tests: true
   enable_integration_tests: true
   enable_regression_tests: true
-  excellent_threshold: 80.0  # Lowered for pipeline completion
-  good_threshold: 70.0       # Lowered for pipeline completion
-  minimum_threshold: 60.0    # Lowered for pipeline completion
+  excellent_threshold: 80.0 # Lowered for pipeline completion
+  good_threshold: 70.0 # Lowered for pipeline completion
+  minimum_threshold: 60.0 # Lowered for pipeline completion
   check_missing_values: true
   check_duplicates: true
   check_data_types: true
@@ -134,5 +134,5 @@ validation:
 system_resources: null
 adaptive_config: null
 version: 1.0.0
-last_updated: '2025-12-24T14:45:00.000000'
+last_updated: "2025-12-24T14:45:00.000000"
 description: FMCG Development Configuration with ETL Testing

@@ -358,7 +358,7 @@ class TemporalWorkstream(BaseWorkstream):
                 if abs(corr) > 0.95:  # Very high correlation indicates leakage
                     self._log(f"WARNING: POTENTIAL LEAKAGE: {feature} correlates {corr:.3f} with target")
                     leakage_detected = True
-            except:
+            except Exception:
                 continue
 
         if leakage_detected:

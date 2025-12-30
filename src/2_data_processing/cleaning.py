@@ -97,7 +97,7 @@ class DataCleaner:
 
                 if card > total_rows * 0.9 and card > 100:
                     issues.append(f"[WARNING] High cardinality column: '{col}' ({card}/{total_rows} = {card/total_rows:.1%})")
-            except:
+            except Exception:
                 pass
 
             # Check missing values
@@ -109,7 +109,7 @@ class DataCleaner:
                     null_rate = null_count / total_rows
                     if null_rate > 0.1:
                         issues.append(f"[WARNING] High missing rate: '{col}' ({null_rate:.1%})")
-            except:
+            except Exception:
                 pass
 
         profile['issues'] = issues

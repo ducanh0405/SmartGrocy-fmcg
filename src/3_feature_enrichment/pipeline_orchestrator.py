@@ -377,7 +377,7 @@ class FeatureEngineeringPipeline:
                                 result = future.result(timeout=60)  # Give 1 more minute
                                 results.append(result)
                                 completed_futures.add(future)
-                            except:
+                            except Exception:
                                 future.cancel()
                                 results.append({
                                     'ws_name': ws.name,

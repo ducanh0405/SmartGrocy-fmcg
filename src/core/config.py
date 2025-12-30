@@ -363,7 +363,7 @@ class FMCGConfig(BaseModel):
                 import os
                 memory_total_gb = os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') / (1024 ** 3)
                 memory_available_gb = memory_total_gb * 0.8  # Estimate available
-            except:
+            except Exception:
                 # Last resort: assume 8GB for modern systems
                 memory_total_gb = 8.0
                 memory_available_gb = 6.0
@@ -373,7 +373,7 @@ class FMCGConfig(BaseModel):
             disk = psutil.disk_usage(Path.cwd())
             disk_total_gb = disk.total / (1024 ** 3)
             disk_free_gb = disk.free / (1024 ** 3)
-        except:
+        except Exception:
             disk_total_gb = 100.0  # fallback
             disk_free_gb = 50.0
 
@@ -385,7 +385,7 @@ class FMCGConfig(BaseModel):
         if HAS_CPUINFO:
             try:
                 cpu_brand = cpuinfo.get_cpu_info()['brand_raw']
-            except:
+            except Exception:
                 pass
 
         # GPU detection (basic)
@@ -400,7 +400,7 @@ class FMCGConfig(BaseModel):
                 gpu_available = True
                 # Parse memory (simplified)
                 gpu_memory_gb = 8.0  # Default assumption, could be parsed from nvidia-smi output
-        except:
+        except Exception:
             pass
 
         self.system_resources = SystemResources(

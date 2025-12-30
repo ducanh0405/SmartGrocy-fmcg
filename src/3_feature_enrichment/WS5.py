@@ -362,7 +362,7 @@ class InteractionWorkstream(BaseWorkstream):
                 ]
                 self.created_features = selected_features  # Update to only selected existing features
                 self._log(f"After variance threshold: {len(self.created_features)} features")
-            except:
+            except Exception:
                 self._log("Variance threshold failed, keeping all features")
 
         # 2. Remove highly correlated features (>0.95)

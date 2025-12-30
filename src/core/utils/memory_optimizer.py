@@ -182,7 +182,7 @@ class MemoryOptimizer:
                 if df[col].astype(str).str.match(r'\d{4}-\d{2}-\d{2}').all():
                     df[col] = pd.to_datetime(df[col])
                     self.optimization_stats['optimizations_applied'].append(f'datetime_{col}')
-            except:
+            except Exception:
                 pass  # Skip if conversion fails
 
         return df

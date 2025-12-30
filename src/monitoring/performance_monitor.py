@@ -102,7 +102,7 @@ class PerformanceMonitor:
             network = psutil.net_io_counters()
             bytes_sent = network.bytes_sent / (1024**2)  # MB
             bytes_recv = network.bytes_recv / (1024**2)  # MB
-        except:
+        except Exception:
             bytes_sent = bytes_recv = 0
 
         # GPU metrics (if available)
@@ -118,7 +118,7 @@ class PerformanceMonitor:
                         'gpu_memory_total': gpu.memoryTotal,
                         'gpu_temperature': gpu.temperature
                     }
-            except:
+            except Exception:
                 pass
 
         return {

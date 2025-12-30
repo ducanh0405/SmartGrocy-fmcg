@@ -30,11 +30,20 @@ from types import ModuleType
 from typing import Final
 
 # Import centralized configuration
-from src.core.config import get_config, FMCGConfig, load_production_config, load_development_config
+from src.core.config import (
+    get_config,
+    FMCGConfig,
+    load_production_config,
+    load_development_config,
+)
 
 # Import production configuration
 try:
-    from src.core.config.production_config import ProductionConfig, get_production_config
+    from src.core.config.production_config import (
+        ProductionConfig,
+        get_production_config,
+    )
+
     PRODUCTION_CONFIG_AVAILABLE = True
 except ImportError:
     PRODUCTION_CONFIG_AVAILABLE = False
@@ -64,7 +73,9 @@ def _import_module_from_file(module_name: str, file_path: Path) -> ModuleType:
 
     spec = importlib.util.spec_from_file_location(module_name, file_path)
     if spec is None or spec.loader is None:
-        raise ImportError(f"Could not create import spec for {module_name} at {file_path}")
+        raise ImportError(
+            f"Could not create import spec for {module_name} at {file_path}"
+        )
 
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -77,12 +88,13 @@ def _import_src_module(module_name: str, relative_path_from_src: str) -> ModuleT
     file_path = SRC_ROOT / relative_path_from_src
     return _import_module_from_file(module_name, file_path)
 
+
 def clear_cache_files():
     """Clear cached files to force reprocessing"""
     cache_files = [
         "data/1_parquet/transactions.parquet",
         "data/2_cleaned/fmcg_sales_3years_1M_cleaned.parquet",
-        "data/3_features/final_selected_features.parquet"
+        "data/3_features/final_selected_features.parquet",
     ]
 
     cleared = 0
@@ -98,7 +110,15 @@ def clear_cache_files():
     print(f"Cleared {cleared} cache files")
     return cleared
 
-def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, sample_training=False, skip_neo4j=False, skip_business_optimization=False):
+
+def run_full_pipeline(
+    force_reprocess=False,
+    config=None,
+    skip_training=False,
+    sample_training=False,
+    skip_neo4j=False,
+    skip_business_optimization=False,
+):
     """
     Run complete pipeline with full data processing workflow:
     CSV → Parquet → Clean → Features → Memory Opt → ETL → Neo4j → Validate → Train
@@ -123,12 +143,14 @@ def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, s
         mode_desc += " (NO TRAINING)"
 
     print(f"COMPLETE FMCG PIPELINE - {mode_desc}")
-    print("="*60)
+    print("=" * 60)
     print("⚡ OPTIMIZED FOR: 12 CPU Cores, 20GB RAM, Maximum Parallel Processing")
-    print("="*60)
+    print("=" * 60)
 
     # Initialize performance monitor for optimized execution tracking
-    monitor = PerformanceMonitor(log_interval=10.0)  # Log every 10 seconds for optimal monitoring
+    monitor = PerformanceMonitor(
+        log_interval=10.0
+    )  # Log every 10 seconds for optimal monitoring
     monitor.start_monitoring("full_pipeline_optimized")
 
     if force_reprocess:
@@ -151,7 +173,7 @@ def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, s
     try:
         # Step 1: Data Ingestion (src/1_data_ingestion/)
         print("\nSTEP 1: DATA INGESTION (src/1_data_ingestion/ingest.py)")
-        print("-"*50)
+        print("-" * 50)
         success = run_data_ingestion(force_reprocess, config)
         if not success:
             print("❌ Data ingestion failed!")
@@ -159,15 +181,17 @@ def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, s
 
         # Step 2: Data Processing (src/2_data_processing/clean_pipeline.py)
         print("\nSTEP 2: DATA PROCESSING (src/2_data_processing/clean_pipeline.py)")
-        print("-"*70)
+        print("-" * 70)
         success = run_data_processing(force_reprocess, config)
         if not success:
             print("❌ Data processing failed!")
             return False
 
         # Step 3: Feature Engineering (src/3_feature_enrichment/pipeline_orchestrator.py)
-        print("\nSTEP 3: FEATURE ENGINEERING (src/3_feature_enrichment/pipeline_orchestrator.py)")
-        print("-"*80)
+        print(
+            "\nSTEP 3: FEATURE ENGINEERING (src/3_feature_enrichment/pipeline_orchestrator.py)"
+        )
+        print("-" * 80)
         success = run_feature_engineering(force_reprocess, config)
         if not success:
             print("❌ Feature engineering failed!")
@@ -175,7 +199,7 @@ def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, s
 
         # Step 3.5: Memory Optimization (src/utils/memory_optimizer.py)
         print("\nSTEP 3.5: MEMORY OPTIMIZATION (src/utils/memory_optimizer.py)")
-        print("-"*60)
+        print("-" * 60)
         success = run_memory_optimization(config)
         if not success:
             print("❌ Memory optimization failed!")
@@ -184,7 +208,7 @@ def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, s
         # Step 4: ETL Processing (scripts/etl/)
         if config.pipeline.enable_etl:
             print("\nSTEP 4: ETL PROCESSING (scripts/etl/)")
-            print("-"*50)
+            print("-" * 50)
             success = run_etl_processing(config)
             if not success:
                 print("❌ ETL processing failed!")
@@ -192,12 +216,16 @@ def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, s
 
         # Step 4.5: Neo4j Data Loading (scripts/etl/load_sample_to_neo4j.py)
         if config.pipeline.enable_neo4j_loading:
-            print("\nSTEP 4.5: NEO4J DATA LOADING (scripts/etl/load_sample_to_neo4j.py)")
-            print("-"*70)
+            print(
+                "\nSTEP 4.5: NEO4J DATA LOADING (scripts/etl/load_sample_to_neo4j.py)"
+            )
+            print("-" * 70)
             success = run_neo4j_loading(config, skip_neo4j)
             if not success:
                 if config.pipeline.environment == "development":
-                    print("⚠️  Neo4j loading failed (service not available) - continuing in development mode")
+                    print(
+                        "⚠️  Neo4j loading failed (service not available) - continuing in development mode"
+                    )
                     print("💡 To enable Neo4j: docker-compose up neo4j -d")
                     print("✅ Development pipeline continues despite Neo4j failure")
                 else:
@@ -205,8 +233,10 @@ def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, s
                     return False
 
         # Step 5: Data Validation (src/4_data_validation/comprehensive_data_evaluation.py)
-        print("\nSTEP 5: DATA VALIDATION (src/4_data_validation/comprehensive_data_evaluation.py)")
-        print("-"*85)
+        print(
+            "\nSTEP 5: DATA VALIDATION (src/4_data_validation/comprehensive_data_evaluation.py)"
+        )
+        print("-" * 85)
         success = run_data_validation()
         if not success:
             print("❌ Data validation failed!")
@@ -215,7 +245,7 @@ def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, s
         # Step 5.5: Business Optimization (src/modules/)
         if not skip_business_optimization:
             print("\nSTEP 5.5: BUSINESS OPTIMIZATION (src/modules/)")
-            print("-"*50)
+            print("-" * 50)
             success = run_business_optimization(config)
             if not success:
                 print("❌ Business optimization failed!")
@@ -227,7 +257,7 @@ def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, s
                 print("\n🤖 STEP 6: MODEL TRAINING WITH SAMPLE DATA (src/5_model/)")
             else:
                 print("\n🤖 STEP 6: MODEL TRAINING WITH FULL DATA (src/5_model/)")
-            print("-"*60)
+            print("-" * 60)
             success = run_model_training(config, sample_training=sample_training)
             if not success:
                 print("❌ Model training failed!")
@@ -238,21 +268,29 @@ def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, s
         mode_str = "from scratch" if force_reprocess else "sequentially"
         training_status = "without training" if skip_training else "with training"
         etl_status = "with ETL" if config.pipeline.enable_etl else "without ETL"
-        neo4j_status = "with Neo4j" if config.pipeline.enable_neo4j_loading else "without Neo4j"
+        neo4j_status = (
+            "with Neo4j" if config.pipeline.enable_neo4j_loading else "without Neo4j"
+        )
 
         # Stop performance monitoring and generate report
         perf_report = monitor.stop_monitoring()
-        monitor.save_report(perf_report, f"pipeline_performance_{int(time.time())}.json")
+        monitor.save_report(
+            perf_report, f"pipeline_performance_{int(time.time())}.json"
+        )
 
         print(f"\n🎉 FULL DATA PIPELINE COMPLETED SUCCESSFULLY!")
         print(f"⏱️  Total time: {elapsed:.1f} seconds ({mode_str})")
         print(f"🔄 Integration: {etl_status}, {neo4j_status}, {training_status}")
-        print(f"📊 Workflow: CSV → Parquet → Clean → Features → Memory → ETL → Neo4j → Validate → Business Opt → Train")
+        print(
+            f"📊 Workflow: CSV → Parquet → Clean → Features → Memory → ETL → Neo4j → Validate → Business Opt → Train"
+        )
 
         # Performance summary
         print(f"\n⚡ PERFORMANCE SUMMARY:")
         print(f"   CPU Utilization: {perf_report['cpu_average_percent']:.1f}%")
-        print(f"   Memory Usage: {perf_report['memory_average_percent']:.1f}% (Peak: {perf_report['memory_peak_gb']:.1f}GB)")
+        print(
+            f"   Memory Usage: {perf_report['memory_average_percent']:.1f}% (Peak: {perf_report['memory_peak_gb']:.1f}GB)"
+        )
         print(f"   Performance Score: {perf_report['performance_score']}/100")
 
         if skip_training:
@@ -265,8 +303,10 @@ def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, s
     except Exception as e:
         print(f"❌ Pipeline failed with error: {e}")
         import traceback
+
         traceback.print_exc()
         return False
+
 
 def run_data_ingestion(force_reprocess=False, config=None):
     """Load and prepare raw data using src/1_data_ingestion/ingest.py"""
@@ -282,9 +322,15 @@ def run_data_ingestion(force_reprocess=False, config=None):
         optimize_data_types = getattr(ingest_module, "optimize_data_types")
 
         # Use config paths
-        csv_path = Path(config.data_paths.raw_data_dir) / config.data_paths.csv_transactions
-        parquet_path = Path(config.data_paths.processed_dir) / config.data_paths.transactions_file
-        raw_parquet_path = Path(config.data_paths.raw_data_dir) / config.data_paths.raw_parquet_file
+        csv_path = (
+            Path(config.data_paths.raw_data_dir) / config.data_paths.csv_transactions
+        )
+        parquet_path = (
+            Path(config.data_paths.processed_dir) / config.data_paths.transactions_file
+        )
+        raw_parquet_path = (
+            Path(config.data_paths.raw_data_dir) / config.data_paths.raw_parquet_file
+        )
 
         # Use config settings for ingest
         chunk_size = config.pipeline.chunk_size
@@ -305,8 +351,15 @@ def run_data_ingestion(force_reprocess=False, config=None):
         if csv_path.exists():
             print(f"Found CSV file: {csv_path}")
             print("Converting CSV to Parquet using src/1_data_ingestion/ingest.py...")
-            print(f"Using chunk size: {chunk_size:,} rows, memory limit: {memory_limit_gb:.1f} GB")
-            convert_csv_to_parquet(csv_path, parquet_path, chunk_size=chunk_size, memory_limit_gb=memory_limit_gb)
+            print(
+                f"Using chunk size: {chunk_size:,} rows, memory limit: {memory_limit_gb:.1f} GB"
+            )
+            convert_csv_to_parquet(
+                csv_path,
+                parquet_path,
+                chunk_size=chunk_size,
+                memory_limit_gb=memory_limit_gb,
+            )
             print("CSV to Parquet conversion completed")
             return True
 
@@ -323,9 +376,13 @@ def run_data_ingestion(force_reprocess=False, config=None):
             df_optimized_memory = df.memory_usage(deep=True).sum()
 
             memory_savings = (df_original_memory - df_optimized_memory) / 1024 / 1024
-            memory_savings_pct = (memory_savings / (df_original_memory / 1024 / 1024)) * 100
+            memory_savings_pct = (
+                memory_savings / (df_original_memory / 1024 / 1024)
+            ) * 100
 
-            print(f"Memory savings: {memory_savings:.2f} MB ({memory_savings_pct:.1f}%)")
+            print(
+                f"Memory savings: {memory_savings:.2f} MB ({memory_savings_pct:.1f}%)"
+            )
 
             # Save optimized data
             Path(parquet_path).parent.mkdir(exist_ok=True)
@@ -334,8 +391,12 @@ def run_data_ingestion(force_reprocess=False, config=None):
 
         else:
             print("❌ No data sources found:")
-            print(f"   CSV: {csv_path} - {'EXISTS' if csv_path.exists() else 'NOT FOUND'}")
-            print(f"   Raw Parquet: {raw_parquet_path} - {'EXISTS' if raw_parquet_path.exists() else 'NOT FOUND'}")
+            print(
+                f"   CSV: {csv_path} - {'EXISTS' if csv_path.exists() else 'NOT FOUND'}"
+            )
+            print(
+                f"   Raw Parquet: {raw_parquet_path} - {'EXISTS' if raw_parquet_path.exists() else 'NOT FOUND'}"
+            )
             return False
 
         # Basic data exploration
@@ -343,15 +404,15 @@ def run_data_ingestion(force_reprocess=False, config=None):
         print("\nBasic data exploration:")
         try:
             # Handle categorical date column
-            if pd.api.types.is_categorical_dtype(df['date']):
-                date_min = df['date'].cat.categories.min()
-                date_max = df['date'].cat.categories.max()
+            if pd.api.types.is_categorical_dtype(df["date"]):
+                date_min = df["date"].cat.categories.min()
+                date_max = df["date"].cat.categories.max()
             else:
-                date_min = df['date'].min()
-                date_max = df['date'].max()
+                date_min = df["date"].min()
+                date_max = df["date"].max()
             print(f"  - Date range: {date_min} to {date_max}")
-        except:
-            print("  - Date range: Unable to determine")
+        except Exception as e:
+            print(f"  - Date range: Unable to determine ({type(e).__name__})")
         print(f"  - Stores: {df['store_id'].nunique()}")
         print(f"  - SKUs: {df['sku_id'].nunique()}")
         print(f"  - Target range: {df['units_sold'].min()} - {df['units_sold'].max()}")
@@ -361,8 +422,10 @@ def run_data_ingestion(force_reprocess=False, config=None):
     except Exception as e:
         print(f"❌ Data ingestion error: {e}")
         import traceback
+
         traceback.print_exc()
         return False
+
 
 def run_data_processing(force_reprocess=False, config=None):
     """Run data processing from src/2_data_processing/clean_pipeline.py"""
@@ -371,8 +434,12 @@ def run_data_processing(force_reprocess=False, config=None):
 
     try:
         # Use config paths
-        cleaned_path = Path(config.data_paths.cleaned_dir) / config.data_paths.cleaned_file
-        processed_path = Path(config.data_paths.processed_dir) / config.data_paths.transactions_file
+        cleaned_path = (
+            Path(config.data_paths.cleaned_dir) / config.data_paths.cleaned_file
+        )
+        processed_path = (
+            Path(config.data_paths.processed_dir) / config.data_paths.transactions_file
+        )
 
         # Use config settings
         n_jobs = config.pipeline.n_jobs
@@ -381,7 +448,9 @@ def run_data_processing(force_reprocess=False, config=None):
         if cleaned_path.exists() and not force_reprocess:
             try:
                 df = pd.read_parquet(cleaned_path)
-                print(f"Cleaned data already exists: {df.shape[0]:,} rows × {df.shape[1]} columns")
+                print(
+                    f"Cleaned data already exists: {df.shape[0]:,} rows × {df.shape[1]} columns"
+                )
                 print("   Skipping data processing step")
                 return True
             except Exception as e:
@@ -406,10 +475,12 @@ def run_data_processing(force_reprocess=False, config=None):
         print(f"   Initial shape: {initial_shape}")
 
         # Step 1: Handle missing values in critical columns
-        key_columns = ['date', 'store_id', 'sku_id', 'units_sold']
+        key_columns = ["date", "store_id", "sku_id", "units_sold"]
         missing_critical = df[key_columns].isnull().sum()
         if missing_critical.sum() > 0:
-            print(f"   Found missing values in critical columns: {dict(missing_critical[missing_critical > 0])}")
+            print(
+                f"   Found missing values in critical columns: {dict(missing_critical[missing_critical > 0])}"
+            )
             # Remove rows with missing critical data
             df_clean = df.dropna(subset=key_columns).copy()
         else:
@@ -419,36 +490,55 @@ def run_data_processing(force_reprocess=False, config=None):
         print("   Validating and converting data types...")
 
         # Ensure date is datetime
-        if not pd.api.types.is_datetime64_any_dtype(df_clean['date']):
-            df_clean['date'] = pd.to_datetime(df_clean['date'])
+        if not pd.api.types.is_datetime64_any_dtype(df_clean["date"]):
+            df_clean["date"] = pd.to_datetime(df_clean["date"])
             print("   ✓ Converted date column to datetime")
 
         # Ensure numeric columns are proper types
-        numeric_cols = ['units_sold', 'stock_on_hand', 'list_price', 'gross_sales',
-                       'net_sales', 'purchase_cost', 'discount_pct', 'margin_pct']
+        numeric_cols = [
+            "units_sold",
+            "stock_on_hand",
+            "list_price",
+            "gross_sales",
+            "net_sales",
+            "purchase_cost",
+            "discount_pct",
+            "margin_pct",
+        ]
         for col in numeric_cols:
             if col in df_clean.columns:
-                if df_clean[col].dtype not in ['int64', 'int32', 'int16', 'int8', 'float64', 'float32']:
+                if df_clean[col].dtype not in [
+                    "int64",
+                    "int32",
+                    "int16",
+                    "int8",
+                    "float64",
+                    "float32",
+                ]:
                     try:
                         # Try to convert to numeric
-                        df_clean[col] = pd.to_numeric(df_clean[col], errors='coerce')
+                        df_clean[col] = pd.to_numeric(df_clean[col], errors="coerce")
                         print(f"   ✓ Converted {col} to numeric")
                     except:
                         print(f"   ⚠️  Could not convert {col} to numeric")
 
         # Step 3: Remove duplicates
         initial_dup_check = df_clean.shape[0]
-        df_clean = df_clean.drop_duplicates(subset=['date', 'store_id', 'sku_id']).copy()
+        df_clean = df_clean.drop_duplicates(
+            subset=["date", "store_id", "sku_id"]
+        ).copy()
         duplicates_removed = initial_dup_check - df_clean.shape[0]
         if duplicates_removed > 0:
             print(f"   ✓ Removed {duplicates_removed} duplicate records")
 
         # Step 4: Sort by time series order (critical for temporal features)
-        df_clean = df_clean.sort_values(['store_id', 'sku_id', 'date']).reset_index(drop=True)
+        df_clean = df_clean.sort_values(["store_id", "sku_id", "date"]).reset_index(
+            drop=True
+        )
         print("   ✓ Sorted data by store_id, sku_id, date for temporal ordering")
 
         # Step 5: Basic outlier detection for target variable
-        target_col = 'units_sold'
+        target_col = "units_sold"
         if target_col in df_clean.columns:
             # Remove negative sales (impossible)
             negative_sales = (df_clean[target_col] < 0).sum()
@@ -460,18 +550,24 @@ def run_data_processing(force_reprocess=False, config=None):
             Q1 = df_clean[target_col].quantile(0.25)
             Q3 = df_clean[target_col].quantile(0.75)
             IQR = Q3 - Q1
-            upper_bound = Q3 + 3 * IQR  # 3*IQR is more conservative than typical 1.5*IQR
+            upper_bound = (
+                Q3 + 3 * IQR
+            )  # 3*IQR is more conservative than typical 1.5*IQR
 
             extreme_outliers = (df_clean[target_col] > upper_bound).sum()
             if extreme_outliers > 0:
                 # Cap rather than remove extreme outliers
                 df_clean[target_col] = df_clean[target_col].clip(upper=upper_bound)
-                print(f"   ✓ Capped {extreme_outliers} extreme outliers in {target_col}")
+                print(
+                    f"   ✓ Capped {extreme_outliers} extreme outliers in {target_col}"
+                )
 
         final_shape = df_clean.shape
         rows_removed = initial_shape[0] - final_shape[0]
         print(f"   Final shape: {final_shape}")
-        print(f"   Total rows removed: {rows_removed} ({rows_removed/initial_shape[0]*100:.2f}%)")
+        print(
+            f"   Total rows removed: {rows_removed} ({rows_removed/initial_shape[0]*100:.2f}%)"
+        )
 
         # Save cleaned data
         Path(cleaned_path).parent.mkdir(exist_ok=True)
@@ -483,8 +579,10 @@ def run_data_processing(force_reprocess=False, config=None):
     except Exception as e:
         print(f"❌ Data processing error: {e}")
         import traceback
+
         traceback.print_exc()
         return False
+
 
 def run_feature_engineering(force_reprocess=False, config=None):
     """Run feature engineering from src/3_feature_enrichment/"""
@@ -496,26 +594,34 @@ def run_feature_engineering(force_reprocess=False, config=None):
         features_dir = Path(config.data_paths.features_dir)
         master_path = features_dir / config.data_paths.master_table
         final_features_path = features_dir / "final_selected_features.parquet"
-        
+
         # Check both possible locations
         possible_master_paths = [final_features_path, master_path]
-        
+
         if not force_reprocess:
             for check_path in possible_master_paths:
                 if check_path.exists():
                     try:
                         df_master = pd.read_parquet(check_path)
-                        print(f"✅ Feature engineering already completed - {df_master.shape[1]} features")
-                        print(f"   Master table: {df_master.shape[0]:,} rows × {df_master.shape[1]} columns")
+                        print(
+                            f"✅ Feature engineering already completed - {df_master.shape[1]} features"
+                        )
+                        print(
+                            f"   Master table: {df_master.shape[0]:,} rows × {df_master.shape[1]} columns"
+                        )
                         print(f"   Location: {check_path}")
                         return True
                     except Exception as e:
-                        print(f"⚠️  Warning: Master table exists but has read issues: {e}")
+                        print(
+                            f"⚠️  Warning: Master table exists but has read issues: {e}"
+                        )
                         print(f"   File: {check_path}")
                         continue
 
         # Use raw data with all original columns for feature engineering
-        raw_path = Path(config.data_paths.raw_data_dir) / config.data_paths.raw_parquet_file
+        raw_path = (
+            Path(config.data_paths.raw_data_dir) / config.data_paths.raw_parquet_file
+        )
 
         # Use config settings
         n_jobs = config.pipeline.n_jobs
@@ -524,7 +630,10 @@ def run_feature_engineering(force_reprocess=False, config=None):
         # Try raw data first, then cleaned data as fallback
         data_sources = [
             (raw_path, "raw data (full columns)"),
-            (Path(config.data_paths.cleaned_dir) / config.data_paths.cleaned_file, "cleaned data")
+            (
+                Path(config.data_paths.cleaned_dir) / config.data_paths.cleaned_file,
+                "cleaned data",
+            ),
         ]
 
         df = None
@@ -549,24 +658,38 @@ def run_feature_engineering(force_reprocess=False, config=None):
                 print(f"   - {description}: {exists}")
             return False
 
-        print(f"Input data: {df.shape[0]:,} rows × {df.shape[1]} columns (from {data_source_used})")
+        print(
+            f"Input data: {df.shape[0]:,} rows × {df.shape[1]} columns (from {data_source_used})"
+        )
         print(f"Using {n_jobs} parallel jobs, memory limit: {memory_limit_gb:.1f} GB")
 
         # Ensure essential columns exist
-        essential_cols = ['date', 'store_id', 'sku_id', 'units_sold', 'category', 'stock_on_hand', 'list_price']
+        essential_cols = [
+            "date",
+            "store_id",
+            "sku_id",
+            "units_sold",
+            "category",
+            "stock_on_hand",
+            "list_price",
+        ]
         missing_cols = [col for col in essential_cols if col not in df.columns]
         if missing_cols:
             print(f"⚠️  Missing essential columns: {missing_cols}")
             print("   Feature engineering may be limited")
 
         # Run the feature engineering orchestrator
-        print("Running FeatureEngineeringPipeline (src/3_feature_enrichment/pipeline_orchestrator.py)...")
+        print(
+            "Running FeatureEngineeringPipeline (src/3_feature_enrichment/pipeline_orchestrator.py)..."
+        )
 
         orchestrator_module = _import_src_module(
             module_name="_ds_feature_orchestrator",
             relative_path_from_src="3_feature_enrichment/pipeline_orchestrator.py",
         )
-        FeatureEngineeringPipeline = getattr(orchestrator_module, "FeatureEngineeringPipeline")
+        FeatureEngineeringPipeline = getattr(
+            orchestrator_module, "FeatureEngineeringPipeline"
+        )
 
         pipeline = FeatureEngineeringPipeline()
         df_with_features = pipeline.run_complete_pipeline(df)
@@ -576,7 +699,9 @@ def run_feature_engineering(force_reprocess=False, config=None):
 
         # Save execution summary
         summary = pipeline.get_execution_summary()
-        print(f"   Workstreams completed: {summary['successful_workstreams']}/{summary['total_workstreams']}")
+        print(
+            f"   Workstreams completed: {summary['successful_workstreams']}/{summary['total_workstreams']}"
+        )
 
         return True
 
@@ -585,6 +710,7 @@ def run_feature_engineering(force_reprocess=False, config=None):
         print("   Continuing with pipeline...")
         return True
 
+
 def run_memory_optimization(config=None):
     """Run memory optimization from src/utils/memory_optimizer.py"""
     try:
@@ -592,14 +718,14 @@ def run_memory_optimization(config=None):
         features_dir = Path(config.data_paths.features_dir)
         master_path = features_dir / config.data_paths.master_table
         optimized_path = features_dir / "final_selected_features.parquet"
-        
+
         # Check multiple possible file locations
         possible_paths = [
             optimized_path,  # Most likely location after feature engineering
-            master_path,     # Config-specified location
+            master_path,  # Config-specified location
             features_dir / "master_table_cleaned.parquet",  # Alternative name
         ]
-        
+
         df = None
         used_path = None
         for path in possible_paths:
@@ -607,19 +733,17 @@ def run_memory_optimization(config=None):
                 used_path = path
                 print(f"✅ Found master table at: {path}")
                 break
-        
-        if df is None:
-            # Try to load from the found path
-            if used_path:
-                df = pd.read_parquet(used_path)
-            else:
-                print(f"❌ Master table not found in any of these locations:")
-                for path in possible_paths:
-                    print(f"   - {path}")
-                print("   Make sure feature engineering step completed successfully")
-                return False
 
+        if used_path is None:
+            print(f"❌ Master table not found in any of these locations:")
+            for path in possible_paths:
+                print(f"   - {path}")
+            print("   Make sure feature engineering step completed successfully")
+            return False
+
+        # Load from the found path
         print(f"Loading master table from: {used_path}")
+        df = pd.read_parquet(used_path)
         initial_memory = df.memory_usage(deep=True).sum() / 1024 / 1024
         print(f"Initial memory usage: {initial_memory:.1f} MB")
 
@@ -633,9 +757,9 @@ def run_memory_optimization(config=None):
         optimizer = MemoryOptimizer()
         optimized_df, stats = optimizer.optimize_dataframe(df)
 
-        final_memory = stats['final_memory_mb']
-        memory_saved = stats['memory_saved_mb']
-        memory_saved_pct = stats['memory_saved_pct']
+        final_memory = stats["final_memory_mb"]
+        memory_saved = stats["memory_saved_mb"]
+        memory_saved_pct = stats["memory_saved_pct"]
 
         print("\nMemory optimization results:")
         print(f"  Final memory: {final_memory:.1f} MB")
@@ -656,8 +780,10 @@ def run_memory_optimization(config=None):
     except Exception as e:
         print(f"❌ Memory optimization error: {e}")
         import traceback
+
         traceback.print_exc()
         return False
+
 
 def run_etl_processing(config=None):
     """Run ETL processing from scripts/etl/"""
@@ -674,8 +800,10 @@ def run_etl_processing(config=None):
     except Exception as e:
         print(f"❌ ETL processing error: {e}")
         import traceback
+
         traceback.print_exc()
         return False
+
 
 def run_neo4j_loading(config=None, skip_neo4j=False):
     """
@@ -698,7 +826,7 @@ def run_neo4j_loading(config=None, skip_neo4j=False):
     print("🔌 Loading data into Neo4j graph database...")
 
     # Check if Neo4j is enabled in config
-    if not getattr(config.pipeline, 'enable_neo4j_loading', True):
+    if not getattr(config.pipeline, "enable_neo4j_loading", True):
         print("⏭️  Neo4j loading disabled in configuration")
         return True
 
@@ -712,7 +840,7 @@ def run_neo4j_loading(config=None, skip_neo4j=False):
         data_paths = [
             "data/3_features/master_table_cleaned.parquet",  # Preferred
             "data/2_cleaned/fmcg_sales_3years_1M_cleaned.parquet",  # Fallback
-            "data/3_features/final_selected_features.parquet"  # Last resort
+            "data/3_features/final_selected_features.parquet",  # Last resort
         ]
 
         input_data_path = None
@@ -724,7 +852,9 @@ def run_neo4j_loading(config=None, skip_neo4j=False):
         if not input_data_path:
             print("⚠️  No suitable data file found for Neo4j loading")
             print("✅ Continuing without Neo4j (data files not available)")
-            return _handle_neo4j_failure(config, "No suitable data file found", graceful=True)
+            return _handle_neo4j_failure(
+                config, "No suitable data file found", graceful=True
+            )
 
         print(f"📊 Loading data from: {input_data_path}")
 
@@ -732,15 +862,23 @@ def run_neo4j_loading(config=None, skip_neo4j=False):
         cmd = [
             sys.executable,
             "scripts/etl/load_to_neo4j.py",
-            "--input", input_data_path,
-            "--uri", getattr(config.database, 'neo4j_uri', 'bolt://localhost:7687'),
-            "--username", getattr(config.database, 'neo4j_username', 'neo4j'),
-            "--password", getattr(config.database, 'neo4j_password', 'datastorm2025'),
-            "--batch-size", "1000"  # Reasonable default batch size
+            "--input",
+            input_data_path,
+            "--uri",
+            getattr(config.database, "neo4j_uri", "bolt://localhost:7687"),
+            "--username",
+            getattr(config.database, "neo4j_username", "neo4j"),
+            "--password",
+            getattr(config.database, "neo4j_password", "datastorm2025"),
+            "--batch-size",
+            "1000",  # Reasonable default batch size
         ]
 
         # Add sample size for development/testing
-        if hasattr(config.pipeline, 'environment') and 'development' in str(config.pipeline.environment).lower():
+        if (
+            hasattr(config.pipeline, "environment")
+            and "development" in str(config.pipeline.environment).lower()
+        ):
             # Use smaller sample in development for faster loading
             cmd.extend(["--sample", "10000"])
 
@@ -753,7 +891,7 @@ def run_neo4j_loading(config=None, skip_neo4j=False):
                 cwd=os.getcwd(),
                 capture_output=True,
                 text=True,
-                timeout=300  # 5 minute timeout
+                timeout=300,  # 5 minute timeout
             )
 
             if result.returncode == 0:
@@ -761,10 +899,14 @@ def run_neo4j_loading(config=None, skip_neo4j=False):
                 print("📊 Graph database is ready for analytics queries")
                 return True
             else:
-                print(f"❌ Neo4j ETL script failed with return code: {result.returncode}")
+                print(
+                    f"❌ Neo4j ETL script failed with return code: {result.returncode}"
+                )
                 print("STDOUT:", result.stdout[-500:])  # Last 500 chars
                 print("STDERR:", result.stderr[-500:])  # Last 500 chars
-                return _handle_neo4j_failure(config, f"ETL script failed: {result.stderr}", graceful=False)
+                return _handle_neo4j_failure(
+                    config, f"ETL script failed: {result.stderr}", graceful=False
+                )
 
         except subprocess.TimeoutExpired:
             print("❌ Neo4j loading timed out after 5 minutes")
@@ -795,9 +937,9 @@ def _handle_neo4j_failure(config, error_message, graceful=False):
     Returns:
         True if should continue, False if should fail
     """
-    environment = getattr(config.pipeline, 'environment', 'development').lower()
+    environment = getattr(config.pipeline, "environment", "development").lower()
 
-    if environment in ['development', 'dev'] or graceful:
+    if environment in ["development", "dev"] or graceful:
         print(f"⚠️  Neo4j loading failed: {error_message}")
         print("✅ Continuing in development mode without Neo4j")
         print("💡 To enable Neo4j: docker-compose up neo4j -d")
@@ -807,8 +949,10 @@ def _handle_neo4j_failure(config, error_message, graceful=False):
         print(f"❌ CRITICAL: Neo4j loading failed in production: {error_message}")
         print("🔄 Production pipelines require Neo4j for relationship analytics")
         import traceback
+
         traceback.print_exc()
         return False
+
 
 def run_business_optimization(config=None):
     """
@@ -869,25 +1013,27 @@ def run_business_optimization(config=None):
 
         # Group predictions by product/store for optimization (if available)
         group_cols = []
-        if 'store_id' in predictions_df.columns:
-            group_cols.append('store_id')
-        if 'sku_id' in predictions_df.columns:
-            group_cols.append('sku_id')
+        if "store_id" in predictions_df.columns:
+            group_cols.append("store_id")
+        if "sku_id" in predictions_df.columns:
+            group_cols.append("sku_id")
 
         # If no grouping columns available, create synthetic groups
         if not group_cols:
             # Create synthetic groups for demonstration
             predictions_df = predictions_df.copy()
-            predictions_df['group_id'] = range(len(predictions_df))
-            group_cols = ['group_id']
+            predictions_df["group_id"] = range(len(predictions_df))
+            group_cols = ["group_id"]
 
         for group_keys, group_data in predictions_df.groupby(group_cols):
             try:
                 # Extract forecast data from quantiles
                 forecast_data = {
-                    'predictions': group_data['q_50'].values if 'q_50' in group_data.columns else [100.0],
-                    'y_lower': group_data.get('q_05', group_data.get('q_25', [90.0])),
-                    'y_upper': group_data.get('q_95', group_data.get('q_75', [110.0]))
+                    "predictions": group_data["q_50"].values
+                    if "q_50" in group_data.columns
+                    else [100.0],
+                    "y_lower": group_data.get("q_05", group_data.get("q_25", [90.0])),
+                    "y_upper": group_data.get("q_95", group_data.get("q_75", [110.0])),
                 }
 
                 # Get current inventory if available
@@ -897,27 +1043,33 @@ def run_business_optimization(config=None):
                     inventory_mask = pd.Series([True] * len(context_df))
                     for i, col in enumerate(group_cols):
                         if col in context_df.columns:
-                            inventory_mask &= (context_df[col] == group_keys[i])
+                            inventory_mask &= context_df[col] == group_keys[i]
 
                     if inventory_mask.any():
                         inventory_row = context_df[inventory_mask].iloc[0]
                         current_inventory = {
-                            'current_stock': inventory_row.get('current_stock', inventory_row.get('inventory', 50))
+                            "current_stock": inventory_row.get(
+                                "current_stock", inventory_row.get("inventory", 50)
+                            )
                         }
 
                 # Optimize demand
-                result = demand_optimizer.optimize(forecast_data, current_inventory=current_inventory)
+                result = demand_optimizer.optimize(
+                    forecast_data, current_inventory=current_inventory
+                )
 
                 # Create result record
                 result_record = dict(zip(group_cols, group_keys))
-                result_record.update({
-                    'optimized_demand': result.optimized_demand,
-                    'order_quantity': result.order_quantity,
-                    'confidence_level': result.confidence_level,
-                    'risk_score': result.risk_score,
-                    'status': result.status,
-                    'recommendations': json.dumps(result.recommendations)
-                })
+                result_record.update(
+                    {
+                        "optimized_demand": result.optimized_demand,
+                        "order_quantity": result.order_quantity,
+                        "confidence_level": result.confidence_level,
+                        "risk_score": result.risk_score,
+                        "status": result.status,
+                        "recommendations": json.dumps(result.recommendations),
+                    }
+                )
                 optimized_results.append(result_record)
 
             except Exception as e:
@@ -927,7 +1079,9 @@ def run_business_optimization(config=None):
         optimized_df = pd.DataFrame(optimized_results)
         optimized_output_path = output_dir / "optimized_forecasts.parquet"
         optimized_df.to_parquet(optimized_output_path)
-        print(f"   ✅ Saved {len(optimized_df)} optimized forecasts to {optimized_output_path}")
+        print(
+            f"   ✅ Saved {len(optimized_df)} optimized forecasts to {optimized_output_path}"
+        )
 
         # Step 2: Inventory Management
         print("\n   🔄 Step 2: Inventory Management...")
@@ -937,10 +1091,12 @@ def run_business_optimization(config=None):
             try:
                 # Calculate inventory metrics
                 metrics = inventory_manager.calculate_metrics(
-                    demand_forecast=row['optimized_demand'],
-                    current_inventory=row.get('current_stock', 50),  # Default if not available
-                    unit_cost=row.get('unit_cost', 5.0),  # Default cost
-                    shelf_life_days=row.get('shelf_life_days', 30)
+                    demand_forecast=row["optimized_demand"],
+                    current_inventory=row.get(
+                        "current_stock", 50
+                    ),  # Default if not available
+                    unit_cost=row.get("unit_cost", 5.0),  # Default cost
+                    shelf_life_days=row.get("shelf_life_days", 30),
                 )
 
                 # Generate recommendations
@@ -948,18 +1104,22 @@ def run_business_optimization(config=None):
 
                 # Create result record
                 inv_record = dict(row)
-                inv_record.update({
-                    'reorder_point': metrics.reorder_point,
-                    'safety_stock': metrics.safety_stock,
-                    'eoq': metrics.eoq,
-                    'inventory_turnover': metrics.inventory_turnover,
-                    'stockout_risk': metrics.stockout_risk,
-                    'overstock_risk': metrics.overstock_risk,
-                    'spoilage_risk': metrics.spoilage_risk,
-                    'risk_level': metrics.risk_level.value,
-                    'total_inventory_cost': metrics.total_inventory_cost,
-                    'inventory_recommendations': json.dumps([rec for rec in recommendations])
-                })
+                inv_record.update(
+                    {
+                        "reorder_point": metrics.reorder_point,
+                        "safety_stock": metrics.safety_stock,
+                        "eoq": metrics.eoq,
+                        "inventory_turnover": metrics.inventory_turnover,
+                        "stockout_risk": metrics.stockout_risk,
+                        "overstock_risk": metrics.overstock_risk,
+                        "spoilage_risk": metrics.spoilage_risk,
+                        "risk_level": metrics.risk_level.value,
+                        "total_inventory_cost": metrics.total_inventory_cost,
+                        "inventory_recommendations": json.dumps(
+                            [rec for rec in recommendations]
+                        ),
+                    }
+                )
                 inventory_results.append(inv_record)
 
             except Exception as e:
@@ -968,8 +1128,10 @@ def run_business_optimization(config=None):
 
         inventory_df = pd.DataFrame(inventory_results)
         inventory_output_path = output_dir / "inventory_recommendations.json"
-        inventory_df.to_json(inventory_output_path, orient='records', indent=2)
-        print(f"   ✅ Saved {len(inventory_df)} inventory metrics to {inventory_output_path}")
+        inventory_df.to_json(inventory_output_path, orient="records", indent=2)
+        print(
+            f"   ✅ Saved {len(inventory_df)} inventory metrics to {inventory_output_path}"
+        )
 
         # Step 3: Metrics Validation
         print("\n   🔄 Step 3: Metrics Validation...")
@@ -978,31 +1140,39 @@ def run_business_optimization(config=None):
         validation_data = {}
 
         # Forecast validation (if we have actuals)
-        if 'actual' in predictions_df.columns or 'y_true' in predictions_df.columns:
-            actual_col = 'actual' if 'actual' in predictions_df.columns else 'y_true'
-            validation_data['forecast'] = {
-                'y_true': predictions_df[actual_col].values,
-                'y_pred': predictions_df['y_pred'].values,
-                'y_lower': predictions_df.get('y_lower'),
-                'y_upper': predictions_df.get('y_upper')
+        if "actual" in predictions_df.columns or "y_true" in predictions_df.columns:
+            actual_col = "actual" if "actual" in predictions_df.columns else "y_true"
+            validation_data["forecast"] = {
+                "y_true": predictions_df[actual_col].values,
+                "y_pred": predictions_df["y_pred"].values,
+                "y_lower": predictions_df.get("y_lower"),
+                "y_upper": predictions_df.get("y_upper"),
             }
 
         # Inventory validation (simplified - would need real inventory data)
-        avg_stockout_rate = inventory_df['stockout_risk'].mean() if len(inventory_df) > 0 else 0.05
-        avg_spoilage_rate = inventory_df['spoilage_risk'].mean() if len(inventory_df) > 0 else 0.02
-        avg_turnover = inventory_df['inventory_turnover'].mean() if len(inventory_df) > 0 else 6.0
+        avg_stockout_rate = (
+            inventory_df["stockout_risk"].mean() if len(inventory_df) > 0 else 0.05
+        )
+        avg_spoilage_rate = (
+            inventory_df["spoilage_risk"].mean() if len(inventory_df) > 0 else 0.02
+        )
+        avg_turnover = (
+            inventory_df["inventory_turnover"].mean() if len(inventory_df) > 0 else 6.0
+        )
 
-        validation_data['inventory'] = {
-            'stockout_rate': avg_stockout_rate,
-            'spoilage_rate': avg_spoilage_rate,
-            'inventory_turnover': avg_turnover
+        validation_data["inventory"] = {
+            "stockout_rate": avg_stockout_rate,
+            "spoilage_rate": avg_spoilage_rate,
+            "inventory_turnover": avg_turnover,
         }
 
         # Generate validation report
-        validation_report = metrics_validator.generate_validation_report(validation_data)
+        validation_report = metrics_validator.generate_validation_report(
+            validation_data
+        )
 
         validation_output_path = output_dir / "validation_report.json"
-        with open(validation_output_path, 'w') as f:
+        with open(validation_output_path, "w") as f:
             json.dump(validation_report, f, indent=2, default=str)
         print(f"   ✅ Saved validation report to {validation_output_path}")
 
@@ -1010,8 +1180,12 @@ def run_business_optimization(config=None):
         print("\n   🔄 Step 4: Generating Business Insights Report...")
 
         # Calculate summary statistics
-        high_risk_products = inventory_df[inventory_df['risk_level'].isin(['CRITICAL', 'HIGH'])]
-        total_potential_savings = inventory_df['total_inventory_cost'].sum() * 0.1  # Rough estimate
+        high_risk_products = inventory_df[
+            inventory_df["risk_level"].isin(["CRITICAL", "HIGH"])
+        ]
+        total_potential_savings = (
+            inventory_df["total_inventory_cost"].sum() * 0.1
+        )  # Rough estimate
 
         # Create business insights report
         report_content = f"""# Business Insights Report
@@ -1050,17 +1224,21 @@ Business optimization analysis completed for {len(optimized_df)} products across
 
         if len(high_risk_products) > 0:
             for _, row in high_risk_products.head(10).iterrows():
-                product_id = row.get(group_cols[-1], 'N/A') if len(group_cols) > 0 else 'N/A'
-                store_id = row.get(group_cols[0], 'N/A') if len(group_cols) > 1 else 'N/A'
-                risk_level = row.get('risk_level', 'UNKNOWN')
-                stockout = row.get('stockout_risk', 0)
-                overstock = row.get('overstock_risk', 0)
-                recommendations = row.get('inventory_recommendations', '[]')
+                product_id = (
+                    row.get(group_cols[-1], "N/A") if len(group_cols) > 0 else "N/A"
+                )
+                store_id = (
+                    row.get(group_cols[0], "N/A") if len(group_cols) > 1 else "N/A"
+                )
+                risk_level = row.get("risk_level", "UNKNOWN")
+                stockout = row.get("stockout_risk", 0)
+                overstock = row.get("overstock_risk", 0)
+                recommendations = row.get("inventory_recommendations", "[]")
                 try:
                     rec_list = json.loads(recommendations)
-                    top_rec = rec_list[0]['action'] if rec_list else 'Review required'
+                    top_rec = rec_list[0]["action"] if rec_list else "Review required"
                 except:
-                    top_rec = 'Review required'
+                    top_rec = "Review required"
 
                 report_content += f"| {product_id} | {store_id} | {risk_level} | {stockout:.1%} | {overstock:.1%} | {top_rec[:50]} |\n"
 
@@ -1077,12 +1255,16 @@ Business optimization analysis completed for {len(optimized_df)} products across
 
         for _, row in inventory_df.iterrows():
             try:
-                recommendations = json.loads(row.get('inventory_recommendations', '[]'))
+                recommendations = json.loads(row.get("inventory_recommendations", "[]"))
                 for rec in recommendations:
-                    if rec['priority'] == 'CRITICAL':
-                        critical_actions.append(f"- **{row.get(group_cols[-1], 'Product')}**: {rec['action']}")
-                    elif rec['priority'] == 'HIGH':
-                        high_actions.append(f"- **{row.get(group_cols[-1], 'Product')}**: {rec['action']}")
+                    if rec["priority"] == "CRITICAL":
+                        critical_actions.append(
+                            f"- **{row.get(group_cols[-1], 'Product')}**: {rec['action']}"
+                        )
+                    elif rec["priority"] == "HIGH":
+                        high_actions.append(
+                            f"- **{row.get(group_cols[-1], 'Product')}**: {rec['action']}"
+                        )
             except:
                 continue
 
@@ -1109,8 +1291,8 @@ Business optimization analysis completed for {len(optimized_df)} products across
 
 """
 
-        if validation_report.get('issues'):
-            for issue in validation_report['issues'][:10]:  # Top 10 issues
+        if validation_report.get("issues"):
+            for issue in validation_report["issues"][:10]:  # Top 10 issues
                 report_content += f"- {issue}\n"
         else:
             report_content += "No critical validation issues identified.\n"
@@ -1131,24 +1313,37 @@ Business optimization analysis completed for {len(optimized_df)} products across
 
         # Save business insights report
         insights_path = reports_dir / "business_insights.md"
-        with open(insights_path, 'w', encoding='utf-8') as f:
+        with open(insights_path, "w", encoding="utf-8") as f:
             f.write(report_content)
 
         # Save CSV export
         csv_path = reports_dir / "business_insights.csv"
-        summary_df = pd.DataFrame({
-            'metric': ['total_products', 'high_risk_products', 'avg_confidence', 'avg_risk_score',
-                      'avg_inventory_turnover', 'avg_stockout_risk', 'avg_overstock_risk',
-                      'total_inventory_cost', 'estimated_savings'],
-            'value': [len(optimized_df), len(high_risk_products),
-                     optimized_df['confidence_level'].mean(),
-                     optimized_df['risk_score'].mean(),
-                     inventory_df['inventory_turnover'].mean(),
-                     inventory_df['stockout_risk'].mean(),
-                     inventory_df['overstock_risk'].mean(),
-                     inventory_df['total_inventory_cost'].sum(),
-                     total_potential_savings]
-        })
+        summary_df = pd.DataFrame(
+            {
+                "metric": [
+                    "total_products",
+                    "high_risk_products",
+                    "avg_confidence",
+                    "avg_risk_score",
+                    "avg_inventory_turnover",
+                    "avg_stockout_risk",
+                    "avg_overstock_risk",
+                    "total_inventory_cost",
+                    "estimated_savings",
+                ],
+                "value": [
+                    len(optimized_df),
+                    len(high_risk_products),
+                    optimized_df["confidence_level"].mean(),
+                    optimized_df["risk_score"].mean(),
+                    inventory_df["inventory_turnover"].mean(),
+                    inventory_df["stockout_risk"].mean(),
+                    inventory_df["overstock_risk"].mean(),
+                    inventory_df["total_inventory_cost"].sum(),
+                    total_potential_savings,
+                ],
+            }
+        )
         summary_df.to_csv(csv_path, index=False)
 
         print(f"   ✅ Saved business insights report to {insights_path}")
@@ -1158,7 +1353,9 @@ Business optimization analysis completed for {len(optimized_df)} products across
         print(f"\n📊 BUSINESS OPTIMIZATION SUMMARY")
         print(f"   Products Optimized: {len(optimized_df)}")
         print(f"   High-Risk Products: {len(high_risk_products)}")
-        print(f"   Overall Status: {validation_report.get('overall_status', 'UNKNOWN')}")
+        print(
+            f"   Overall Status: {validation_report.get('overall_status', 'UNKNOWN')}"
+        )
         print(f"   Estimated Savings: ${total_potential_savings:,.0f}")
 
         return True
@@ -1166,6 +1363,7 @@ Business optimization analysis completed for {len(optimized_df)} products across
     except Exception as e:
         print(f"❌ Business optimization failed: {e}")
         import traceback
+
         traceback.print_exc()
         return False
 
@@ -1187,11 +1385,13 @@ def run_data_validation():
         print(f"   Overall Score: {results['overall_score']:.1f}% - {results['level']}")
         print(f"   Tests: {results['passed_tests']}/{results['total_tests']} passed")
 
-        if results['overall_score'] >= 70:
+        if results["overall_score"] >= 70:
             print("   🎯 Quality target achieved!")
             return True
         else:
-            print(f"   Warning: Quality below target: {results['overall_score']:.1f}% < 70%")
+            print(
+                f"   Warning: Quality below target: {results['overall_score']:.1f}% < 70%"
+            )
             return False
 
     except Exception as e:
@@ -1203,10 +1403,14 @@ def run_data_validation():
             cleaned_path = "data/2_cleaned/fmcg_sales_3years_1M_cleaned.parquet"
             if Path(cleaned_path).exists():
                 df = pd.read_parquet(cleaned_path)
-                print(f"   Validating cleaned data: {df.shape[0]:,} rows × {df.shape[1]} columns")
+                print(
+                    f"   Validating cleaned data: {df.shape[0]:,} rows × {df.shape[1]} columns"
+                )
 
                 # Basic validation
-                missing_pct = df.isnull().sum().sum() / (df.shape[0] * df.shape[1]) * 100
+                missing_pct = (
+                    df.isnull().sum().sum() / (df.shape[0] * df.shape[1]) * 100
+                )
                 if missing_pct < 5:
                     print("   Basic validation passed (cleaned data)")
                     return True
@@ -1219,6 +1423,7 @@ def run_data_validation():
         except Exception as fallback_error:
             print(f"   ❌ Fallback validation also failed: {fallback_error}")
             return False
+
 
 def run_model_training(config=None, sample_training=False):
     """Run quantile regression model training using XGBoostQuantileTrainer"""
@@ -1252,7 +1457,9 @@ def run_model_training(config=None, sample_training=False):
         X_test_path = splits_dir / "X_test.parquet"
         y_test_path = splits_dir / "y_test.parquet"
 
-        if not all(p.exists() for p in [X_train_path, y_train_path, X_test_path, y_test_path]):
+        if not all(
+            p.exists() for p in [X_train_path, y_train_path, X_test_path, y_test_path]
+        ):
             print("❌ Train/test splits not found")
             print(f"   Expected files in {splits_dir}/")
             print("   Run temporal split creation first")
@@ -1273,7 +1480,9 @@ def run_model_training(config=None, sample_training=False):
         X_test = pd.read_parquet(X_test_path)
         y_test = pd.read_parquet(y_test_path).iloc[:, 0]
 
-        print(f"Training data: {X_train.shape[0]:,} samples, {X_train.shape[1]} features")
+        print(
+            f"Training data: {X_train.shape[0]:,} samples, {X_train.shape[1]} features"
+        )
         print(f"Test data: {X_test.shape[0]:,} samples, {X_test.shape[1]} features")
 
         # CRITICAL FIX: Validate and align features before training
@@ -1285,21 +1494,29 @@ def run_model_training(config=None, sample_training=False):
 
         # Verify alignment
         if X_train.shape[1] != X_test.shape[1]:
-            print(f"❌ CRITICAL: Feature count mismatch after alignment: {X_train.shape[1]} vs {X_test.shape[1]}")
+            print(
+                f"❌ CRITICAL: Feature count mismatch after alignment: {X_train.shape[1]} vs {X_test.shape[1]}"
+            )
             return False
 
         if list(X_train.columns) != list(X_test.columns):
             print("❌ CRITICAL: Feature order mismatch after alignment")
             return False
 
-        print(f"✅ Feature validation passed: {X_train.shape[1]} features in both train/test")
+        print(
+            f"✅ Feature validation passed: {X_train.shape[1]} features in both train/test"
+        )
         print(f"   Train: {X_train.shape}, Test: {X_test.shape}")
 
         # Use sample data if requested
         if sample_training:
             print("Using sample data for training...")
-            sample_size = min(10000, len(X_train))  # Use smaller sample for faster training
-            sample_indices = np.random.RandomState(42).choice(len(X_train), sample_size, replace=False)
+            sample_size = min(
+                10000, len(X_train)
+            )  # Use smaller sample for faster training
+            sample_indices = np.random.RandomState(42).choice(
+                len(X_train), sample_size, replace=False
+            )
             X_train = X_train.iloc[sample_indices].copy()
             y_train = y_train.iloc[sample_indices].copy()
             print(f"Sampled {sample_size:,} training examples")
@@ -1310,7 +1527,7 @@ def run_model_training(config=None, sample_training=False):
             chunk_size=50000,  # Smaller chunks for memory efficiency
             max_memory_gb=20.0,  # Increased for performance
             early_stopping_rounds=50,
-            num_boost_round=1000
+            num_boost_round=1000,
         )
 
         print("\nTraining Configuration:")
@@ -1348,20 +1565,29 @@ def run_model_training(config=None, sample_training=False):
         # SHAP analysis for feature importance
         print("\n📊 Computing SHAP feature importance...")
         try:
-            shap_results = trainer.analyze_shap_importance(models, X_test, max_evals=200)
+            shap_results = trainer.analyze_shap_importance(
+                models, X_test, max_evals=200
+            )
 
             # Save SHAP results
             if shap_results:
                 shap_summary = {}
                 for quantile, importance_df in shap_results.items():
-                    shap_summary[f"q_{int(quantile*100):02d}"] = importance_df.to_dict('records')
+                    shap_summary[f"q_{int(quantile*100):02d}"] = importance_df.to_dict(
+                        "records"
+                    )
 
                 shap_path = models_dir / "shap_importance.json"
-                with open(shap_path, 'w') as f:
-                    json.dump({
-                        "timestamp": pd.Timestamp.now().isoformat(),
-                        "shap_analysis": shap_summary
-                    }, f, indent=2, default=str)
+                with open(shap_path, "w") as f:
+                    json.dump(
+                        {
+                            "timestamp": pd.Timestamp.now().isoformat(),
+                            "shap_analysis": shap_summary,
+                        },
+                        f,
+                        indent=2,
+                        default=str,
+                    )
 
                 print(f"✅ SHAP analysis saved to: {shap_path}")
 
@@ -1376,18 +1602,19 @@ def run_model_training(config=None, sample_training=False):
             "competition_targets": {
                 "r2_min": 0.85,
                 "mape_max": 0.30,
-                "coverage_min": 0.85
+                "coverage_min": 0.85,
             },
             "competition_validation": {
                 "r2_passed": eval_metrics.get("median_r2", 0) >= 0.85,
                 "mape_passed": eval_metrics.get("median_mape", 100) < 0.30,
-                "coverage_passed": eval_metrics.get("mean_coverage", 0) >= 85.0
-            }
+                "coverage_passed": eval_metrics.get("mean_coverage", 0) >= 85.0,
+            },
         }
 
         eval_path = pred_dir / "evaluation_metrics.json"
-        with open(eval_path, 'w') as f:
+        with open(eval_path, "w") as f:
             import json
+
             json.dump(eval_data, f, indent=2, default=str)
 
         # Save training metadata
@@ -1399,25 +1626,27 @@ def run_model_training(config=None, sample_training=False):
                 "chunk_size": trainer_config.chunk_size,
                 "max_memory_gb": trainer_config.max_memory_gb,
                 "early_stopping_rounds": trainer_config.early_stopping_rounds,
-                "num_boost_round": trainer_config.num_boost_round
+                "num_boost_round": trainer_config.num_boost_round,
             },
             "data_shapes": {
                 "X_train": X_train.shape,
                 "y_train": y_train.shape,
                 "X_test": X_test.shape,
-                "y_test": y_test.shape
+                "y_test": y_test.shape,
             },
-            "models_saved": [f"xgboost_quantile_q_{int(q*100):02d}.json" for q in models.keys()]
+            "models_saved": [
+                f"xgboost_quantile_q_{int(q*100):02d}.json" for q in models.keys()
+            ],
         }
 
         metadata_path = models_dir / "training_metadata.json"
-        with open(metadata_path, 'w') as f:
+        with open(metadata_path, "w") as f:
             json.dump(training_metadata, f, indent=2, default=str)
 
         # Print comprehensive results
-        print("\n" + "="*60)
+        print("\n" + "=" * 60)
         print("🎯 XGBOOST QUANTILE REGRESSION MODEL PERFORMANCE")
-        print("="*60)
+        print("=" * 60)
 
         print("Key Metrics:")
         print(".4f")
@@ -1426,9 +1655,15 @@ def run_model_training(config=None, sample_training=False):
 
         print("\nCompetition Target Validation:")
         comp_val = eval_data["competition_validation"]
-        print(f"  R² ≥ 0.85: {'✅ PASSED' if comp_val['r2_passed'] else '❌ FAILED'} ({eval_metrics.get('median_r2', 0):.4f})")
-        print(f"  MAPE < 0.30%: {'✅ PASSED' if comp_val['mape_passed'] else '❌ FAILED'} ({eval_metrics.get('median_mape', 100):.4f}%)")
-        print(f"  Coverage ≥ 85%: {'✅ PASSED' if comp_val['coverage_passed'] else '❌ FAILED'} ({eval_metrics.get('mean_coverage', 0):.1f}%)")
+        print(
+            f"  R² ≥ 0.85: {'✅ PASSED' if comp_val['r2_passed'] else '❌ FAILED'} ({eval_metrics.get('median_r2', 0):.4f})"
+        )
+        print(
+            f"  MAPE < 0.30%: {'✅ PASSED' if comp_val['mape_passed'] else '❌ FAILED'} ({eval_metrics.get('median_mape', 100):.4f}%)"
+        )
+        print(
+            f"  Coverage ≥ 85%: {'✅ PASSED' if comp_val['coverage_passed'] else '❌ FAILED'} ({eval_metrics.get('mean_coverage', 0):.1f}%)"
+        )
 
         # Generate training summary report
         trainer._print_evaluation_summary(models)
@@ -1443,8 +1678,10 @@ def run_model_training(config=None, sample_training=False):
     except Exception as e:
         print(f"❌ Model training error: {e}")
         import traceback
+
         traceback.print_exc()
         return False
+
 
 def generate_training_summary_report(metrics, competition_validation):
     """Generate a comprehensive training summary report."""
@@ -1472,8 +1709,8 @@ Generated: {pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S')}
     # Add quantile metrics table
     quantile_metrics = []
     for key, value in metrics.items():
-        if key.endswith('_mae') and key.startswith('q_'):
-            quantile = key.split('_')[1]
+        if key.endswith("_mae") and key.startswith("q_"):
+            quantile = key.split("_")[1]
             mae = value
             rmse = metrics.get(f"q_{quantile}_rmse", 0)
             pinball = metrics.get(f"q_{quantile}_pinball_loss", 0)
@@ -1490,19 +1727,24 @@ Generated: {pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S')}
     report_content += "|--------|----------|----------|--------|\n"
 
     targets = [
-        ("R² Score", ">= 0.85", ".4f", competition_validation.get('r2_passed', False)),
-        ("MAPE", "< 0.30%", ".4f", competition_validation.get('mape_passed', False)),
-        ("Coverage 90%", ">= 85%", ".1f", competition_validation.get('coverage_passed', False))
+        ("R² Score", ">= 0.85", ".4f", competition_validation.get("r2_passed", False)),
+        ("MAPE", "< 0.30%", ".4f", competition_validation.get("mape_passed", False)),
+        (
+            "Coverage 90%",
+            ">= 85%",
+            ".1f",
+            competition_validation.get("coverage_passed", False),
+        ),
     ]
 
     for target_name, required, format_str, passed in targets:
         achieved = "N/A"
         if target_name == "R² Score":
-            achieved = format_str.format(metrics.get('median_r2', 0))
+            achieved = format_str.format(metrics.get("median_r2", 0))
         elif target_name == "MAPE":
-            achieved = format_str.format(metrics.get('median_mape', 0))
+            achieved = format_str.format(metrics.get("median_mape", 0))
         elif target_name == "Coverage 90%":
-            achieved = format_str.format(metrics.get('coverage_90', 0))
+            achieved = format_str.format(metrics.get("coverage_90", 0))
 
         status = "PASSED" if passed else "FAILED"
         report_content += f"| {target_name} | {required} | {achieved} | {status} |\n"
@@ -1534,23 +1776,26 @@ Generated: {pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S')}
 
     # Save report
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(report_path, 'w') as f:
+    with open(report_path, "w") as f:
         f.write(report_content)
 
     print(f"\n📄 Training summary report saved: {report_path}")
+
 
 def show_info():
     """Show dataset information with real validation results"""
     config = get_config()
 
     print("FMCG SALES FORECASTING PIPELINE")
-    print("="*50)
+    print("=" * 50)
     print(f"Environment: {config.pipeline.environment}")
     print(f"Config Version: {config.version}")
     print("-" * 50)
 
     # Load production data using config
-    data_path = Path(config.data_paths.features_dir) / config.data_paths.production_table
+    data_path = (
+        Path(config.data_paths.features_dir) / config.data_paths.production_table
+    )
 
     if Path(data_path).exists():
         df = pd.read_parquet(data_path)
@@ -1567,9 +1812,9 @@ def show_info():
         print(f"  Duplicates: {duplicates}")
         print(f"  Features: {df.shape[1]}")
 
-        if 'units_sold' in df.columns:
-            target_mean = df['units_sold'].mean()
-            target_max = df['units_sold'].max()
+        if "units_sold" in df.columns:
+            target_mean = df["units_sold"].mean()
+            target_max = df["units_sold"].max()
             print(f"  Target mean: {target_mean:.1f}")
             print(f"  Target max: {target_max:.1f}")
 
@@ -1579,15 +1824,37 @@ def show_info():
         # Calculate real metrics from data
         try:
             # Basic data quality metrics
-            data_quality_score = 100.0 if (missing_values == 0 and duplicates == 0) else 95.0
+            data_quality_score = (
+                100.0 if (missing_values == 0 and duplicates == 0) else 95.0
+            )
 
             # Feature completeness check - Improved pattern matching
-            feature_cols = [col for col in df.columns if col not in ['date', 'store_id', 'sku_id', 'units_sold']]
+            feature_cols = [
+                col
+                for col in df.columns
+                if col not in ["date", "store_id", "sku_id", "units_sold"]
+            ]
 
             # Check temporal features - Expanded patterns
-            temporal_patterns = ['lag', 'rolling', 'expanding', 'ewm', 'diff', 'pct_change', 
-                               'trend', 'momentum', 'accel', 'volatility', 'outlier', 'shift']
-            temporal_features = [f for f in feature_cols if any(x in f.lower() for x in temporal_patterns)]
+            temporal_patterns = [
+                "lag",
+                "rolling",
+                "expanding",
+                "ewm",
+                "diff",
+                "pct_change",
+                "trend",
+                "momentum",
+                "accel",
+                "volatility",
+                "outlier",
+                "shift",
+            ]
+            temporal_features = [
+                f
+                for f in feature_cols
+                if any(x in f.lower() for x in temporal_patterns)
+            ]
             # More lenient scoring: 5+ features = 100%, 3-4 = 75%, 1-2 = 50%, 0 = 0%
             if len(temporal_features) >= 5:
                 temporal_score = 100.0
@@ -1599,8 +1866,10 @@ def show_info():
                 temporal_score = 0.0
 
             # Check promotional features - Expanded patterns
-            promo_patterns = ['promo', 'discount', 'price', 'elasticity', 'markdown']
-            promo_features = [f for f in feature_cols if any(x in f.lower() for x in promo_patterns)]
+            promo_patterns = ["promo", "discount", "price", "elasticity", "markdown"]
+            promo_features = [
+                f for f in feature_cols if any(x in f.lower() for x in promo_patterns)
+            ]
             # 3+ features = 100%, 2 = 75%, 1 = 50%, 0 = 0%
             if len(promo_features) >= 3:
                 promo_score = 100.0
@@ -1612,14 +1881,43 @@ def show_info():
                 promo_score = 0.0
 
             # Check sales decomposition - Expanded patterns (calendar/seasonal features)
-            sales_patterns = ['sales', 'trend', 'decomposition', 'seasonal', 'cyclical', 
-                            'day_of_week', 'month', 'week', 'year', 'quarter', 'is_weekend',
-                            'is_weekday', 'is_q1', 'is_q2', 'is_q3', 'is_q4', 'is_summer',
-                            'is_winter', 'is_holiday', 'is_back_to_school', 'is_tax_season',
-                            'is_vn_', 'is_month_start', 'is_month_end', 'is_quarter_start',
-                            'is_quarter_end', 'days_to_month', 'days_to_quarter', 'month_progress',
-                            'quarter_progress', 'day_of_month', 'week_of_year']
-            sales_features = [f for f in feature_cols if any(x in f.lower() for x in sales_patterns)]
+            sales_patterns = [
+                "sales",
+                "trend",
+                "decomposition",
+                "seasonal",
+                "cyclical",
+                "day_of_week",
+                "month",
+                "week",
+                "year",
+                "quarter",
+                "is_weekend",
+                "is_weekday",
+                "is_q1",
+                "is_q2",
+                "is_q3",
+                "is_q4",
+                "is_summer",
+                "is_winter",
+                "is_holiday",
+                "is_back_to_school",
+                "is_tax_season",
+                "is_vn_",
+                "is_month_start",
+                "is_month_end",
+                "is_quarter_start",
+                "is_quarter_end",
+                "days_to_month",
+                "days_to_quarter",
+                "month_progress",
+                "quarter_progress",
+                "day_of_month",
+                "week_of_year",
+            ]
+            sales_features = [
+                f for f in feature_cols if any(x in f.lower() for x in sales_patterns)
+            ]
             # More lenient: 10+ = 100%, 5-9 = 90%, 3-4 = 75%, 1-2 = 50%, 0 = 0%
             if len(sales_features) >= 10:
                 sales_score = 100.0
@@ -1633,8 +1931,10 @@ def show_info():
                 sales_score = 0.0
 
             # Check stock metrics - Expanded patterns
-            stock_patterns = ['stock', 'inventory', 'on_hand', 'reorder', 'safety']
-            stock_features = [f for f in feature_cols if any(x in f.lower() for x in stock_patterns)]
+            stock_patterns = ["stock", "inventory", "on_hand", "reorder", "safety"]
+            stock_features = [
+                f for f in feature_cols if any(x in f.lower() for x in stock_patterns)
+            ]
             # 2+ features = 100%, 1 = 75%, 0 = 0%
             if len(stock_features) >= 2:
                 stock_score = 100.0
@@ -1644,11 +1944,16 @@ def show_info():
                 stock_score = 0.0
 
             # Overall feature completeness
-            feature_completeness = (temporal_score + promo_score + sales_score + stock_score) / 4
+            feature_completeness = (
+                temporal_score + promo_score + sales_score + stock_score
+            ) / 4
 
             # Overall score (weighted)
-            overall_score = (data_quality_score * 0.3 + feature_completeness * 0.4 +
-                           (100 if memory_mb < 500 else 80) * 0.3)
+            overall_score = (
+                data_quality_score * 0.3
+                + feature_completeness * 0.4
+                + (100 if memory_mb < 500 else 80) * 0.3
+            )
 
             # Determine level
             if overall_score >= 95:
@@ -1664,12 +1969,20 @@ def show_info():
             print(f"  Overall Score: {overall_score:.1f}% ({level})")
             print(f"  Data Quality: {data_quality_score:.1f}%")
             print(f"  Feature Completeness: {feature_completeness:.1f}%")
-            print(f"  Memory Usage: {memory_mb:.1f} MB {'(OK)' if memory_mb < 500 else '(HIGH)'}")
+            print(
+                f"  Memory Usage: {memory_mb:.1f} MB {'(OK)' if memory_mb < 500 else '(HIGH)'}"
+            )
 
             print("\nFeature Breakdown:")
-            print(f"  - Temporal Features: {len(temporal_features)} ({temporal_score:.1f}%)")
-            print(f"  - Promotional Features: {len(promo_features)} ({promo_score:.1f}%)")
-            print(f"  - Sales Decomposition: {len(sales_features)} ({sales_score:.1f}%)")
+            print(
+                f"  - Temporal Features: {len(temporal_features)} ({temporal_score:.1f}%)"
+            )
+            print(
+                f"  - Promotional Features: {len(promo_features)} ({promo_score:.1f}%)"
+            )
+            print(
+                f"  - Sales Decomposition: {len(sales_features)} ({sales_score:.1f}%)"
+            )
             print(f"  - Stock Metrics: {len(stock_features)} ({stock_score:.1f}%)")
 
             status = "PRODUCTION READY" if overall_score >= 90 else "NEEDS IMPROVEMENT"
@@ -1697,7 +2010,7 @@ def show_info():
 def run_validation():
     """Run comprehensive validation"""
     print("RUNNING COMPREHENSIVE VALIDATION")
-    print("="*50)
+    print("=" * 50)
 
     try:
         validation_module = _import_src_module(
@@ -1726,36 +2039,59 @@ def run_validation():
         print(f"Validation module not available: {e}")
         print("Tip: run from project root so `src/` is discoverable.")
 
+
 def main():
     """Main pipeline function with centralized configuration"""
 
     # Parse arguments first to handle config loading
     import argparse
+
     parser = argparse.ArgumentParser(description="FMCG Sales Forecasting Pipeline")
-    parser.add_argument('mode', nargs='?', default='info',
-                       choices=['full', 'info', 'validate', 'config'],
-                       help='Pipeline mode')
-    parser.add_argument('--config', choices=['production', 'development'],
-                       help='Load specific configuration')
-    parser.add_argument('--force', '-f', action='store_true',
-                       help='Force re-run all steps (ignore cache)')
-    parser.add_argument('--skip-training', action='store_true',
-                       help='Skip model training step (run data pipeline only)')
-    parser.add_argument('--sample-training', action='store_true',
-                       help='Use sample data for model training instead of full dataset')
-    parser.add_argument('--skip-neo4j', action='store_true',
-                       help='Skip Neo4j graph database loading')
-    parser.add_argument('--skip-business-optimization', action='store_true',
-                       help='Skip business optimization and insights generation')
+    parser.add_argument(
+        "mode",
+        nargs="?",
+        default="info",
+        choices=["full", "info", "validate", "config"],
+        help="Pipeline mode",
+    )
+    parser.add_argument(
+        "--config",
+        choices=["production", "development"],
+        help="Load specific configuration",
+    )
+    parser.add_argument(
+        "--force",
+        "-f",
+        action="store_true",
+        help="Force re-run all steps (ignore cache)",
+    )
+    parser.add_argument(
+        "--skip-training",
+        action="store_true",
+        help="Skip model training step (run data pipeline only)",
+    )
+    parser.add_argument(
+        "--sample-training",
+        action="store_true",
+        help="Use sample data for model training instead of full dataset",
+    )
+    parser.add_argument(
+        "--skip-neo4j", action="store_true", help="Skip Neo4j graph database loading"
+    )
+    parser.add_argument(
+        "--skip-business-optimization",
+        action="store_true",
+        help="Skip business optimization and insights generation",
+    )
 
     # Parse known args first to handle config
     args, unknown = parser.parse_known_args()
 
     # Load configuration based on --config flag
-    if args.config == 'production':
+    if args.config == "production":
         config = load_production_config()
         print("Using PRODUCTION configuration")
-    elif args.config == 'development':
+    elif args.config == "development":
         config = load_development_config()
         print("Using DEVELOPMENT configuration")
     else:
@@ -1768,17 +2104,26 @@ def main():
     print("-" * 50)
 
     # Handle different modes
-    if args.mode == 'full':
-        success = run_full_pipeline(args.force, config, args.skip_training, args.sample_training, args.skip_neo4j, args.skip_business_optimization)
+    if args.mode == "full":
+        success = run_full_pipeline(
+            args.force,
+            config,
+            args.skip_training,
+            args.sample_training,
+            args.skip_neo4j,
+            args.skip_business_optimization,
+        )
         sys.exit(0 if success else 1)
-    elif args.mode == 'validate':
+    elif args.mode == "validate":
         run_validation()
-    elif args.mode == 'info':
+    elif args.mode == "info":
         show_info()
-    elif args.mode == 'config':
+    elif args.mode == "config":
         show_config_info(config)
     else:
-        print("Usage: python pipeline.py [full|info|validate|config] [--config CONFIG] [--force] [--skip-training] [--sample-training]")
+        print(
+            "Usage: python pipeline.py [full|info|validate|config] [--config CONFIG] [--force] [--skip-training] [--sample-training]"
+        )
         print("  full: Run complete pipeline with ETL & Neo4j integration")
         print("  info: Show dataset information")
         print("  validate: Run comprehensive validation")
@@ -1786,11 +2131,17 @@ def main():
         print("  --config production|development: Load specific configuration")
         print("  --force, -f: Force re-run all steps (ignore cache)")
         print("  --skip-training: Skip model training step (data pipeline only)")
-        print("  --sample-training: Use sample data for model training instead of full dataset")
+        print(
+            "  --sample-training: Use sample data for model training instead of full dataset"
+        )
         print("  --skip-neo4j: Skip Neo4j graph database loading")
-        print("  --skip-business-optimization: Skip business optimization and insights generation")
+        print(
+            "  --skip-business-optimization: Skip business optimization and insights generation"
+        )
         print()
-        print("WORKFLOW: CSV → Parquet → Clean → Features → Memory → ETL → Neo4j → Validate → Train")
+        print(
+            "WORKFLOW: CSV → Parquet → Clean → Features → Memory → ETL → Neo4j → Validate → Train"
+        )
         print("ETL & Neo4j integration can be enabled/disabled in pipeline config")
 
 
@@ -1808,7 +2159,9 @@ def show_config_info(config=None):
 
     print(f"\nPIPELINE SETTINGS:")
     print(f"  Caching: {'Enabled' if config.pipeline.enable_caching else 'Disabled'}")
-    print(f"  Verbose Logging: {'Enabled' if config.pipeline.verbose_logging else 'Disabled'}")
+    print(
+        f"  Verbose Logging: {'Enabled' if config.pipeline.verbose_logging else 'Disabled'}"
+    )
     print(f"  Max Memory: {config.pipeline.max_memory_gb} GB")
     print(f"  Parallel Jobs: {config.pipeline.n_jobs}")
 
@@ -1832,9 +2185,12 @@ def show_config_info(config=None):
 
     print(f"\n💾 DATABASE CONNECTIONS:")
     print(f"  Neo4j: {config.database.neo4j_uri}")
-    print(f"  PostgreSQL: {config.database.postgres_host}:{config.database.postgres_port}")
+    print(
+        f"  PostgreSQL: {config.database.postgres_host}:{config.database.postgres_port}"
+    )
 
     print("\nConfiguration loaded successfully!")
+
 
 if __name__ == "__main__":
     main()

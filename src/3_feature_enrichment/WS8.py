@@ -278,7 +278,7 @@ class SelectionWorkstream(BaseWorkstream):
                         self._log(f" Confirmed data leakage: {col} (corr={corr:.3f})")
                     else:
                         self._log(f" Keeping expanding feature: {col} (corr={corr:.3f})")
-                except:
+                except Exception:
                     pass
 
             if leaky_features:
@@ -626,7 +626,7 @@ class SelectionWorkstream(BaseWorkstream):
             try:
                 corr = abs(df_clean[col].corr(df['units_sold']))
                 correlations[col] = corr
-            except:
+            except Exception:
                 correlations[col] = 0.0
 
         # Keep top 100 by correlation + all above 0.03

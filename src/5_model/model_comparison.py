@@ -9,11 +9,11 @@ import numpy as np
 from pathlib import Path
 import time
 from datetime import datetime
-    import sys
-    import os
+import sys
+import os
 
 # Add src to path
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 
 from src.config import load_production_config
 from src.utils.temporal_split import create_temporal_train_test_split
@@ -39,17 +39,17 @@ def run_model_comparison():
         raise FileNotFoundError(f"Sample data not found: {sample_path}")
 
     print(f"Loading sample data: {sample_path}")
-        df = pd.read_parquet(sample_path)
+    df = pd.read_parquet(sample_path)
     print(f"Sample data: {df.shape[0]:,} rows × {df.shape[1]} columns")
 
     # Prepare features and target
-        target_col = 'units_sold'
+    target_col = 'units_sold'
     identifier_cols = ['date', 'store_id', 'sku_id', 'category_name']
 
     # Separate features and target
     feature_cols = [col for col in df.columns if col not in identifier_cols + [target_col]]
     X = df[feature_cols]
-        y = df[target_col]
+    y = df[target_col]
 
     print(f"Features: {len(feature_cols)} columns")
     print(f"Target: {target_col}")
