@@ -8,14 +8,14 @@
 
 ---
 ## DATA PIPELINE
-![Main Data Pipeline](C:/Users/PC/.gemini/antigravity/brain/152dfd4a-83db-40c9-b7d5-65865f7acf50/main_data_pipeline_1767108089737.png)
+![Main Data Pipeline](docs/images/main_data_pipeline.png)
 
 
 
 
 
 ## ✨ Key Features
-![Modular Business Pipeline](C:/Users/PC/.gemini/antigravity/brain/152dfd4a-83db-40c9-b7d5-65865f7acf50/modular_business_pipeline_1767108119046.png)
+![Modular Business Pipeline](docs/images/modular_business_pipeline.png)
 ### 📊 Demand Forecasting
 - **XGBoost Quantile Regression** with 7 quantiles (Q02-Q98)
 - **Multi-step Forecasting**: Predict 1-30 days ahead
