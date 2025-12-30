@@ -90,7 +90,7 @@ class QuantilePredictor:
                     pred = np.maximum(pred, 0)  # Ensure non-negative
                     
                 predictions[f'q_{int(quantile*100):02d}'] = pred
-                self.logger.info(f"✓ Generated predictions for quantile {quantile:.2f}")
+                self.logger.info(f"[OK] Generated predictions for quantile {quantile:.2f}")
             except Exception as e:
                 self.logger.error(f"Prediction failed for quantile {quantile}: {e}")
                 continue
@@ -110,7 +110,7 @@ class QuantilePredictor:
         # Ensure quantile ordering (Q02 < Q05 < ... < Q98)
         pred_df = self._enforce_quantile_ordering(pred_df)
         
-        self.logger.info(f"✓ Generated {len(predictions)} quantile predictions")
+        self.logger.info(f"[OK] Generated {len(predictions)} quantile predictions")
         return pred_df
     
     def _encode_categorical_features(self, df: pd.DataFrame) -> pd.DataFrame:

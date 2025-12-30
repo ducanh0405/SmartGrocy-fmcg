@@ -193,4 +193,4 @@ class InventoryOptimizer:
         with open(output_file, 'w') as f:
             json.dump(recommendations, f, indent=2)
         
-        self.logger.info(f"✓ Saved inventory recommendations to {output_file}")
+        self.logger.info(f"[OK] Saved inventory recommendations to {output_file}")

@@ -90,7 +90,7 @@ class ForecastFormatter:
             "metadata": forecast_metadata
         }
         
-        self.logger.info(f"✓ Formatted {len(forecast_records)} forecasts")
+        self.logger.info(f"[OK] Formatted {len(forecast_records)} forecasts")
         return output
     
     def save_forecasts(self, forecasts: Dict, output_path: str) -> None:
@@ -107,7 +107,7 @@ class ForecastFormatter:
         with open(output_file, 'w') as f:
             json.dump(forecasts, f, indent=2)
         
-        self.logger.info(f"✓ Saved forecasts to {output_file}")
+        self.logger.info(f"[OK] Saved forecasts to {output_file}")
     
     def get_summary_statistics(self, predictions: pd.DataFrame) -> Dict:
         """

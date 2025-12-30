@@ -124,7 +124,7 @@ class RFMAnalyzer:
         # Rank customers (handle NaN in rfm_score)
         rfm['rank'] = rfm['rfm_score'].fillna(0).rank(method='dense', ascending=False).astype(int)
         
-        self.logger.info(f"✓ RFM Analysis complete for {len(rfm)} customers")
+        self.logger.info(f"[OK] RFM Analysis complete for {len(rfm)} customers")
         
         return rfm.sort_values('rfm_score', ascending=False)
     
@@ -243,7 +243,7 @@ class RFMAnalyzer:
                 '⭐ Build relationship gradually'
             ],
             'Need Attention': [
-                '⚠️ Re-engagement campaign',
+                '[WARNING] Re-engagement campaign',
                 '💰 Special discount (15-20%)',
                 '📱 Multi-channel outreach',
                 '🎁 Surprise gift with purchase',

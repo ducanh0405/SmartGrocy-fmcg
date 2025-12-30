@@ -103,7 +103,7 @@ class MarketBasketAnalyzer:
             'recommendations': recommendations
         }
         
-        self.logger.info(f"✓ Found {len(rules)} association rules")
+        self.logger.info(f"[OK] Found {len(rules)} association rules")
         
         return results
     

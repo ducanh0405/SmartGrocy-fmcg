@@ -77,7 +77,7 @@ class DemandForecaster:
         # Initialize predictor
         self.predictor = QuantilePredictor(self.models, self.logger)
         
-        self.logger.info("✓ Demand forecaster initialized successfully")
+        self.logger.info("[OK] Demand forecaster initialized successfully")
     
     def generate_forecasts(
         self,

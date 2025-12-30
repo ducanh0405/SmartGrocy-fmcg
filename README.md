@@ -192,7 +192,7 @@ datastorm/
 | Metric | Target | Achieved |
 |--------|--------|----------|
 | R² Score | ≥ 0.85 | **0.8587** ✅ |
-| SMAPE | < 35% | **33.59%** ✅ |
+| SMAPE | < 35% | **30.59%** ✅ |
 | Coverage | ≥ 85% | **90.9%** ✅ |
 
 ### Business Impact

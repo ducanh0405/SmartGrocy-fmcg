@@ -95,7 +95,7 @@ class ABCAnalyzer:
         # Summary statistics
         summary = self._generate_summary(result_df, total_value)
         
-        self.logger.info(f"✓ ABC Analysis complete:")
+        self.logger.info(f"[OK] ABC Analysis complete:")
         self.logger.info(f"  Class A: {summary['class_a']['count']} SKUs ({summary['class_a']['value_pct']:.1f}% of value)")
         self.logger.info(f"  Class B: {summary['class_b']['count']} SKUs ({summary['class_b']['value_pct']:.1f}% of value)")
         self.logger.info(f"  Class C: {summary['class_c']['count']} SKUs ({summary['class_c']['value_pct']:.1f}% of value)")
@@ -313,7 +313,7 @@ class EOQOptimizer:
         
         result_df = pd.DataFrame(results)
         
-        self.logger.info(f"✓ EOQ calculated for {len(result_df)} SKUs")
+        self.logger.info(f"[OK] EOQ calculated for {len(result_df)} SKUs")
         self.logger.info(f"  Total annual inventory cost: {result_df['total_annual_cost'].sum():,.0f} VND")
         
         return result_df

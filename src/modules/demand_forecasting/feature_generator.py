@@ -81,7 +81,7 @@ class TemporalFeatureGenerator:
             features_list.append(features)
         
         future_df = pd.DataFrame(features_list)
-        self.logger.info(f"✓ Generated {len(future_df)} rows with {len(future_df.columns)} features")
+        self.logger.info(f"[OK] Generated {len(future_df)} rows with {len(future_df.columns)} features")
         
         return future_df
     

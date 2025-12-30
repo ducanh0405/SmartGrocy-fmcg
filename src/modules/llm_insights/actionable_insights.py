@@ -114,7 +114,7 @@ class ActionableInsightsGenerator:
         # Generate executive summary
         insights['executive_summary'] = self._generate_executive_summary(all_insights, forecasts, inventory)
         
-        self.logger.info(f"✓ Generated {len(all_insights)} actionable insights")
+        self.logger.info(f"[OK] Generated {len(all_insights)} actionable insights")
         
         return insights
     

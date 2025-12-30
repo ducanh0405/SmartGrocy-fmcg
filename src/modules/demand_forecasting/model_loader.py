@@ -54,7 +54,7 @@ class ModelLoader:
                 model = xgb.Booster()
                 model.load_model(str(model_path))
                 self.models[quantile] = model
-                self.logger.info(f"✓ Loaded quantile {quantile:.2f} from {model_path.name}")
+                self.logger.info(f"[OK] Loaded quantile {quantile:.2f} from {model_path.name}")
             except Exception as e:
                 self.logger.error(f"Failed to load model for quantile {quantile}: {e}")
                 
@@ -80,7 +80,7 @@ class ModelLoader:
         try:
             with open(metadata_path, 'r') as f:
                 self.metadata = json.load(f)
-            self.logger.info("✓ Loaded training metadata")
+            self.logger.info("[OK] Loaded training metadata")
             return self.metadata
         except Exception as e:
             self.logger.error(f"Failed to load metadata: {e}")

@@ -71,7 +71,7 @@ class ProductRecommender:
         # Calculate item-item similarity
         self._calculate_item_similarity()
         
-        self.logger.info("✓ Model trained successfully")
+        self.logger.info("[OK] Model trained successfully")
     
     def _build_user_item_matrix(
         self,
@@ -338,7 +338,7 @@ class HybridRecommender:
         # Calculate popularity scores
         self._calculate_popularity(transactions_df, item_col)
         
-        self.logger.info("✓ Hybrid model trained")
+        self.logger.info("[OK] Hybrid model trained")
     
     def _calculate_popularity(self, df: pd.DataFrame, item_col: str):
         """Calculate item popularity scores."""

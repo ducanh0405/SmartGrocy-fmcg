@@ -56,7 +56,7 @@ class GeminiClient:
             try:
                 genai.configure(api_key=self.api_key)
                 self.model = genai.GenerativeModel(model_name)
-                self.logger.info(f"✓ Initialized Gemini model: {model_name}")
+                self.logger.info(f"[OK] Initialized Gemini model: {model_name}")
             except Exception as e:
                 self.logger.error(f"Failed to initialize Gemini: {e}")
                 self.mock_mode = True

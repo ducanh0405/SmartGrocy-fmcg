@@ -95,7 +95,7 @@ class InsightGenerator:
         # Generate insights
         try:
             raw_insights = self.gemini_client.generate(prompt)
-            self.logger.info("✓ LLM insights generated successfully")
+            self.logger.info("[OK] LLM insights generated successfully")
         except Exception as e:
             self.logger.error(f"Failed to generate insights: {e}")
             raw_insights = "Failed to generate insights. Please check API configuration."
@@ -245,4 +245,4 @@ class InsightGenerator:
         with open(output_file, 'w', encoding='utf-8') as f:
             json.dump(insights, f, indent=2, ensure_ascii=False)
         
-        self.logger.info(f"✓ Saved insights to {output_file}")
+        self.logger.info(f"[OK] Saved insights to {output_file}")

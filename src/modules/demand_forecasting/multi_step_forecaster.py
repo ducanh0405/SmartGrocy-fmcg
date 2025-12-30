@@ -77,7 +77,7 @@ class MultiStepForecaster:
                 logger=self.logger
             )
             
-            self.logger.info("✓ Multi-step forecaster initialized successfully")
+            self.logger.info("[OK] Multi-step forecaster initialized successfully")
             return True
             
         except Exception as e:
@@ -204,7 +204,7 @@ class MultiStepForecaster:
             }
         }
         
-        self.logger.info(f"✓ Generated {len(forecasts)} forecasts")
+        self.logger.info(f"[OK] Generated {len(forecasts)} forecasts")
         return result
     
     def forecast_batch(
@@ -252,7 +252,7 @@ class MultiStepForecaster:
             with open(output_file, 'w') as f:
                 json.dump(results, f, indent=2)
             
-            self.logger.info(f"✓ Saved batch forecasts to {output_path}")
+            self.logger.info(f"[OK] Saved batch forecasts to {output_path}")
         
         return results
     
