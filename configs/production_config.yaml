@@ -70,10 +70,10 @@ features:
   include_seasonal_features: true
   promo_history_days: 60  # Reduced for speed
   price_elasticity_bins: 3  # Reduced for speed
-  correlation_threshold: 0.03  # More lenient for speed
-  variance_threshold: 0.005  # More lenient for speed
-  max_features: 120  # Optimized for 12 cores
-  min_feature_validity: 0.5  # More lenient for speed
+  correlation_threshold: 0.01  # REDUCED from 0.03 for more features
+  variance_threshold: 0.001  # REDUCED from 0.005 for more features
+  max_features: 200  # INCREASED from 120 for more predictive power
+  min_feature_validity: 0.4  # REDUCED from 0.5 for more features
   remove_constant_features: true
   remove_highly_correlated: true
   parallel_feature_engineering: true  # Enable parallel feature creation
@@ -92,18 +92,18 @@ model:
   rf_n_jobs: 12  # Maximum parallelization
   rf_bootstrap: true
   rf_oob_score: true
-  xgb_n_estimators: 1000  # High capacity for complex learning
-  xgb_max_depth: 10  # Deeper trees with 20GB RAM
-  xgb_learning_rate: 0.05  # Slower learning for better convergence
-  xgb_subsample: 0.8  # Regularization
-  xgb_colsample_bytree: 0.8  # Feature sampling
-  xgb_min_child_weight: 1  # Minimum leaf weight
-  xgb_gamma: 0.1  # Minimum loss reduction
-  xgb_reg_alpha: 0.1  # L1 regularization
-  xgb_reg_lambda: 1.0  # L2 regularization
+  xgb_n_estimators: 3000  # INCREASED from 1000 for competition targets
+  xgb_max_depth: 18  # INCREASED from 10 for more expressive power
+  xgb_learning_rate: 0.015  # REDUCED from 0.05 for better convergence
+  xgb_subsample: 0.85  # Slight increase
+  xgb_colsample_bytree: 0.85  # Slight increase
+  xgb_min_child_weight: 2  # Reduced for finer patterns
+  xgb_gamma: 0.01  # Reduced for less regularization
+  xgb_reg_alpha: 0.02  # Reduced L1
+  xgb_reg_lambda: 0.3  # Reduced L2
   xgb_n_jobs: 12  # Maximum parallelization
   xgb_tree_method: hist  # Fast histogram-based algorithm
-  xgb_max_bin: 256  # Optimized binning for speed
+  xgb_max_bin: 768  # INCREASED from 256 for finer splits
   xgb_grow_policy: depthwise  # Depth-first growth
   lgb_n_estimators: 800  # High capacity
   lgb_max_depth: 12  # Optimized depth

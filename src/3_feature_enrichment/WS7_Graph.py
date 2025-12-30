@@ -146,7 +146,11 @@ class WS7GraphAnalytics(BaseWorkstream):
         """Create cross-sell opportunity features."""
         self._log("Creating cross-sell features...")
 
-        cross_sell_df = self.graph_features_data['cross_sell']
+        cross_sell_df = self.graph_features_data['cross_sell'].copy()
+
+        # Normalize sku_id data types to string for consistent merging
+        df['sku_id'] = df['sku_id'].astype(str)
+        cross_sell_df['product1_sku'] = cross_sell_df['product1_sku'].astype(str)
 
         # Aggregate cross-sell strength by product
         product_cross_sell = (
@@ -177,7 +181,11 @@ class WS7GraphAnalytics(BaseWorkstream):
         """Create store similarity and clustering features."""
         self._log("Creating store similarity features...")
 
-        store_sim_df = self.graph_features_data['store_similarity']
+        store_sim_df = self.graph_features_data['store_similarity'].copy()
+
+        # Normalize store_id data types to string for consistent merging
+        df['store_id'] = df['store_id'].astype(str)
+        store_sim_df['store1_id'] = store_sim_df['store1_id'].astype(str)
 
         # Aggregate similarity metrics by store
         store_similarity_agg = (

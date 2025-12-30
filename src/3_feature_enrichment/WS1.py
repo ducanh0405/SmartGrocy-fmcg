@@ -253,11 +253,45 @@ class TemporalWorkstream(BaseWorkstream):
         df['is_vn_tet_shopping_season'] = df['month'].isin([12, 1]).astype(int)
         df['is_vn_mid_autumn_season'] = df['month'].isin([8, 9]).astype(int)
 
+        # SPECIFIC VIETNAM HOLIDAYS (approximate dates, Tet varies each year)
+        # Tet period (Lunar New Year): typically late Jan to early Feb
+        df['is_tet_holiday'] = ((df['month'] == 1) & (df['day_of_month'] >= 20) | 
+                               (df['month'] == 2) & (df['day_of_month'] <= 10)).astype(int)
+        
+        # Vietnam Independence Day: Sep 2
+        df['is_independence_day'] = ((df['month'] == 9) & (df['day_of_month'].isin([1, 2, 3]))).astype(int)
+        
+        # Reunification Day: Apr 30 + Labor Day: May 1
+        df['is_reunification_labor'] = ((df['month'] == 4) & (df['day_of_month'] >= 29) | 
+                                        (df['month'] == 5) & (df['day_of_month'] <= 2)).astype(int)
+        
+        # Women's Day: Mar 8 and Oct 20
+        df['is_womens_day'] = ((df['month'] == 3) & (df['day_of_month'].isin([7, 8, 9])) | 
+                               (df['month'] == 10) & (df['day_of_month'].isin([19, 20, 21]))).astype(int)
+        
+        # Children's Day: Jun 1
+        df['is_childrens_day'] = ((df['month'] == 6) & (df['day_of_month'].isin([1, 2]))).astype(int)
+        
+        # Is any major holiday (combined)
+        df['is_major_holiday'] = (df['is_tet_holiday'] | df['is_independence_day'] | 
+                                  df['is_reunification_labor']).astype(int)
+        
+        # Days to/from nearest major holiday (approximate)
+        df['is_pre_holiday_week'] = 0
+        for holiday_cond in [
+            (df['month'] == 1) & (df['day_of_month'] >= 13) & (df['day_of_month'] <= 19),  # Before Tet
+            (df['month'] == 4) & (df['day_of_month'] >= 22) & (df['day_of_month'] <= 28),  # Before 30/4
+            (df['month'] == 8) & (df['day_of_month'] >= 26),  # Before 2/9
+        ]:
+            df.loc[holiday_cond, 'is_pre_holiday_week'] = 1
+
         seasonal_features = [
             'is_q1', 'is_q2', 'is_q3', 'is_q4', 'is_holiday_season',
             'is_back_to_school', 'is_summer', 'is_winter', 'is_tax_season',
             'is_vn_rainy_season', 'is_vn_dry_season', 'is_vn_school_season',
-            'is_vn_school_start_week', 'is_vn_tet_shopping_season', 'is_vn_mid_autumn_season'
+            'is_vn_school_start_week', 'is_vn_tet_shopping_season', 'is_vn_mid_autumn_season',
+            'is_tet_holiday', 'is_independence_day', 'is_reunification_labor',
+            'is_womens_day', 'is_childrens_day', 'is_major_holiday', 'is_pre_holiday_week'
         ]
 
         self.created_features.extend(seasonal_features)

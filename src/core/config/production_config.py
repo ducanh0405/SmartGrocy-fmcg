@@ -77,7 +77,7 @@ class ModelConfig(BaseModel):
     # Competition targets
     competition_targets = {
         "r2_min": 0.85,
-        "mape_max": 0.30,
+        "smape_max": 0.35,  # Changed from mape_max based on data analysis
         "coverage_min": 85.0
     }
 

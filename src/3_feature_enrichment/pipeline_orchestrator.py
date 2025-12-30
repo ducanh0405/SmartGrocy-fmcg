@@ -29,6 +29,7 @@ from typing import Dict, List, Any, Optional, Tuple
 from datetime import datetime
 import time
 import json
+import gc
 import warnings
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -58,17 +59,25 @@ except ImportError:
         print(f"Warning: WS1 not available: {e}")
         workstream_modules['WS1'] = None
 
-# WS7 (Graph Features) - DISABLED due to data type mismatch issues
-# TODO: Fix sku_id data type consistency before re-enabling
-workstream_modules['WS7'] = None
+try:
+    from .WS7_Graph import WS7GraphAnalytics
+    workstream_modules['WS7'] = WS7GraphAnalytics
+except ImportError:
+    try:
+        import WS7_Graph
+        workstream_modules['WS7'] = WS7_Graph.WS7GraphAnalytics
+    except ImportError as e:
+        # WS7 is optional - only runs if graph features exist
+        print(f"Note: WS7 not available (optional): {e}")
+        workstream_modules['WS7'] = None
 
 try:
-    from .WS6 import WS8AdvancedFeatures
+    from .WS8_advanced_features import WS8AdvancedFeatures
     workstream_modules['WS8'] = WS8AdvancedFeatures
 except ImportError:
     try:
-        import WS6
-        workstream_modules['WS8'] = WS6.WS8AdvancedFeatures
+        import WS8_advanced_features
+        workstream_modules['WS8'] = WS8_advanced_features.WS8AdvancedFeatures
     except ImportError as e:
         print(f"Warning: WS8 not available - skipping advanced features: {e}")
         workstream_modules['WS8'] = None
@@ -118,12 +127,12 @@ except ImportError:
         workstream_modules['WS5'] = None
 
 try:
-    from .WS8 import SelectionWorkstream as WS8FeatureSelection
+    from .WS6_selection import SelectionWorkstream as WS8FeatureSelection
     workstream_modules['WS6'] = WS8FeatureSelection
 except ImportError:
     try:
-        import WS8
-        workstream_modules['WS6'] = WS8.SelectionWorkstream
+        import WS6_selection
+        workstream_modules['WS6'] = WS6_selection.SelectionWorkstream
     except ImportError as e:
         print(f"Warning: WS6 not available: {e}")
         workstream_modules['WS6'] = None
@@ -403,6 +412,9 @@ class FeatureEngineeringPipeline:
         total_parallel_time = time.time() - start_time
         self.logger.info(f" Parallel execution completed in {total_parallel_time:.2f}s")
 
+        # Force garbage collection to free memory after parallel execution
+        gc.collect()
+
         # Process results and merge
         final_df = df.copy()
         total_features_created = 0
@@ -574,6 +586,12 @@ class FeatureEngineeringPipeline:
 
         self.execution_summary['final_dataset_shape'] = df.shape
         self.execution_summary['features_created'] = df.shape[1] - initial_feature_count
+        
+        # Count actual selected features (excluding ID columns)
+        id_columns = ['date', 'store_id', 'sku_id', 'category', 'brand', 'subcategory', 'supplier_id']
+        self.execution_summary['features_selected'] = len([
+            col for col in df.columns if col not in id_columns and col != 'units_sold'
+        ])
 
         # Save final results - ensure directory exists
         final_output = self.config['output_dir'] / "final_selected_features.parquet"
@@ -641,16 +659,19 @@ class FeatureEngineeringPipeline:
         if stage1_workstreams:
             self.logger.info(" Stage 1: Sequential Execution (Foundation)")
             current_df = self._execute_sequential_workstreams(stage1_workstreams, current_df)
+            gc.collect()  # Free memory after Stage 1
 
         # Stage 2: Parallel execution (WS2, WS3, WS4, WS5)
         if stage2_workstreams:
             self.logger.info(" Stage 2: Parallel Execution (4 workstreams)")
             current_df = self._execute_parallel_stage(stage2_workstreams, current_df)
+            gc.collect()  # Free memory after Stage 2
 
         # Stage 3: Sequential execution (WS6 Feature Selection)
         if stage3_workstreams:
             self.logger.info(" Stage 3: Sequential Execution (Final Selection)")
             current_df = self._execute_sequential_workstreams(stage3_workstreams, current_df)
+            gc.collect()  # Free memory after Stage 3
 
         return current_df
 

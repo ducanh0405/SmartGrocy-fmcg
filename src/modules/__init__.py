@@ -1,26 +1,31 @@
 """
-Business Logic Modules for FMCG Demand Forecasting
-==================================================
+Business Logic Modules for FMCG Business Intelligence Platform
+===============================================================
 
-This package contains specialized optimization modules that transform raw
-machine learning predictions into actionable business insights.
+This package contains specialized business analytics modules.
 
-Modules:
-- demand_optimizer: Optimizes forecasts based on business constraints
-- inventory_manager: Calculates optimal inventory levels and risks
-- metrics_validator: Validates forecast accuracy and business KPIs
+Submodules:
+- demand_forecasting: Multi-step forecasting with quantile predictions
+- inventory_management: ABC Analysis + EOQ Optimization
+- dynamic_pricing: Price optimization strategies
+- llm_insights: AI-powered actionable insights
+- market_basket: Product affinity analysis
+- recommendations: Collaborative filtering
+- customer_segmentation: RFM Analysis + CLV
 
 All modules follow the project's coding standards with type hints,
 comprehensive docstrings, and unit test coverage.
 """
 
-from .demand_optimizer import DemandOptimizer
-from .inventory_manager import InventoryManager, InventoryMetrics
-from .metrics_validator import MetricsValidator
+# Note: Submodules are imported directly when needed
+# Example: from src.modules.demand_forecasting.forecaster import DemandForecaster
 
 __all__ = [
-    'DemandOptimizer',
-    'InventoryManager',
-    'InventoryMetrics',
-    'MetricsValidator'
+    'demand_forecasting',
+    'inventory_management',
+    'dynamic_pricing',
+    'llm_insights',
+    'market_basket',
+    'recommendations',
+    'customer_segmentation'
 ]

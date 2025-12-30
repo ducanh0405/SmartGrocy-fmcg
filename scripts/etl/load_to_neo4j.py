@@ -117,6 +117,12 @@ class FMCGNeo4jLoader:
                 logger.error("❌ Failed to load transactions")
                 return False
 
+            # Step 4.5: Load Temporal Dynamics (NEW)
+            logger.info("⏰ Step 4.5: Loading temporal dynamics (Weekly Sales)...")
+            success = self._load_temporal_sales(df)
+            if not success:
+               logger.warning("⚠️ Failed to load temporal sales (continuing anyway)")
+
             # Step 5: Create relationships
             logger.info("🔗 Step 5: Creating product and store relationships...")
             success = self._create_relationships()
@@ -124,11 +130,12 @@ class FMCGNeo4jLoader:
                 logger.error("❌ Failed to create relationships")
                 return False
 
+            self.stats['end_time'] = time.time()
+            
             # Step 6: Validate and report
             logger.info("✅ Step 6: Validating data load...")
             self._validate_and_report()
-
-            self.stats['end_time'] = time.time()
+            
             logger.info("🎉 ETL Pipeline completed successfully!")
 
             return True
@@ -269,6 +276,11 @@ class FMCGNeo4jLoader:
             products_loaded = self.neo4j.load_products(products_df, batch_size=self.batch_size)
             self.stats['products_loaded'] = products_loaded
             logger.info(f"   ✅ Loaded {products_loaded} products")
+            
+            # Load categories
+            logger.info("   📂 Loading categories...")
+            categories_loaded = self.neo4j.load_categories(products_df)
+            logger.info(f"   ✅ Loaded {categories_loaded} categories")
 
             # Extract unique stores
             stores_df = df[['store_id']].drop_duplicates()
@@ -293,6 +305,27 @@ class FMCGNeo4jLoader:
             stores_loaded = self.neo4j.load_stores(stores_df)
             self.stats['stores_loaded'] = stores_loaded
             logger.info(f"   ✅ Loaded {stores_loaded} stores")
+            
+            # Load cities
+            logger.info("   🏙️ Loading cities...")
+            cities_loaded = self.neo4j.load_cities(stores_df)
+            logger.info(f"   ✅ Loaded {cities_loaded} cities")
+            
+            # Create Time Structure (NEW)
+            if not df.empty:
+                min_date = df['date'].min()
+                max_date = df['date'].max()
+                logger.info(f"   ⏳ Creating time periods from {min_date.date()} to {max_date.date()}")
+                
+                # Initialize temporal schema
+                self.neo4j.create_time_schema()
+                
+                # Create periods
+                periods_created = self.neo4j.create_time_periods(
+                    str(min_date.date()), 
+                    str(max_date.date())
+                )
+                logger.info(f"   ✅ Created {periods_created} time periods")
 
             return True
 
@@ -302,7 +335,8 @@ class FMCGNeo4jLoader:
 
     def _load_transactions(self, df: pd.DataFrame) -> bool:
         """
-        Load sales transactions with relationships.
+        Load aggregated STOCKS relationships (Knowledge Graph approach).
+        Instead of loading 1M+ individual transactions, aggregates into Store-Product pairs.
 
         Args:
             df: Prepared DataFrame
@@ -315,32 +349,27 @@ class FMCGNeo4jLoader:
             transactions_df = df.copy()
 
             # Ensure product_id column exists for relationship matching
-            transactions_df['product_id'] = transactions_df['sku_id']
-
-            # Add transaction metadata
-            transactions_df['year'] = transactions_df['date'].dt.year
-            transactions_df['month'] = transactions_df['date'].dt.month
-            transactions_df['day'] = transactions_df['date'].dt.day
-            transactions_df['day_of_week'] = transactions_df['date'].dt.dayofweek
+            if 'product_id' not in transactions_df.columns:
+                transactions_df['product_id'] = transactions_df['sku_id']
 
             # Add optional fields with defaults
             if 'discount_pct' not in transactions_df.columns:
                 transactions_df['discount_pct'] = 0.0
-            if 'promo_flag' not in transactions_df.columns:
-                transactions_df['promo_flag'] = False
+            if 'list_price' not in transactions_df.columns:
+                transactions_df['list_price'] = 0.0
 
-            # Load transactions
-            transactions_loaded = self.neo4j.load_transactions(
+            # Load aggregated STOCKS relationships (Knowledge Graph!)
+            stocks_loaded = self.neo4j.load_aggregated_stocks(
                 transactions_df,
-                batch_size=self.batch_size
+                batch_size=5000
             )
-            self.stats['transactions_loaded'] = transactions_loaded
-            logger.info(f"   ✅ Loaded {transactions_loaded} transactions")
+            self.stats['transactions_loaded'] = stocks_loaded
+            logger.info(f"   ✅ Created {stocks_loaded} aggregated STOCKS relationships")
 
             return True
 
         except Exception as e:
-            logger.error(f"Failed to load transactions: {e}")
+            logger.error(f"Failed to load aggregated stocks: {e}")
             return False
 
     def _create_relationships(self) -> bool:
@@ -351,19 +380,30 @@ class FMCGNeo4jLoader:
             True if successful
         """
         try:
+            # Create static relationships (Knowledge Graph)
+            logger.info("   🔗 Creating BELONGS_TO relationships (Product->Category)...")
+            belongs_to_count = self.neo4j.create_belongs_to_relationships()
+            
+            logger.info("   🔗 Creating LOCATED_IN relationships (Store->City)...")
+            located_in_count = self.neo4j.create_located_in_relationships()
+            
             # Create product relationships
-            logger.info("   🔗 Creating product relationships...")
+            logger.info("   🔗 Creating product relationships (SIMILAR_TO, SUBSTITUTES)...")
             product_relationships = self.neo4j.create_product_relationships()
             logger.info(f"     COMPLEMENTS: {product_relationships.get('complements', 0)}")
             logger.info(f"     SUBSTITUTES: {product_relationships.get('substitutes', 0)}")
 
             # Create store relationships
-            logger.info("   🏪 Creating store relationships...")
+            logger.info("   🏪 Creating store relationships (NEARBY, IN_REGION)...")
             store_relationships = self.neo4j.create_store_relationships()
             logger.info(f"     NEARBY: {store_relationships.get('nearby', 0)}")
             logger.info(f"     IN_REGION: {store_relationships.get('in_region', 0)}")
+            
+            # Create demand spillover relationships
+            logger.info("   🌊 Creating demand spillover relationships...")
+            spillover_count = self.neo4j.create_demand_spillover_relationships()
 
-            total_relationships = sum(product_relationships.values()) + sum(store_relationships.values())
+            total_relationships = sum(product_relationships.values()) + sum(store_relationships.values()) + spillover_count
             self.stats['relationships_created'] = total_relationships
             logger.info(f"   ✅ Created {total_relationships} total relationships")
 
@@ -373,47 +413,104 @@ class FMCGNeo4jLoader:
             logger.error(f"Failed to create relationships: {e}")
             return False
 
+    def _load_temporal_sales(self, df: pd.DataFrame) -> bool:
+        """
+        Load weekly aggregated sales data for temporal analysis.
+        
+        Args:
+            df: Prepared DataFrame
+            
+        Returns:
+            True if successful
+        """
+        try:
+            # Prepare data
+            temp_df = df.copy()
+            
+            # Ensure datetime properties
+            temp_df['year'] = temp_df['date'].dt.isocalendar().year
+            temp_df['week'] = temp_df['date'].dt.isocalendar().week
+            
+            # Create period_id (YYYY-W##)
+            temp_df['period_id'] = temp_df.apply(
+                lambda x: f"{x['year']}-W{x['week']:02d}", axis=1
+            )
+            
+            # Aggregate by Store, SKU, and Week
+            logger.info("   Aggregating data by week...")
+            weekly_sales = temp_df.groupby(['store_id', 'sku_id', 'period_id', 'year', 'week']).agg({
+                'units_sold': 'sum',
+                'list_price': 'mean'
+            }).reset_index()
+            
+            # Calculate appx revenue if not exists
+            if 'gross_sales' in df.columns:
+                 # Re-agg to get sum of gross_sales
+                 revenue_agg = temp_df.groupby(['store_id', 'sku_id', 'period_id'])['gross_sales'].sum().reset_index()
+                 weekly_sales = weekly_sales.merge(revenue_agg, on=['store_id', 'sku_id', 'period_id'], how='left')
+            else:
+                 weekly_sales['gross_sales'] = weekly_sales['units_sold'] * weekly_sales['list_price']
+            
+            logger.info(f"   Prepared {len(weekly_sales)} weekly sales records")
+            
+            # Load into Neo4j
+            loaded_count = self.neo4j.load_weekly_sales_data(weekly_sales, batch_size=5000)
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Failed to load temporal sales: {e}")
+            import traceback
+            traceback.print_exc()
+            return False
+
     def _validate_and_report(self) -> None:
         """Validate the loaded data and generate a summary report."""
-        logger.info("📊 Generating ETL summary report...")
+        logger.info("[REPORT] Generating ETL summary report...")
 
         # Get database statistics
         db_stats = self.neo4j.get_database_stats()
 
-        # Calculate timing
-        duration = self.stats['end_time'] - self.stats['start_time']
+        # Calculate timing with safeguard
+        end = self.stats.get('end_time') or time.time()
+        start = self.stats.get('start_time') or time.time()
+        duration = end - start
 
-        # Print summary
-        print("\n" + "="*60)
-        print("🎯 FMCG NEO4J ETL SUMMARY REPORT")
-        print("="*60)
-        print(".2f")
-        print(f"📦 Products Loaded:     {self.stats['products_loaded']:,}")
-        print(f"🏪 Stores Loaded:       {self.stats['stores_loaded']:,}")
-        print(f"💰 Transactions:        {self.stats['transactions_loaded']:,}")
-        print(f"🔗 Relationships:       {self.stats['relationships_created']:,}")
-        print()
-        print("📊 DATABASE STATISTICS:")
-        print(f"   Total Nodes:         {db_stats.get('total_nodes', 0):,}")
-        print(f"   Total Relationships: {db_stats.get('total_relationships', 0):,}")
-        print()
-        print("🏷️  NODE TYPES:")
+        # Log summary (using logger to avoid encoding issues)
+        logger.info("="*60)
+        logger.info("FMCG NEO4J ETL SUMMARY REPORT")
+        logger.info("="*60)
+        logger.info(f"Total Duration:        {duration:.2f} seconds")
+        logger.info(f"Products Loaded:       {self.stats['products_loaded']:,}")
+        logger.info(f"Stores Loaded:         {self.stats['stores_loaded']:,}")
+        logger.info(f"Transactions:          {self.stats['transactions_loaded']:,}")
+        logger.info(f"Relationships:         {self.stats['relationships_created']:,}")
+        logger.info("")
+        logger.info("DATABASE STATISTICS:")
+        logger.info(f"   Total Nodes:         {db_stats.get('total_nodes', 0):,}")
+        logger.info(f"   Total Relationships: {db_stats.get('total_relationships', 0):,}")
+        logger.info("")
+        logger.info("NODE TYPES:")
         for node_type, count in db_stats.get('nodes_by_label', {}).items():
-            print(f"   {node_type}: {count:,}")
-        print()
-        print("🔗 RELATIONSHIP TYPES:")
+            logger.info(f"   {node_type}: {count:,}")
+            if node_type == 'TimePeriod':
+                logger.info(f"     (Weekly granularity enabled)")
+        logger.info("")
+        logger.info("RELATIONSHIP TYPES:")
         for rel_type, count in db_stats.get('relationships_by_type', {}).items():
-            print(f"   {rel_type}: {count:,}")
-        print()
-        print("✅ ETL Pipeline Status: SUCCESS")
-        print("="*60)
+            logger.info(f"   {rel_type}: {count:,}")
+            if rel_type == 'DEMAND_SPILLOVER':
+                logger.info(f"     (Network effects active)")
+        logger.info("")
+        logger.info("ETL Pipeline Status: SUCCESS")
+        logger.info("="*60)
 
         # Log any errors
         if self.stats['errors']:
-            print("⚠️  WARNINGS/ENHANCEMENT OPPORTUNITIES:")
+            logger.warning("WARNINGS/ENHANCEMENT OPPORTUNITIES:")
             for error in self.stats['errors']:
-                print(f"   • {error}")
-            print()
+                logger.warning(f"   - {error}")
+            logger.info("")
 
 
 def main():

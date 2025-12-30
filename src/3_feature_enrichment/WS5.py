@@ -114,19 +114,19 @@ class InteractionWorkstream(BaseWorkstream):
         # 5. Seasonal × Price interactions (4 features) - NEW
         self._create_seasonal_price_interactions(df)
 
-        # 5. Seasonal × Price interactions (4 features) - NEW
-        self._create_seasonal_price_interactions(df)
+        # 6. Advanced Momentum & Ratio Features (Plan Phase 3)
+        self._create_advanced_momentum_features(df)
 
-        # 5. Polynomial features (3 features)
+        # 7. Polynomial features (3 features)
         self._create_polynomial_features(df)
 
-        # 6. Ratio features (3 features)
+        # 8. Ratio features (3 features)
         self._create_ratio_features(df)
 
         creation_time = time.time() - start_time
         self._log(f"Created {len(self.created_features)} interaction features in {creation_time:.2f}s")
 
-        # 7. Feature selection (temporarily disabled due to index issues)
+        # 9. Feature selection (temporarily disabled due to index issues)
         # self._select_interactions(df)
 
         # For now, just keep all successfully created features
@@ -138,6 +138,31 @@ class InteractionWorkstream(BaseWorkstream):
         self._log(f"Selected {len(self.selected_features)} final features")
 
         return df
+
+    def _create_advanced_momentum_features(self, df: pd.DataFrame) -> None:
+        """Create advanced momentum and ratio features for R² optimization."""
+        self._log("Creating advanced momentum features...")
+
+        # Demand momentum: (Lag7 - Lag14) / Lag14
+        if 'units_sold_lag_7' in df.columns and 'units_sold_lag_14' in df.columns:
+            df['demand_momentum_7_14'] = (df['units_sold_lag_7'] - df['units_sold_lag_14']) / (df['units_sold_lag_14'] + 1)
+            self.created_features.append('demand_momentum_7_14')
+
+        # Stock velocity: Lag7 / Stock
+        if 'units_sold_lag_7' in df.columns and 'stock_on_hand' in df.columns:
+            df['stock_turnover_velocity'] = df['units_sold_lag_7'] / (df['stock_on_hand'] + 1)
+            self.created_features.append('stock_turnover_velocity')
+
+        # Price sensitivity: Price * Discount
+        if 'list_price' in df.columns and 'discount_pct' in df.columns:
+            df['price_sensitivity_interaction'] = df['list_price'] * df['discount_pct']
+            self.created_features.append('price_sensitivity_interaction')
+
+        # Store-SKU vs Avg: Lag7 / SKU Mean
+        if 'units_sold_lag_7' in df.columns and 'sku_mean_sales_7d' in df.columns:
+            df['store_sku_performance_ratio'] = df['units_sold_lag_7'] / (df['sku_mean_sales_7d'] + 1)
+            self.created_features.append('store_sku_performance_ratio')
+
 
     def _create_temporal_promo_interactions(self, df: pd.DataFrame) -> None:
         """Create temporal × promotional interactions (4 features)."""

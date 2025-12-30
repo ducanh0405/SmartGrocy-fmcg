@@ -192,7 +192,7 @@ class ModelConfig(BaseModel):
     xgb_tree_method: str = Field(default="hist", description="XGBoost tree construction method")
     xgb_max_bin: int = Field(default=256, description="XGBoost maximum binning")
     xgb_grow_policy: str = Field(default="depthwise", description="XGBoost tree growth policy")
-    xgb_n_jobs: int = Field(default=12, description="XGBoost parallel jobs - max cores")
+    xgb_n_jobs: int = Field(default=6, description="XGBoost parallel jobs - max cores")
     xgb_early_stopping_rounds: int = Field(default=50, description="XGBoost early stopping")
 
     # LightGBM parameters - Optimized for 20GB RAM + 12 cores
@@ -205,7 +205,7 @@ class ModelConfig(BaseModel):
     lgb_min_child_samples: int = Field(default=20, description="LightGBM minimum samples per leaf")
     lgb_reg_alpha: float = Field(default=0.1, description="LightGBM L1 regularization")
     lgb_reg_lambda: float = Field(default=1.0, description="LightGBM L2 regularization")
-    lgb_n_jobs: int = Field(default=12, description="LightGBM parallel jobs - max cores")
+    lgb_n_jobs: int = Field(default=6, description="LightGBM parallel jobs - max cores")
     lgb_device: str = Field(default="cpu", description="LightGBM device - CPU optimized")
     lgb_max_bin: int = Field(default=255, description="LightGBM maximum binning")
     lgb_early_stopping_round: int = Field(default=50, description="LightGBM early stopping")

@@ -1,727 +1,757 @@
 """
-Neo4j Graph Database Manager for Datastorm FMCG Forecasting
-==========================================================
+Neo4j Database Manager for FMCG Sales Forecasting
+==================================================
 
-Handles schema creation, data loading, and relationship queries for FMCG demand forecasting.
-Provides production-ready connection management with retry logic and transaction handling.
+Provides a production-ready wrapper for Neo4j database operations
+including connection management, schema creation, and data loading.
 """
 
-from neo4j import GraphDatabase
-import pandas as pd
-import numpy as np
 import logging
-from typing import Dict, List, Optional, Any, Tuple
+from typing import Dict, List, Any, Optional, Tuple
 from contextlib import contextmanager
-from pathlib import Path
-import time
-from datetime import datetime
-import json
+
+from neo4j import GraphDatabase
+from neo4j.exceptions import ServiceUnavailable, AuthError
 
 logger = logging.getLogger(__name__)
 
 
 class Neo4jManager:
     """
-    Production-ready Neo4j manager for FMCG demand forecasting
-
-    Responsibilities:
-    - Connection management with retry logic
-    - Schema creation (constraints, indices)
-    - Batch data loading with transaction handling
-    - Query execution with error handling
-    - Health checks and monitoring
+    Production-ready Neo4j connection and data management.
+    
+    Features:
+    - Automatic connection retry
+    - Schema creation with constraints and indexes
+    - Batch loading for products, stores, and transactions
+    - Relationship creation for product and store networks
     """
-
-    def __init__(self,
-                 uri: str = "bolt://localhost:7687",
-                 username: str = "neo4j",
-                 password: str = "datastorm2025",
-                 max_connection_lifetime: int = 3600,
-                 max_retry_attempts: int = 3,
-                 retry_delay: float = 1.0):
+    
+    def __init__(
+        self,
+        uri: str = "bolt://localhost:7687",
+        username: str = "neo4j",
+        password: str = "datastorm2025",
+        max_connection_lifetime: int = 3600,
+        max_retry_attempts: int = 3,
+        retry_delay: float = 1.0
+    ):
         """
-        Initialize Neo4j connection with robust error handling.
-
+        Initialize Neo4j connection.
+        
         Args:
-            uri: Neo4j connection URI
+            uri: Neo4j connection URI (bolt protocol)
             username: Neo4j username
             password: Neo4j password
-            max_connection_lifetime: Maximum connection lifetime in seconds
-            max_retry_attempts: Maximum number of retry attempts for operations
-            retry_delay: Delay between retry attempts in seconds
+            max_connection_lifetime: Max connection lifetime in seconds
+            max_retry_attempts: Number of retry attempts
+            retry_delay: Delay between retries in seconds
         """
         self.uri = uri
         self.username = username
         self.password = password
-        self.max_connection_lifetime = max_connection_lifetime
         self.max_retry_attempts = max_retry_attempts
         self.retry_delay = retry_delay
-
-        self.driver: Optional[Any] = None
-        self.is_connected = False
-        self.connection_start_time = None
-
+        
+        self._driver = None
+        self._is_connected = False
+        
         # Initialize connection
         self._connect()
-
+    
     def _connect(self) -> None:
-        """Establish connection to Neo4j with retry logic."""
-        for attempt in range(self.max_retry_attempts):
-            try:
-                logger.info(f"Attempting to connect to Neo4j (attempt {attempt + 1}/{self.max_retry_attempts})")
-                self.driver = GraphDatabase.driver(
-                    self.uri,
-                    auth=(self.username, self.password),
-                    max_connection_lifetime=self.max_connection_lifetime
-                )
-
-                # Verify connectivity
-                self.driver.verify_connectivity()
-                self.is_connected = True
-                self.connection_start_time = time.time()
-
-                logger.info(" Successfully connected to Neo4j")
-                return
-
-            except Exception as e:
-                logger.warning(f"Connection attempt {attempt + 1} failed: {e}")
-                if attempt < self.max_retry_attempts - 1:
-                    time.sleep(self.retry_delay * (2 ** attempt))  # Exponential backoff
-                else:
-                    logger.error(f" Failed to connect to Neo4j after {self.max_retry_attempts} attempts")
-                    raise ConnectionError(f"Cannot connect to Neo4j at {self.uri}: {e}")
-
-    def _ensure_connection(self) -> None:
-        """Ensure connection is still valid, reconnect if necessary."""
-        if not self.is_connected or self.driver is None:
-            logger.info("Connection lost, attempting to reconnect...")
-            self._connect()
-            return
-
-        # Check if connection has exceeded lifetime
-        if self.connection_start_time and (time.time() - self.connection_start_time) > self.max_connection_lifetime:
-            logger.info("Connection lifetime exceeded, reconnecting...")
-            self.close()
-            self._connect()
-
-    @contextmanager
-    def _get_session(self):
-        """Context manager for Neo4j sessions with automatic error handling."""
-        self._ensure_connection()
-        session = None
+        """Establish connection to Neo4j."""
         try:
-            session = self.driver.session()
-            yield session
+            self._driver = GraphDatabase.driver(
+                self.uri,
+                auth=(self.username, self.password)
+            )
+            self._is_connected = True
+            logger.info(f"✅ Connected to Neo4j at {self.uri}")
         except Exception as e:
-            logger.error(f"Session error: {e}")
+            logger.error(f"❌ Failed to connect to Neo4j: {e}")
             raise
+    
+    @property
+    def is_connected(self) -> bool:
+        """Check if connected to Neo4j."""
+        return self._is_connected and self._driver is not None
+    
+    def verify_connectivity(self) -> bool:
+        """Verify Neo4j connection is working."""
+        try:
+            with self._driver.session() as session:
+                result = session.run("RETURN 1 as test")
+                result.single()
+                logger.info("✅ Neo4j connectivity verified")
+                return True
+        except Exception as e:
+            logger.error(f"❌ Connectivity check failed: {e}")
+            return False
+    
+    def close(self) -> None:
+        """Close Neo4j driver connection."""
+        if self._driver:
+            self._driver.close()
+            self._is_connected = False
+            logger.info("🔌 Neo4j connection closed")
+    
+    @contextmanager
+    def session(self):
+        """Context manager for Neo4j sessions."""
+        session = self._driver.session()
+        try:
+            yield session
         finally:
-            if session:
-                session.close()
-
-    def _execute_with_retry(self, query: str, parameters: Dict = None, write: bool = False) -> Any:
-        """
-        Execute Cypher query with retry logic.
-
-        Args:
-            query: Cypher query string
-            parameters: Query parameters
-            write: Whether this is a write operation (affects transaction handling)
-
-        Returns:
-            Query result
-        """
-        parameters = parameters or {}
-
+            session.close()
+    
+    def _execute_with_retry(self, query: str, params: Optional[Dict] = None) -> List[Dict]:
+        """Execute query with retry logic."""
+        import time
+        
         for attempt in range(self.max_retry_attempts):
             try:
-                with self._get_session() as session:
-                    if write:
-                        # Use write transaction for modifications
-                        consumed_result = session.execute_write(lambda tx: tx.run(query, **parameters).consume())
-                    else:
-                        # Use read transaction for queries
-                        consumed_result = session.execute_read(lambda tx: tx.run(query, **parameters).consume())
-
-                    return consumed_result
-
-            except Exception as e:
-                logger.warning(f"Query attempt {attempt + 1} failed: {e}")
+                with self._driver.session() as session:
+                    result = session.run(query, params or {})
+                    return [dict(record) for record in result]
+            except ServiceUnavailable as e:
+                logger.warning(f"Attempt {attempt + 1} failed: {e}")
                 if attempt < self.max_retry_attempts - 1:
-                    time.sleep(self.retry_delay * (2 ** attempt))
+                    time.sleep(self.retry_delay)
                 else:
-                    logger.error(f"Query failed after {self.max_retry_attempts} attempts: {query}")
                     raise
-
-    def verify_connectivity(self) -> bool:
-        """
-        Verify database connectivity and basic functionality.
-
-        Returns:
-            True if connection is working
-        """
+        return []
+    
+    # =========================================================================
+    # Schema Operations
+    # =========================================================================
+    
+    def create_schema(self) -> bool:
+        """Create Neo4j schema with constraints and indexes."""
+        logger.info("🏗️ Creating Neo4j schema...")
+        
+        schema_queries = [
+            # Constraints
+            "CREATE CONSTRAINT product_sku IF NOT EXISTS FOR (p:Product) REQUIRE p.sku_id IS UNIQUE",
+            "CREATE CONSTRAINT store_id IF NOT EXISTS FOR (s:Store) REQUIRE s.store_id IS UNIQUE",
+            
+            # Indexes for common query patterns
+            "CREATE INDEX product_category IF NOT EXISTS FOR (p:Product) ON (p.category)",
+            "CREATE INDEX product_brand IF NOT EXISTS FOR (p:Product) ON (p.brand)",
+            "CREATE INDEX store_location IF NOT EXISTS FOR (s:Store) ON (s.location)",
+            "CREATE INDEX store_region IF NOT EXISTS FOR (s:Store) ON (s.region)",
+        ]
+        
         try:
-            def test_query(tx):
-                result = tx.run("RETURN 1 as test")
-                record = result.single()
-                return record["test"] if record else None
-
-            with self._get_session() as session:
-                test_result = session.execute_read(test_query)
-                if test_result == 1:
-                    logger.info(" Neo4j connectivity verified")
-                    return True
-                else:
-                    logger.error(" Neo4j connectivity test failed - unexpected response")
-                    return False
+            with self._driver.session() as session:
+                for query in schema_queries:
+                    try:
+                        session.run(query)
+                    except Exception as e:
+                        # Ignore "already exists" errors
+                        if "already exists" not in str(e).lower():
+                            logger.warning(f"Schema query warning: {e}")
+            
+            logger.info("✅ Schema created successfully")
+            return True
         except Exception as e:
-            logger.error(f" Neo4j connectivity test failed: {e}")
+            logger.error(f"❌ Schema creation failed: {e}")
             return False
-
-    def create_schema(self) -> None:
+    
+    # =========================================================================
+    # Data Loading Operations
+    # =========================================================================
+    
+    def load_products(self, products_df, batch_size: int = 1000) -> int:
         """
-        Create graph schema for FMCG forecasting with constraints and indices.
-
-        Node types:
-        - (:Product {product_id, sku_id, category, subcategory, price, brand})
-        - (:Store {store_id, location, region, capacity, latitude, longitude})
-        - (:Date {date, year, month, day, day_of_week, is_holiday})
-        - (:Category {category_name, level})
-        - (:Supplier {supplier_id, lead_time_days})
-
-        Relationships:
-        - (:Product)-[:BELONGS_TO]->(:Category)
-        - (:Product)-[:SOLD_AT]->(:Store)
-        - (:Product)-[:COMPLEMENTS]->(:Product)
-        - (:Product)-[:SUBSTITUTES]->(:Product)
-        - (:Store)-[:NEARBY {distance_km}]->(:Store)
-        - (:Store)-[:IN_REGION]->(:Region)
-        - (:Product)-[:SUPPLIED_BY]->(:Supplier)
-        """
-        logger.info(" Creating Neo4j schema for FMCG forecasting...")
-
-        # Create constraints
-        constraints = [
-            "CREATE CONSTRAINT product_id_unique IF NOT EXISTS FOR (p:Product) REQUIRE p.product_id IS UNIQUE",
-            "CREATE CONSTRAINT store_id_unique IF NOT EXISTS FOR (s:Store) REQUIRE s.store_id IS UNIQUE",
-            "CREATE CONSTRAINT date_unique IF NOT EXISTS FOR (d:Date) REQUIRE d.date IS UNIQUE",
-            "CREATE CONSTRAINT category_name_unique IF NOT EXISTS FOR (c:Category) REQUIRE c.category_name IS UNIQUE",
-            "CREATE CONSTRAINT supplier_id_unique IF NOT EXISTS FOR (sup:Supplier) REQUIRE sup.supplier_id IS UNIQUE"
-        ]
-
-        for constraint in constraints:
-            try:
-                self._execute_with_retry(constraint, write=True)
-                logger.debug(f"Created constraint: {constraint.split('FOR')[0].strip()}")
-            except Exception as e:
-                logger.warning(f"Constraint creation failed (may already exist): {e}")
-
-        # Create indices for performance
-        indices = [
-            "CREATE INDEX product_category_idx IF NOT EXISTS FOR (p:Product) ON (p.category)",
-            "CREATE INDEX product_brand_idx IF NOT EXISTS FOR (p:Product) ON (p.brand)",
-            "CREATE INDEX store_region_idx IF NOT EXISTS FOR (s:Store) ON (s.region)",
-            "CREATE INDEX store_location_idx IF NOT EXISTS FOR (s:Store) ON (s.location)",
-            "CREATE INDEX date_year_month_idx IF NOT EXISTS FOR (d:Date) ON (d.year, d.month)",
-            "CREATE INDEX sales_date_store_idx IF NOT EXISTS FOR ()-[r:SOLD_AT]-() ON (r.date, r.store_id)",
-            "CREATE INDEX sales_product_store_idx IF NOT EXISTS FOR ()-[r:SOLD_AT]-() ON (r.product_id, r.store_id)"
-        ]
-
-        for index in indices:
-            try:
-                self._execute_with_retry(index, write=True)
-                logger.debug(f"Created index: {index.split('FOR')[0].strip()}")
-            except Exception as e:
-                logger.warning(f"Index creation failed (may already exist): {e}")
-
-        logger.info(" Schema created successfully with constraints and indices")
-        return True
-
-    def load_products(self, products_df: pd.DataFrame, batch_size: int = 1000) -> int:
-        """
-        Load products with batch processing.
-
+        Load products into Neo4j.
+        
         Args:
             products_df: DataFrame with product data
-            batch_size: Batch size for processing
-
+            batch_size: Batch size for loading
+            
         Returns:
             Number of products loaded
         """
-        logger.info(f" Loading {len(products_df)} products in batches of {batch_size}...")
-
-        # Ensure required columns exist
-        required_cols = ['sku_id', 'category']
-        missing_cols = set(required_cols) - set(products_df.columns)
-        if missing_cols:
-            raise ValueError(f"Missing required columns: {missing_cols}")
-
-        # Prepare data
-        products_df = products_df.copy()
-        products_df['product_id'] = products_df['sku_id'].astype(str)
-        products_df['category'] = products_df['category'].astype(str)
-        products_df['subcategory'] = products_df.get('subcategory', pd.Series('', index=products_df.index)).astype(str)
-        products_df['brand'] = products_df.get('brand', pd.Series('', index=products_df.index)).astype(str)
-        products_df['price'] = pd.to_numeric(products_df.get('price', 0), errors='coerce').fillna(0)
-
-        total_loaded = 0
-
-        for i in range(0, len(products_df), batch_size):
-            batch = products_df.iloc[i:i+batch_size]
-            batch_data = batch.to_dict('records')
-
-            query = """
-            UNWIND $products AS product
-            MERGE (p:Product {product_id: product.product_id})
-            ON CREATE SET
-                p.sku_id = product.sku_id,
-                p.category = product.category,
-                p.subcategory = product.subcategory,
-                p.brand = product.brand,
-                p.price = product.price,
-                p.created_at = datetime()
-            ON MATCH SET
-                p.updated_at = datetime()
-            """
-
-            try:
-                consumed_result = self._execute_with_retry(query, {"products": batch_data}, write=True)
-                batch_loaded = consumed_result.counters.nodes_created
-                total_loaded += batch_loaded
-                logger.info(f"  Loaded batch {i//batch_size + 1}: {batch_loaded} products")
-            except Exception as e:
-                logger.error(f"Failed to load product batch {i//batch_size + 1}: {e}")
-                continue
-
-        logger.info(f" Loaded {total_loaded} products total")
-        return total_loaded
-
-    def load_stores(self, stores_df: pd.DataFrame) -> int:
+        logger.info(f"📦 Loading {len(products_df)} products...")
+        
+        query = """
+        UNWIND $batch AS row
+        MERGE (p:Product {sku_id: row.sku_id})
+        SET p.category = row.category,
+            p.brand = row.brand,
+            p.price = row.price
         """
-        Load stores.
-
+        
+        total_loaded = 0
+        for i in range(0, len(products_df), batch_size):
+            batch = products_df.iloc[i:i + batch_size].to_dict('records')
+            try:
+                with self._driver.session() as session:
+                    session.run(query, batch=batch)
+                    total_loaded += len(batch)
+            except Exception as e:
+                logger.error(f"Failed to load product batch: {e}")
+        
+        logger.info(f"✅ Loaded {total_loaded} products")
+        return total_loaded
+    
+    def load_stores(self, stores_df) -> int:
+        """
+        Load stores into Neo4j.
+        
         Args:
             stores_df: DataFrame with store data
-
+            
         Returns:
             Number of stores loaded
         """
-        logger.info(f" Loading {len(stores_df)} stores...")
-
-        # Ensure required columns exist
-        required_cols = ['store_id']
-        missing_cols = set(required_cols) - set(stores_df.columns)
-        if missing_cols:
-            raise ValueError(f"Missing required columns: {missing_cols}")
-
-        # Prepare data
-        stores_df = stores_df.copy()
-        stores_df['store_id'] = stores_df['store_id'].astype(str)
-        stores_df['location'] = stores_df.get('city', stores_df.get('location', '')).astype(str)
-        stores_df['region'] = stores_df.get('country', stores_df.get('region', '')).astype(str)
-        stores_df['latitude'] = pd.to_numeric(stores_df.get('latitude', 0), errors='coerce').fillna(0)
-        stores_df['longitude'] = pd.to_numeric(stores_df.get('longitude', 0), errors='coerce').fillna(0)
-
-        stores_data = stores_df.to_dict('records')
-
+        logger.info(f"🏪 Loading {len(stores_df)} stores...")
+        
         query = """
-        UNWIND $stores AS store
-        MERGE (s:Store {store_id: store.store_id})
-        ON CREATE SET
-            s.location = store.location,
-            s.region = store.region,
-            s.latitude = store.latitude,
-            s.longitude = store.longitude,
-            s.created_at = datetime()
-        ON MATCH SET
-            s.updated_at = datetime()
+        UNWIND $batch AS row
+        MERGE (s:Store {store_id: row.store_id})
+        SET s.location = row.location,
+            s.region = row.region,
+            s.latitude = row.latitude,
+            s.longitude = row.longitude
         """
-
+        
+        batch = stores_df.to_dict('records')
         try:
-            consumed_result = self._execute_with_retry(query, {"stores": stores_data}, write=True)
-            stores_loaded = consumed_result.counters.nodes_created
-            logger.info(f" Loaded {stores_loaded} stores")
-            return stores_loaded
+            with self._driver.session() as session:
+                session.run(query, batch=batch)
+            logger.info(f"✅ Loaded {len(batch)} stores")
+            return len(batch)
         except Exception as e:
             logger.error(f"Failed to load stores: {e}")
-            raise
-
-    def load_transactions(self, transactions_df: pd.DataFrame, batch_size: int = 1000) -> int:
+            return 0
+    
+    
+    def load_categories(self, products_df) -> int:
         """
-        Load sales transactions with relationships.
-
+        Load product categories as nodes.
+        
+        Args:
+            products_df: DataFrame with product data including category
+            
+        Returns:
+            Number of categories loaded
+        """
+        categories = products_df['category'].unique()
+        logger.info(f"📂 Loading {len(categories)} categories...")
+        
+        query = """
+        UNWIND $batch AS category_name
+        MERGE (c:Category {name: category_name})
+        """
+        
+        try:
+            with self._driver.session() as session:
+                session.run(query, batch=categories.tolist())
+            logger.info(f"✅ Loaded {len(categories)} categories")
+            return len(categories)
+        except Exception as e:
+            logger.error(f"Failed to load categories: {e}")
+            return 0
+    
+    def load_cities(self, stores_df) -> int:
+        """
+        Load cities as nodes.
+        
+        Args:
+            stores_df: DataFrame with store data including location
+            
+        Returns:
+            Number of cities loaded
+        """
+        cities = stores_df['location'].unique()
+        logger.info(f"🏙️ Loading {len(cities)} cities...")
+        
+        query = """
+        UNWIND $batch AS city_name
+        MERGE (c:City {name: city_name})
+        """
+        
+        try:
+            with self._driver.session() as session:
+                session.run(query, batch=cities.tolist())
+            logger.info(f"✅ Loaded {len(cities)} cities")
+            return len(cities)
+        except Exception as e:
+            logger.error(f"Failed to load cities: {e}")
+            return 0
+    
+    def create_belongs_to_relationships(self) -> int:
+        """
+        Create (Product)-[:BELONGS_TO]->(Category) relationships.
+        
+        Returns:
+            Number of relationships created
+        """
+        logger.info("🔗 Creating BELONGS_TO relationships...")
+        
+        query = """
+        MATCH (p:Product)
+        WHERE p.category IS NOT NULL
+        MERGE (c:Category {name: p.category})
+        MERGE (p)-[:BELONGS_TO]->(c)
+        RETURN count(*) as count
+        """
+        
+        try:
+            with self._driver.session() as session:
+                result = session.run(query)
+                count = result.single()['count']
+            logger.info(f"✅ Created {count} BELONGS_TO relationships")
+            return count
+        except Exception as e:
+            logger.error(f"Failed to create BELONGS_TO relationships: {e}")
+            return 0
+    
+    def create_located_in_relationships(self) -> int:
+        """
+        Create (Store)-[:LOCATED_IN]->(City) relationships.
+        
+        Returns:
+            Number of relationships created
+        """
+        logger.info("🔗 Creating LOCATED_IN relationships...")
+        
+        query = """
+        MATCH (s:Store)
+        WHERE s.location IS NOT NULL
+        MERGE (c:City {name: s.location})
+        MERGE (s)-[:LOCATED_IN]->(c)
+        RETURN count(*) as count
+        """
+        
+        try:
+            with self._driver.session() as session:
+                result = session.run(query)
+                count = result.single()['count']
+            logger.info(f"✅ Created {count} LOCATED_IN relationships")
+            return count
+        except Exception as e:
+            logger.error(f"Failed to create LOCATED_IN relationships: {e}")
+            return 0
+    
+    def load_aggregated_stocks(self, transactions_df, batch_size: int = 5000) -> int:
+        """
+        Load aggregated STOCKS relationships instead of individual transactions.
+        This creates (Store)-[:STOCKS {total_units, avg_price}]->(Product) relationships.
+        
         Args:
             transactions_df: DataFrame with transaction data
-            batch_size: Batch size for processing
-
+            batch_size: Batch size for loading
+            
         Returns:
-            Number of transactions loaded
+            Number of aggregated relationships created
         """
-        logger.info(f" Loading {len(transactions_df)} transactions in batches of {batch_size}...")
-
-        # Ensure required columns exist
-        required_cols = ['date', 'store_id', 'sku_id', 'units_sold']
-        missing_cols = set(required_cols) - set(transactions_df.columns)
-        if missing_cols:
-            raise ValueError(f"Missing required columns: {missing_cols}")
-
-        # Prepare data
-        transactions_df = transactions_df.copy()
-        transactions_df['date'] = pd.to_datetime(transactions_df['date']).dt.strftime('%Y-%m-%d')
-        transactions_df['store_id'] = transactions_df['store_id'].astype(str)
-        transactions_df['sku_id'] = transactions_df['sku_id'].astype(str)
-        transactions_df['product_id'] = transactions_df['sku_id']  # For relationship matching
-        transactions_df['units_sold'] = pd.to_numeric(transactions_df['units_sold'], errors='coerce').fillna(0).astype(int)
-
-        # Add optional columns with defaults
-        transactions_df['price'] = pd.to_numeric(transactions_df.get('list_price', transactions_df.get('price', 0)), errors='coerce').fillna(0)
-        transactions_df['discount_pct'] = pd.to_numeric(transactions_df.get('discount_pct', 0), errors='coerce').fillna(0)
-        transactions_df['promo_flag'] = transactions_df.get('promo_flag', False).astype(bool)
-
+        logger.info(f"📊 Aggregating {len(transactions_df)} transactions into STOCKS relationships...")
+        
+        # Aggregate transactions by store and product
+        import pandas as pd
+        agg_data = transactions_df.groupby(['store_id', 'sku_id', 'product_id']).agg({
+            'units_sold': 'sum',
+            'list_price': 'mean',
+            'discount_pct': 'mean'
+        }).reset_index()
+        
+        # Rename product_id to match sku_id for consistency
+        if 'product_id' in agg_data.columns:
+            agg_data['sku_id'] = agg_data['product_id']
+        
+        # Convert to native Python types to avoid Neo4j driver issues with Numpy
+        agg_data['units_sold'] = agg_data['units_sold'].astype(int)
+        agg_data['list_price'] = agg_data['list_price'].astype(float)
+        agg_data['discount_pct'] = agg_data['discount_pct'].astype(float)
+        
+        logger.info(f"📦 Aggregated into {len(agg_data)} unique Store-Product pairs")
+        
+        query = """
+        UNWIND $batch AS row
+        MATCH (s:Store {store_id: row.store_id})
+        MATCH (p:Product {sku_id: row.sku_id})
+        MERGE (s)-[r:STOCKS]->(p)
+        SET r.total_units = row.units_sold,
+            r.avg_price = row.list_price,
+            r.avg_discount = row.discount_pct,
+            r.strength = row.units_sold
+        """
+        
         total_loaded = 0
-
-        for i in range(0, len(transactions_df), batch_size):
-            batch = transactions_df.iloc[i:i+batch_size]
-            batch_data = batch.to_dict('records')
-
-            query = """
-            UNWIND $transactions AS tx
-            MATCH (p:Product {product_id: tx.product_id})
-            MATCH (s:Store {store_id: tx.store_id})
-            CREATE (s)-[:SOLD_AT {
-                date: date(tx.date),
-                year: date(tx.date).year,
-                month: date(tx.date).month,
-                day: date(tx.date).day,
-                day_of_week: date(tx.date).dayOfWeek,
-                units_sold: tx.units_sold,
-                price: tx.price,
-                discount_pct: tx.discount_pct,
-                promo_flag: tx.promo_flag,
-                created_at: datetime()
-            }]->(p)
-            """
-
+        for i in range(0, len(agg_data), batch_size):
+            batch = agg_data.iloc[i:i + batch_size].to_dict('records')
+            
             try:
-                consumed_result = self._execute_with_retry(query, {"transactions": batch_data}, write=True)
-                batch_loaded = consumed_result.counters.relationships_created
-                total_loaded += batch_loaded
-                logger.info(f"  Loaded batch {i//batch_size + 1}: {batch_loaded} transactions")
+                with self._driver.session() as session:
+                    session.run(query, batch=batch)
+                    total_loaded += len(batch)
+                    
+                if (i // batch_size) % 10 == 0:
+                    logger.info(f"  Progress: {total_loaded}/{len(agg_data)} ({total_loaded/len(agg_data)*100:.1f}%)")
             except Exception as e:
-                logger.error(f"Failed to load transaction batch {i//batch_size + 1}: {e}")
-                continue
-
-        logger.info(f" Loaded {total_loaded} transactions total")
+                logger.error(f"Failed to load STOCKS batch: {e}")
+        
+        logger.info(f"✅ Created {total_loaded} aggregated STOCKS relationships")
         return total_loaded
 
+    
+    # =========================================================================
+    # Temporal Dynamics & Time Series
+    # =========================================================================
+
+    def create_time_schema(self) -> bool:
+        """Create constraints and indexes for temporal nodes."""
+        logger.info("⏳ Creating temporal schema...")
+        queries = [
+            "CREATE CONSTRAINT time_period_id IF NOT EXISTS FOR (t:TimePeriod) REQUIRE t.period_id IS UNIQUE",
+            "CREATE INDEX time_period_year IF NOT EXISTS FOR (t:TimePeriod) ON (t.year)",
+            "CREATE INDEX time_period_date IF NOT EXISTS FOR (t:TimePeriod) ON (t.start_date)"
+        ]
+        
+        try:
+            with self._driver.session() as session:
+                for query in queries:
+                    session.run(query)
+            logger.info("✅ Temporal schema created")
+            return True
+        except Exception as e:
+            logger.error(f"❌ Temporal schema creation failed: {e}")
+            return False
+
+    def create_time_periods(self, start_date: str, end_date: str) -> int:
+        """
+        Create a linked list of TimePeriod nodes (Weeks).
+        
+        Args:
+            start_date: Start date string (YYYY-MM-DD)
+            end_date: End date string (YYYY-MM-DD)
+            
+        Returns:
+            Number of periods created
+        """
+        logger.info(f"⏳ Creating time periods from {start_date} to {end_date}...")
+        
+        # Generator for weeks
+        import pandas as pd
+        dates = pd.date_range(start=start_date, end=end_date, freq='W-MON')
+        periods = []
+        
+        for date in dates:
+            year, week, _ = date.isocalendar()
+            period_id = f"{year}-W{week:02d}"
+            periods.append({
+                'period_id': period_id,
+                'year': year,
+                'week': week,
+                'start_date': date.strftime('%Y-%m-%d'),
+                'season': self._get_season(date.month)
+            })
+            
+        query = """
+        UNWIND $batch AS row
+        MERGE (t:TimePeriod {period_id: row.period_id})
+        SET t.year = row.year,
+            t.week = row.week,
+            t.start_date = row.start_date,
+            t.season = row.season
+        """
+        
+        # Link periods query
+        link_query = """
+        MATCH (t:TimePeriod)
+        WITH t ORDER BY t.period_id
+        WITH collect(t) as periods
+        FOREACH (i in range(0, size(periods)-2) |
+            FOREACH (p1 in [periods[i]] |
+                FOREACH (p2 in [periods[i+1]] |
+                    MERGE (p1)-[:NEXT_PERIOD]->(p2)
+                )
+            )
+        )
+        """
+        
+        try:
+            with self._driver.session() as session:
+                # Create nodes
+                session.run(query, batch=periods)
+                # Create links
+                session.run(link_query)
+                
+            logger.info(f"✅ Created {len(periods)} linked TimePeriod nodes")
+            return len(periods)
+        except Exception as e:
+            logger.error(f"Failed to create time periods: {e}")
+            return 0
+
+    def _get_season(self, month: int) -> str:
+        """Helper to determine season from month."""
+        if month in [12, 1, 2]: return 'Winter'
+        elif month in [3, 4, 5]: return 'Spring'
+        elif month in [6, 7, 8]: return 'Summer'
+        else: return 'Autumn'
+
+    def load_weekly_sales_data(self, weekly_df, batch_size: int = 5000) -> int:
+        """
+        Load weekly sales data as relationships with temporal context.
+        Creates: (Store)-[:SOLD_IN {week: '...'}]->(Product)
+        
+        Args:
+            weekly_df: DataFrame with weekly aggregated data
+            batch_size: Batch size
+            
+        Returns:
+            Number of relationships created
+        """
+        logger.info(f"📈 Loading {len(weekly_df)} weekly sales records...")
+        
+        # Ensure data types
+        weekly_df['period_id'] = weekly_df['period_id'].astype(str)
+        weekly_df['year'] = weekly_df['year'].astype(int)
+        
+        query = """
+        UNWIND $batch AS row
+        MATCH (s:Store {store_id: row.store_id})
+        MATCH (p:Product {sku_id: row.sku_id})
+        MERGE (s)-[r:SOLD_IN_WEEK {period_id: row.period_id}]->(p)
+        SET r.units = row.units_sold,
+            r.avg_price = row.list_price,
+            r.revenue = row.gross_sales,
+            r.week = row.week,
+            r.year = row.year
+        """
+        
+        total_loaded = 0
+        # Convert NaN to None/0 for Neo4j (fix: use fillna instead of pd.notnull)
+        records = weekly_df.fillna(0).to_dict('records')
+        
+        for i in range(0, len(records), batch_size):
+            batch = records[i:i + batch_size]
+            try:
+                with self._driver.session() as session:
+                    session.run(query, batch=batch)
+                    total_loaded += len(batch)
+                    
+                if (i // batch_size) % 5 == 0:
+                    logger.info(f"  Progress: {total_loaded}/{len(records)} weekly records")
+            except Exception as e:
+                logger.error(f"Failed to load weekly sales batch: {e}")
+                
+        logger.info(f"✅ Created {total_loaded} SOLD_IN_WEEK relationships")
+        return total_loaded
+
+    # =========================================================================
+    # Relationship Creation
+    # =========================================================================
+    
     def create_product_relationships(self) -> Dict[str, int]:
         """
-        Create relationships between products based on sales patterns.
-
-        Creates COMPLEMENTS and SUBSTITUTES relationships.
-
+        Create product relationships (complements, substitutes).
+        
         Returns:
-            Dictionary with counts of relationships created
+            Dictionary with relationship counts
         """
-        logger.info(" Creating product relationships...")
-
-        relationships_created = {}
-
-        # Create COMPLEMENTS relationships (products bought together frequently)
+        logger.info("🔗 Creating product relationships...")
+        
+        # Create COMPLEMENTS relationships (products frequently bought together)
         complements_query = """
-        MATCH (s:Store)-[r1:SOLD_AT]->(p1:Product),
-              (s:Store)-[r2:SOLD_AT]->(p2:Product)
-        WHERE r1.date = r2.date
-          AND p1.product_id < p2.product_id
-          AND r1.units_sold > 0
-          AND r2.units_sold > 0
-        WITH p1, p2, count(*) as co_occurrences
-        WHERE co_occurrences >= 5
-        MERGE (p1)-[c:COMPLEMENTS]-(p2)
-        ON CREATE SET c.strength = co_occurrences, c.created_at = datetime()
-        RETURN count(c) as complements_created
+        MATCH (s:Store)-[:SOLD]->(p1:Product)
+        MATCH (s)-[:SOLD]->(p2:Product)
+        WHERE id(p1) < id(p2)
+        WITH p1, p2, count(DISTINCT s) as co_occurrence
+        WHERE co_occurrence >= 3
+        MERGE (p1)-[r:COMPLEMENTS]->(p2)
+        SET r.strength = co_occurrence
+        RETURN count(r) as relationships_created
         """
-
-        try:
-            result = self._execute_with_retry(complements_query, write=True)
-            record = result.single()
-            relationships_created['complements'] = record['complements_created'] if record else 0
-            logger.info(f" Created {relationships_created['complements']} COMPLEMENTS relationships")
-        except Exception as e:
-            logger.error(f"Failed to create COMPLEMENTS relationships: {e}")
-            relationships_created['complements'] = 0
-
-        # Create SUBSTITUTES relationships (products in same category)
+        
+        # Create SUBSTITUTES relationships (same category products)
         substitutes_query = """
         MATCH (p1:Product), (p2:Product)
-        WHERE p1.category = p2.category
-          AND p1.product_id < p2.product_id
-          AND p1.product_id <> p2.product_id
-        MERGE (p1)-[s:SUBSTITUTES]-(p2)
-        ON CREATE SET s.created_at = datetime()
-        RETURN count(s) as substitutes_created
+        WHERE p1.category = p2.category 
+        AND id(p1) < id(p2)
+        AND p1.brand <> p2.brand
+        MERGE (p1)-[r:SUBSTITUTES]->(p2)
+        RETURN count(r) as relationships_created
         """
-
+        
+        results = {'complements': 0, 'substitutes': 0}
+        
         try:
-            result = self._execute_with_retry(substitutes_query, write=True)
-            record = result.single()
-            relationships_created['substitutes'] = record['substitutes_created'] if record else 0
-            logger.info(f" Created {relationships_created['substitutes']} SUBSTITUTES relationships")
+            with self._driver.session() as session:
+                # Complements
+                result = session.run(complements_query)
+                results['complements'] = result.single()['relationships_created']
+                
+                # Substitutes
+                result = session.run(substitutes_query)
+                results['substitutes'] = result.single()['relationships_created']
+            
+            logger.info(f"✅ Created {results['complements']} COMPLEMENTS, {results['substitutes']} SUBSTITUTES")
         except Exception as e:
-            logger.error(f"Failed to create SUBSTITUTES relationships: {e}")
-            relationships_created['substitutes'] = 0
-
-        return relationships_created
-
+            logger.error(f"Failed to create product relationships: {e}")
+        
+        return results
+    
     def create_store_relationships(self) -> Dict[str, int]:
         """
-        Create relationships between stores based on proximity.
-
-        Creates NEARBY and IN_REGION relationships.
-
+        Create store relationships (nearby stores, same region).
+        
         Returns:
-            Dictionary with counts of relationships created
+            Dictionary with relationship counts
         """
-        logger.info(" Creating store relationships...")
-
-        relationships_created = {}
-
-        # Create NEARBY relationships (stores within 100km)
+        logger.info("🏪 Creating store relationships...")
+        
+        # Create NEARBY relationships (stores in same location)
         nearby_query = """
         MATCH (s1:Store), (s2:Store)
-        WHERE s1.store_id < s2.store_id
-          AND s1.latitude IS NOT NULL
-          AND s1.longitude IS NOT NULL
-          AND s2.latitude IS NOT NULL
-          AND s2.longitude IS NOT NULL
-        WITH s1, s2,
-             point({latitude: s1.latitude, longitude: s1.longitude}) AS p1,
-             point({latitude: s2.latitude, longitude: s2.longitude}) AS p2
-        WITH s1, s2,
-             point.distance(p1, p2) / 1000 AS distance_km
-        WHERE distance_km <= 100
-        MERGE (s1)-[n:NEARBY {distance_km: distance_km}]-(s2)
-        ON CREATE SET n.created_at = datetime()
-        RETURN count(n) as nearby_created
+        WHERE s1.location = s2.location 
+        AND id(s1) < id(s2)
+        MERGE (s1)-[r:NEARBY]->(s2)
+        RETURN count(r) as relationships_created
         """
-
-        try:
-            result = self._execute_with_retry(nearby_query, write=True)
-            record = result.single()
-            relationships_created['nearby'] = record['nearby_created'] if record else 0
-            logger.info(f" Created {relationships_created['nearby']} NEARBY relationships")
-        except Exception as e:
-            logger.error(f"Failed to create NEARBY relationships: {e}")
-            relationships_created['nearby'] = 0
-
+        
         # Create IN_REGION relationships
         region_query = """
-        MATCH (s:Store)
-        WHERE s.region IS NOT NULL AND s.region <> ""
-        MERGE (r:Region {name: s.region})
-        MERGE (s)-[:IN_REGION]->(r)
-        ON CREATE SET r.created_at = datetime()
-        RETURN count(*) as regions_created
+        MATCH (s1:Store), (s2:Store)
+        WHERE s1.region = s2.region 
+        AND id(s1) < id(s2)
+        AND s1.location <> s2.location
+        MERGE (s1)-[r:IN_REGION]->(s2)
+        RETURN count(r) as relationships_created
         """
-
+        
+        results = {'nearby': 0, 'in_region': 0}
+        
         try:
-            result = self._execute_with_retry(region_query, write=True)
-            record = result.single()
-            relationships_created['in_region'] = record['regions_created'] if record else 0
-            logger.info(f" Created {relationships_created['in_region']} IN_REGION relationships")
+            with self._driver.session() as session:
+                result = session.run(nearby_query)
+                results['nearby'] = result.single()['relationships_created']
+                
+                result = session.run(region_query)
+                results['in_region'] = result.single()['relationships_created']
+            
+            logger.info(f"✅ Created {results['nearby']} NEARBY, {results['in_region']} IN_REGION")
         except Exception as e:
-            logger.error(f"Failed to create IN_REGION relationships: {e}")
-            relationships_created['in_region'] = 0
+            logger.error(f"Failed to create store relationships: {e}")
+        
+        return results
 
-        return relationships_created
-
-    def get_product_recommendations(self, product_id: str, limit: int = 5) -> List[Dict]:
+    def create_demand_spillover_relationships(self) -> int:
         """
-        Get recommended products based on graph relationships.
-
-        Args:
-            product_id: Product ID to get recommendations for
-            limit: Maximum number of recommendations
-
+        Create DEMAND_SPILLOVER relationships based on COMPLEMENTS.
+        Rule: If products are complements, demand spills over with a coefficient
+        based on relationship strength.
+        
         Returns:
-            List of recommended products with relationship info
+            Number of relationships created
         """
+        logger.info("🌊 Creating DEMAND_SPILLOVER relationships...")
+        
         query = """
-        MATCH (p1:Product {product_id: $product_id})-[r:COMPLEMENTS]-(p2:Product)
-        RETURN p2.product_id as product_id,
+        MATCH (p1:Product)-[r:COMPLEMENTS]->(p2:Product)
+        WHERE r.strength > 5  // Threshold for significant relationship
+        
+        // Calculate spillover coefficient (normalize strength to 0-1 range approx)
+        // Assuming max strength might be around 100 based on transaction counts
+        WITH p1, p2, r, 
+             CASE 
+                WHEN r.strength > 100 THEN 0.5 
+                ELSE r.strength / 200.0 
+             END as spillover
+             
+        MERGE (p1)-[ds:DEMAND_SPILLOVER]->(p2)
+        SET ds.coefficient = spillover,
+            ds.lag_weeks = 0, // Immediate spillover assumed for cross-sell
+            ds.type = 'complementary'
+            
+        RETURN count(ds) as count
+        """
+        
+        try:
+            with self._driver.session() as session:
+                result = session.run(query)
+                count = result.single()['count']
+            logger.info(f"✅ Created {count} DEMAND_SPILLOVER relationships")
+            return count
+        except Exception as e:
+            logger.error(f"Failed to create DEMAND_SPILLOVER relationships: {e}")
+            return 0
+    
+    # =========================================================================
+    # Analytics Queries
+    # =========================================================================
+    
+    def get_product_recommendations(self, product_id: str, limit: int = 5) -> List[Dict]:
+        """Get product recommendations based on co-purchase patterns."""
+        query = """
+        MATCH (p1:Product {sku_id: $product_id})-[r:COMPLEMENTS]-(p2:Product)
+        RETURN p2.sku_id as recommended_sku,
                p2.category as category,
-               p2.price as price,
-               r.strength as relationship_strength,
-               'complements' as relationship_type
+               p2.brand as brand,
+               r.strength as strength
         ORDER BY r.strength DESC
         LIMIT $limit
         """
-
-        try:
-            result = self._execute_with_retry(query, {"product_id": product_id, "limit": limit})
-            recommendations = [record.data() for record in result]
-            logger.info(f"Found {len(recommendations)} product recommendations for {product_id}")
-            return recommendations
-        except Exception as e:
-            logger.error(f"Failed to get product recommendations: {e}")
-            return []
-
-    def get_store_network(self, store_id: str, max_distance_km: float = 100.0) -> List[Dict]:
-        """
-        Get nearby stores within distance.
-
-        Args:
-            store_id: Store ID to find nearby stores for
-            max_distance_km: Maximum distance in kilometers
-
-        Returns:
-            List of nearby stores with distance info
-        """
+        return self._execute_with_retry(query, {'product_id': product_id, 'limit': limit})
+    
+    def get_store_network(self, store_id: str, max_distance_km: int = 100) -> List[Dict]:
+        """Get nearby stores for a given store."""
         query = """
-        MATCH (s1:Store {store_id: $store_id})-[r:NEARBY]-(s2:Store)
-        WHERE r.distance_km <= $max_distance_km
+        MATCH (s1:Store {store_id: $store_id})-[r:NEARBY|IN_REGION]-(s2:Store)
         RETURN s2.store_id as store_id,
                s2.location as location,
-               r.distance_km as distance_km
-        ORDER BY r.distance_km
-        """
-
-        try:
-            result = self._execute_with_retry(query, {"store_id": store_id, "max_distance_km": max_distance_km})
-            nearby_stores = [record.data() for record in result]
-            logger.info(f"Found {len(nearby_stores)} nearby stores for {store_id}")
-            return nearby_stores
-        except Exception as e:
-            logger.error(f"Failed to get store network: {e}")
-            return []
-
-    def analyze_demand_propagation(self, product_id: str, max_depth: int = 3) -> Dict:
-        """
-        Analyze how demand for one product affects related products.
-
-        Args:
-            product_id: Product ID to analyze
-            max_depth: Maximum depth for relationship traversal
-
-        Returns:
-            Analysis of demand propagation network
-        """
-        query = """
-        MATCH path = (p1:Product {product_id: $product_id})-[:COMPLEMENTS*1..$max_depth]-(p2:Product)
-        WHERE p1 <> p2
-        WITH p2, min(length(path)) as shortest_path
-        RETURN p2.product_id as product_id,
-               p2.category as category,
-               shortest_path,
-               count(*) as paths_count
-        ORDER BY shortest_path, paths_count DESC
+               s2.region as region,
+               type(r) as relationship_type
         LIMIT 20
         """
-
-        try:
-            result = self._execute_with_retry(query, {"product_id": product_id, "max_depth": max_depth})
-            propagation_analysis = {
-                'source_product': product_id,
-                'affected_products': [record.data() for record in result],
-                'max_depth': max_depth
-            }
-            logger.info(f"Analyzed demand propagation for {product_id}: {len(propagation_analysis['affected_products'])} affected products")
-            return propagation_analysis
-        except Exception as e:
-            logger.error(f"Failed to analyze demand propagation: {e}")
-            return {'source_product': product_id, 'affected_products': [], 'max_depth': max_depth}
-
-    def get_database_stats(self) -> Dict:
-        """
-        Get comprehensive database statistics.
-
-        Returns:
-            Dictionary with database statistics
-        """
-        stats = {}
-
-        # Node counts by label
-        node_query = """
-        CALL db.labels() YIELD label
-        CALL {
-            WITH label
-            MATCH (n:`\"+label+\"`)
-            RETURN count(n) as count
+        return self._execute_with_retry(query, {'store_id': store_id})
+    
+    def get_database_stats(self) -> Dict[str, Any]:
+        """Get database statistics."""
+        stats = {
+            'total_nodes': 0,
+            'total_relationships': 0,
+            'nodes_by_label': {},
+            'relationships_by_type': {}
         }
-        RETURN label, count ORDER BY count DESC
-        """
-
+        
         try:
-            result = self._execute_with_retry(node_query)
-            stats['nodes_by_label'] = {record['label']: record['count'] for record in result}
+            with self._driver.session() as session:
+                # Total nodes
+                result = session.run("MATCH (n) RETURN count(n) as count")
+                stats['total_nodes'] = result.single()['count']
+                
+                # Total relationships
+                result = session.run("MATCH ()-[r]->() RETURN count(r) as count")
+                stats['total_relationships'] = result.single()['count']
+                
+                # Nodes by label
+                result = session.run("MATCH (n) RETURN labels(n)[0] as label, count(n) as count")
+                for record in result:
+                    stats['nodes_by_label'][record['label']] = record['count']
+                
+                # Relationships by type
+                result = session.run("MATCH ()-[r]->() RETURN type(r) as type, count(r) as count")
+                for record in result:
+                    stats['relationships_by_type'][record['type']] = record['count']
+                    
         except Exception as e:
-            logger.error(f"Failed to get node statistics: {e}")
-            stats['nodes_by_label'] = {}
-
-        # Relationship counts by type
-        rel_query = """
-        CALL db.relationshipTypes() YIELD relationshipType
-        CALL {
-            WITH relationshipType
-            MATCH ()-[r:`\"+relationshipType+\"`]-()
-            RETURN count(r) as count
-        }
-        RETURN relationshipType, count ORDER BY count DESC
-        """
-
-        try:
-            result = self._execute_with_retry(rel_query)
-            stats['relationships_by_type'] = {record['relationshipType']: record['count'] for record in result}
-        except Exception as e:
-            logger.error(f"Failed to get relationship statistics: {e}")
-            stats['relationships_by_type'] = {}
-
-        # Total counts
-        total_query = """
-        MATCH (n) RETURN count(n) as nodes
-        MATCH ()-[r]-() RETURN count(r) as relationships
-        """
-
-        try:
-            result = self._execute_with_retry(total_query)
-            record = result.single()
-            stats['total_nodes'] = record['nodes'] if record else 0
-            stats['total_relationships'] = record['relationships'] if record else 0
-        except Exception as e:
-            logger.error(f"Failed to get total counts: {e}")
-            stats['total_nodes'] = 0
-            stats['total_relationships'] = 0
-
+            logger.error(f"Failed to get database stats: {e}")
+        
         return stats
-
+    
     def clear_database(self) -> bool:
-        """
-        Clear all data from the database (use with caution!).
-
-        Returns:
-            True if successful
-        """
-        logger.warning(" Clearing all data from Neo4j database...")
-
+        """Clear all data from database. WARNING: Destructive!"""
+        logger.warning("⚠️ Clearing all data from Neo4j database...")
+        
         try:
-            self._execute_with_retry("MATCH (n) DETACH DELETE n", write=True)
-            logger.info(" Database cleared successfully")
+            with self._driver.session() as session:
+                session.run("MATCH (n) DETACH DELETE n")
+            logger.info("✅ Database cleared")
             return True
         except Exception as e:
             logger.error(f"Failed to clear database: {e}")
             return False
-
-    def close(self) -> None:
-        """Close database connection."""
-        if self.driver:
-            self.driver.close()
-            self.is_connected = False
-            logger.info(" Neo4j connection closed")
-
-    def __enter__(self):
-        """Context manager entry."""
-        return self
-
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        """Context manager exit."""
-        self.close()
