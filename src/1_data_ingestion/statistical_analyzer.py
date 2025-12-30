@@ -652,7 +652,7 @@ class TimeSeriesAnalyzer(FMCGStatisticalAnalyzer):
                             "noise_ratio": np.std(decomposition.resid)
                             / np.std(ts_data["daily_sales"]),
                         }
-                    except:
+                    except Exception:
                         continue
 
             # Determine primary seasonality
