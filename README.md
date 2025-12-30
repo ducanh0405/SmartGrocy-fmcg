@@ -49,6 +49,27 @@
 
 ## 🏗️ Architecture
 
+### Main Data Pipeline
+
+Complete end-to-end pipeline from raw CSV to trained models:
+
+![Main Data Pipeline](docs/images/main_data_pipeline.png)
+
+**Pipeline Workflow**: CSV → Ingestion → Processing → Feature Engineering → Memory Optimization → ETL → Neo4j → Validation → Training
+
+### Modular Business Intelligence System
+
+11 specialized business modules for comprehensive analytics:
+
+![Modular Business Pipeline](docs/images/modular_business_pipeline.png)
+
+**Module Categories**:
+- **Core Modules**: Demand Forecasting, Inventory Optimization, Dynamic Pricing, LLM Insights
+- **Advanced Analytics**: Channel Analysis, XYZ Volatility, Geographic Clustering, Weather Impact
+- **Customer Intelligence**: Market Basket, Product Recommendations, Customer Segmentation (RFM)
+
+### Component Overview
+
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │              DataStorm BI Platform                          │

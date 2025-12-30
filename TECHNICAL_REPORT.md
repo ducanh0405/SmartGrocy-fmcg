@@ -25,6 +25,32 @@
 
 ## 🏗️ System Architecture
 
+### Main Data Pipeline Visualization
+
+![Main Data Pipeline](docs/images/main_data_pipeline.png)
+
+**Pipeline Stages**:
+1. **Data Ingestion**: CSV → Parquet conversion with chunked processing
+2. **Data Processing**: Cleaning, validation, outlier handling
+3. **Feature Engineering**: 7 workstreams (WS1-WS7) generating 80+ features
+4. **Memory Optimization**: Reduce memory footprint to <500MB
+5. **ETL Processing**: Data transformation for Neo4j
+6. **Neo4j Loading**: Graph database population
+7. **Data Validation**: Quality checks and metrics
+8. **Business Optimization**: 11 analytical modules
+9. **Model Training**: XGBoost quantile regression
+
+### Modular Business Intelligence Architecture
+
+![Modular Business Pipeline](docs/images/modular_business_pipeline.png)
+
+**Module Layers**:
+- **Input**: Features, Transactions, Historical Sales
+- **Core Modules**: Forecasting, Inventory, Pricing, LLM Insights
+- **Advanced Analytics**: Channel, XYZ, Geographic, Weather
+- **Customer Intelligence**: Market Basket, Recommendations, Segmentation
+- **Output**: JSON reports, CSV analytics, Dashboard integration
+
 ### High-Level Architecture
 
 ```
