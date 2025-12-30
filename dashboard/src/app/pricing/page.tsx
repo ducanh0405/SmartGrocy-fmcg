@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useStore } from '@/components/StoreContext';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import Breadcrumb from '@/components/Breadcrumb';
 
 interface PricingStrategy {
   sku_id: string;
@@ -49,6 +50,7 @@ export default function PricingPage() {
 
   return (
     <div className='space-y-6'>
+      <Breadcrumb />
       <div className='bg-gradient-to-r from-green-600 to-emerald-600 rounded-xl p-6 text-white'>
         <h1 className='text-3xl font-bold'>🏷️ Pricing Strategy</h1>
         <p className='text-green-100 mt-2'>

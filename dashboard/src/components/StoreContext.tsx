@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import toast, { Toaster } from 'react-hot-toast';
 
 interface Store {
     id: string;
@@ -40,12 +41,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const setSelectedStore = (store: Store) => {
+        const previousStore = selectedStore;
         setSelectedStoreState(store);
         localStorage.setItem('selectedStore', JSON.stringify(store));
+
+        // Show toast notification (avoid showing on initial load)
+        if (previousStore && previousStore.id !== store.id) {
+            toast.success(`Switched to ${store.name}`, {
+                icon: '🏪',
+                duration: 2000,
+                position: 'top-right',
+            });
+        }
     };
 
     return (
         <StoreContext.Provider value={{ selectedStore, setSelectedStore, allStores: AVAILABLE_STORES }}>
+            <Toaster />
             {children}
         </StoreContext.Provider>
     );

@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useStore } from '@/components/StoreContext';
+import Breadcrumb from '@/components/Breadcrumb';
 
 interface Forecast {
     store_id: string;
@@ -53,6 +54,7 @@ export default function ForecastsPage() {
 
     return (
         <div className='space-y-6'>
+            <Breadcrumb />
             {/* Header with Store Context */}
             <div className='bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl p-6 text-white'>
                 <h1 className='text-3xl font-bold'>📈 Demand Forecasts</h1>
@@ -130,7 +132,7 @@ export default function ForecastsPage() {
                             </tr>
                         </thead>
                         <tbody className='divide-y divide-gray-200'>
-                            {forecasts.slice(0, 20).map((forecast, idx) => {
+                            {forecasts.map((forecast, idx) => {
                                 const expected = forecast.q_50 || Math.round((forecast.q_02 + forecast.q_98) / 2);
 
                                 return (
@@ -159,9 +161,9 @@ export default function ForecastsPage() {
                     </table>
                 </div>
 
-                {forecasts.length > 20 && (
+                {forecasts.length > 50 && (
                     <div className='mt-4 text-center text-sm text-gray-500'>
-                        Showing 20/{totalForecasts} forecasts. Contact to view all.
+                        Showing first 50 products. Use filters to narrow results.
                     </div>
                 )}
             </div>
