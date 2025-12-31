@@ -1,6 +1,6 @@
 """
 Generate multi-store data for dashboard with realistic variations
-- 50 unique SKUs per store (SKU0001 through SKU0050)
+- 200 unique SKUs per store (SKU0001 through SKU0200)
 - Realistic stock levels with proper CRITICAL/WARNING/HEALTHY distribution
 - Diverse pricing strategies (MAINTAIN/INCREASE/DECREASE)
 - Scaled forecast values (0-1000 range instead of millions)
@@ -45,7 +45,7 @@ def replicate_forecasts():
     base_date = datetime(2021, 1, 1)
     
     for store_id in STORES:
-        for sku_idx in range(50):  # 50 SKUs per store
+        for sku_idx in range(200):  # 200 SKUs per store
             sku_id = f"SKU{str(sku_idx + 1).zfill(4)}"
             
             # Generate 30 days of forecasts per product
@@ -74,7 +74,7 @@ def replicate_forecasts():
     with open(input_file, 'w') as f:
         json.dump(data, f, indent=2)
     
-    print(f"✅ Generated {len(new_data)} forecasts ({len(new_data)//10} per store, 50 SKUs × 30 days)")
+    print(f"✅ Generated {len(new_data)} forecasts ({len(new_data)//10} per store, 200 SKUs × 30 days)")
 
 
 def replicate_inventory():
@@ -92,7 +92,7 @@ def replicate_inventory():
     new_data = []
     
     for store_id in STORES:
-        for sku_idx in range(50):  # 50 unique SKUs
+        for sku_idx in range(200):  # 50 unique SKUs
             sku_id = f"SKU{str(sku_idx + 1).zfill(4)}"
             product_name = PRODUCT_NAMES[sku_idx % len(PRODUCT_NAMES)]
             
@@ -169,7 +169,7 @@ def replicate_pricing():
     new_data = []
     
     for store_id in STORES:
-        for sku_idx in range(50):  # 50 unique SKUs
+        for sku_idx in range(200):  # 50 unique SKUs
             sku_id = f"SKU{str(sku_idx + 1).zfill(4)}"
             product_name = PRODUCT_NAMES[sku_idx % len(PRODUCT_NAMES)]
             
@@ -268,9 +268,9 @@ if __name__ == "__main__":
     replicate_pricing()
     print()
     replicate_basket_analysis()
-    print("\n🎉 All data files updated with 10 stores and 50 unique SKUs!")
+    print("\n🎉 All data files updated with 10 stores and 200 unique SKUs!")
     print("\n📋 Summary:")
-    print("   • Forecasts: 15,000 records (10 stores × 50 SKUs × 30 days)")
-    print("   • Inventory: 500 items (10 stores × 50 SKUs)")
-    print("   • Pricing: 500 strategies (10 stores × 50 SKUs)")
+    print("   • Forecasts: 60,000 records (10 stores × 200 SKUs × 30 days)")
+    print("   • Inventory: 2,000 items (10 stores × 200 SKUs)")
+    print("   • Pricing: 2,000 strategies (10 stores × 200 SKUs)")
     print("   • Basket Analysis: Store-specific variations")
