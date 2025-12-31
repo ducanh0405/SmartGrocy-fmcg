@@ -60,17 +60,7 @@
 pip install -r requirements.txt
 ```
 
-### 2. Configuration
-
-```bash
-# Copy environment template
-cp .env.template .env
-
-# Edit .env with your settings
-# Required: NEO4J_URI, GOOGLE_API_KEY (for LLM insights)
-```
-
-### 3. Run Full Pipeline
+### Run Full Pipeline
 
 ```bash
 # Main training pipeline
@@ -160,26 +150,6 @@ datastorm/
 | Coverage | ≥ 85%    | **90.9%**     |
 ---
 
-## 🔧 Configuration
-
-### Environment Variables
-
-```env
-# Required
-NEO4J_URI=bolt://localhost:7687
-NEO4J_USER=neo4j
-NEO4J_PASSWORD=your_password
-
-# Optional (for LLM insights)
-GOOGLE_API_KEY=your_gemini_api_key
-
-# Model settings
-XGB_N_JOBS=6
-MAX_SAMPLE_SIZE=0  # 0 = use all data
-```
-
----
-
 ## 📚 Documentation
 
 - [Technical Report](TECHNICAL_REPORT.md) - System architecture & algorithms
@@ -212,7 +182,7 @@ MIT License - see [LICENSE](LICENSE) for details.
 
 ## 👥 Contributors
 
-- DataStorm Team
+- Lunous Team
 
 ---
 
