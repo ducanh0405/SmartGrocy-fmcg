@@ -15,7 +15,7 @@
 
 
 ## ✨ Key Features
-![Modular Business Pipeline](docs/images/modular_business_pipeline.png)
+![Modular Business Pipeline](docs/images/modular_architecture.png)
 ### 📊 Demand Forecasting
 - **XGBoost Quantile Regression** with 7 quantiles (Q02-Q98)
 - **Multi-step Forecasting**: Predict 1-30 days ahead
@@ -61,6 +61,8 @@ pip install -r requirements.txt
 ```
 
 ### Run Full Pipeline
+
+> **Note on Dashboard Data:** For demonstration purposes, the `localhost:2820` dashboard renders a curated **English-language sample dataset** to ensure a smooth, consistent visual experience during presentations. The underlying Python pipeline (`pipeline.py`) processes the full, raw Vietnamese transaction dataset (1.1M+ rows) to train the actual XGBoost models.
 
 ```bash
 # Main training pipeline
@@ -137,6 +139,21 @@ datastorm/
 ├── configs/                  # Configuration files
 └── archive/                  # Deprecated files
 ```
+
+---
+
+## 🔮 Future Roadmap
+
+### Phase 2: Hyper-Automation & MLOps
+To further scale SmartGrocy 2.0, we plan to transition from script-based execution to full orchestration:
+
+*   **Workflow Orchestration with n8n:**
+    *   Migrate `pipeline.py` steps into visual **n8n workflows** for easier monitoring and error handling.
+    *   Automate data ingestion triggers (e.g., "New CSV Uploaded" -> "Trigger Re-training").
+*   **Event-Driven Architecture:**
+    *   Replace batch processing with **Apache Kafka** for real-time inventory updates.
+*   **Auto-Retraining Pipelines:**
+    *   Implement drift detection (EvidentlyAI) to automatically trigger model retraining when data distribution shifts.
 
 ---
 

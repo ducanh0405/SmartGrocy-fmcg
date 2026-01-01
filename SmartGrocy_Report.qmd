@@ -140,6 +140,8 @@ SmartGrocy is deployed as a fully operational decision support system built on *
 
 **Note on AI Integration:** The LLM Insights Agent is accessible throughout the application via the robot icon button, providing context-aware answers to natural language queries.
 
+> **Note on Dashboard Data:** For demonstration purposes, the deployed dashboard renders a curated **English-language sample dataset** to ensure a smooth, consistent visual experience during presentations. The underlying Python pipeline (`pipeline.py`) processes the full, raw Vietnamese transaction dataset (1.1M+ rows) to train the actual XGBoost models.
+
 ## Store Selection & Overview
 Managers can view high-level revenue and health status across all store locations before diving into specifics.
 
@@ -227,6 +229,7 @@ While SmartGrocy 2.0 is a robust system, we acknowledge certain limitations:
 1.  **Cold Start Problem:** New products without historical sales data still rely on category averages. Future work will implement **Item Embeddings** to infer demand based on product metadata similarity.
 2.  **Graph Computation Costs:** As the transaction graph grows, real-time traversal becomes computationally expensive. We plan to implement **Graph Sampling** techniques to optimize performance.
 3.  **Real-time Inventory Latency:** Currently, inventory updates batch every 15 minutes. We aim to move to an **Event-Driven Architecture (Kafka)** for true real-time synchronization.
+4.  **Hyper-Automation with n8n:** To reduce manual pipeline maintenance, we plan to migrate our orchestration layer to **n8n**. This low-code workflow automation tool will allow for visual monitoring of data ingestion triggers and automated re-training loops when data drift is detected.
 
 # Conclusion
 
