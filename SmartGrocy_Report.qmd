@@ -84,6 +84,15 @@ The target variable (`units_sold`) exhibited severe right-skewness. We applied a
 
 # Advanced Methodology & Technical Implementation
 
+## Model Selection & Justification
+Before standardizing on XGBoost, we evaluated three distinct modeling approaches. The selection process was driven by the specific constraints of the FMCG retail environment: high dimensionality (thousands of SKUs) and the need for interpretability.
+
+| Model | Verdict | Justification for Rejection/Adoption |
+|:---|:---|:---|
+| **ARIMA / Prophet** | Rejected | Strictly univariate; failed to capture complex exogenous drivers like "Price Elasticity" or "Cross-category Cannibalization." |
+| **LSTM / DeepAR** | Rejected | "Data Hungry" and computationally expensive. Suffered from the "Cold Start" problem for new items and lacked feature interpretability for business users. |
+| **XGBoost (Winner)** | **Adopted** | **Robustness:** Handles missing data nativley. **Scalability:** Quantile loss function allows for direct risk optimization. **Speed:** Trains 10x faster than Deep Learning baselines on tabular data. |
+
 ## The Shift to Quantile Regression
 Standard forecasting minimizes Mean Squared Error (MSE) to predict the **average** demand. In fresh retail, predicting the average is dangerous. To solve this, we employed **XGBoost Quantile Regression**, minimizing the **Pinball Loss Function**:
 
