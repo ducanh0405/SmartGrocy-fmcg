@@ -1,10 +1,14 @@
 ---
-title: "SmartGrocy 2.0: The Cognitive Retail Operating System"
+title: "SmartGrocy : The Cognitive Retail Operating System"
 subtitle: "Final Report"
 author: "Team Lunous"
 date: "December 31, 2025"
 format:
   pdf:
+    toc: true
+    toc-depth: 3
+    toc-title: "Table of Contents"
+    number-depth: 2
     pdf-engine: xelatex
     documentclass: extarticle
     fontsize: 13pt
@@ -17,7 +21,7 @@ format:
 
 # Executive Summary
 
-SmartGrocy 2.0 represents a comprehensive evolution from a traditional demand forecasting prototype to a fully integrated, cognitive retail operating system. While our initial development phase successfully established the theoretical viability of advanced forecasting models, the current system focuses aggressively on **feasibility, scalability, and holistic business impact**.
+SmartGrocy represents a comprehensive evolution from a traditional demand forecasting prototype to a fully integrated, cognitive retail operating system. While our initial development phase successfully established the theoretical viability of advanced forecasting models, the current system focuses aggressively on **feasibility, scalability, and holistic business impact**.
 
 In the volatile "Quick Commerce" sector, accurate prediction alone is insufficient; retailers require a responsive, intelligent ecosystem that can **act** on predictions to preserve thin margins and ensure operational resilience. Our upgraded system integrates a high-fidelity **XGBoost Quantile Regression** model with a sophisticated **Conformalized Quantile Regression (CQR)** calibration layer. This dual-stage approach achieves a robust **Mean R² score of 0.8587** and, crucially, a verified **Coverage Rate of 90.9%**.
 
@@ -25,7 +29,7 @@ In the volatile "Quick Commerce" sector, accurate prediction alone is insufficie
 
 This coverage metric indicates that our probabilistic confidence intervals successfully capture true demand over 90% of the time, far exceeding the industry standard of 85% required for automated inventory replenishment systems. This level of reliability allows retailers to trust the system with automated reordering, significantly reducing manual overhead.
 
-Beyond core prediction, SmartGrocy 2.0 introduces a revolutionary "7+3" modular architecture powered by **Neo4j Graph Database** technology. This architectural pivot from standard tabular data allows for complex relationship mapping (Market Basket Analysis) that traditional SQL databases cannot handle efficiently at scale. It is projected to generate **2.5 - 3.0 Million VND** in annual impact per store by simultaneously optimizing inventory costs (reducing holding costs and waste) and unlocking new revenue streams through personalized, graph-based recommendations.
+Beyond core prediction, SmartGrocy introduces a revolutionary "7+3" modular architecture powered by **Neo4j Graph Database** technology. This architectural pivot from standard tabular data allows for complex relationship mapping (Market Basket Analysis) that traditional SQL databases cannot handle efficiently at scale. It is projected to generate **2.5 - 3.0 Million VND** in annual impact per store by simultaneously optimizing inventory costs (reducing holding costs and waste) and unlocking new revenue streams through personalized, graph-based recommendations.
 
 # Introduction & Market Analysis
 
@@ -38,6 +42,103 @@ Our deep-dive analysis of the retail dataset reveals a chronic disconnect betwee
 1.  **Spoilage Rates:** Traditional ordering systems, driven by static averages, often over-order to be "safe." This results in 5-12% waste in fresh produce categories (vegetables, meat, dairy), leading to significant revenue leakage.
 2.  **Stockout Rates:** Conversely, unexpected demand spikes lead to stockout rates of 7-10% during peak hours. In the hyper-competitive E-Grocery market, a customer facing a stockout doesn't just wait; they switch apps.
 3.  **Data Disconnect:** Most legacy retailer systems treat products as isolated rows in a spreadsheet. They miss the latent, graph-like connections that drive basket size and profitability.
+
+# Data Strategy & Engineering
+
+## Managing Data Quality at Scale
+The primary challenge in developing SmartGrocy was not algorithm discovery, but managing the raw data reality. We processed over **1.1 million transaction records**, encountering significant quality hurdles:
+
+* **Data Inconsistency:** Key columns like dates arrived with trailing whitespace, and boolean flags mixed formats. We implemented a rigorous `clean_pipeline.py` using **Great Expectations** to enforce strict schema contracts.
+* **Business Logic Violations:** We detected anomalies such as negative `stock_on_hand` values.
+
+### Exploratory Data Analysis (EDA)
+To understand the underlying demand patterns of the 3-year historical dataset (1.1 million records), we conducted a comprehensive Time Series Decomposition.
+
+**3-Year Trend Analysis:**
+The monthly sales aggregation reveals a consistent upward trajectory, with clear annual peaks corresponding to the Tet Holiday season (January/February).
+
+![3-Year Monthly Sales Trend: Demonstrating consistent YOY growth and holiday spikes](docs/images/report_eda/3_year_sales_trend.png){fig-align="center" width=90%}
+
+**Seasonality Decomposition:**
+Decomposing the signal into Trend, Seasonality, and Residual components confirms strong weekly cyclicity (weekend peaks) and annual seasonality. This validates our decision to use Fourier terms in Feature Engineering.
+
+![Seasonality Decomposition: Isolating Trend and Weekly/Annual Cycles](docs/images/report_eda/seasonality_decomposition.png){fig-align="center" width=90%}
+
+### Advanced Data Strategy: Handling Imperfections
+Our analysis revealed two critical data quality issues: Missing Values and Outliers.
+
+#### Handling Missing Values
+In a continuous time-series, simply dropping rows with missing data breaks the temporal continuity required for lag feature generation. Instead, we adopted a **Domain-Aware Imputation Strategy**:
+*   **Price:** Imputed using a **7-Day Rolling Median** of the specific store-item combination. This preserves local price trends better than a global mean.
+*   **Inventory:** Missing inventory records were treated as "Censored Demand" and filled with `0`, but flagged with a binary `is_imputed` feature so the model can learn from this artificial zero.
+
+#### Outlier Detection & Treatment
+FMCG data is prone to "Black Swan" events (e.g., panic buying).
+*   **Detection:** We utilized the **Interquartile Range (IQR)** method. Points falling outside $Q3 + 1.5 * IQR$ were flagged.
+*   **Treatment (Winsorization):** rather than removing these valid high-demand signals, we **Capped** them at the 99th percentile value. This prevents the model from overfitting to extreme noise while still capturing the signal of high demand.
+
+![Outlier Handling Strategy: Capping Extreme Values at 99th Percentile](docs/images/report_eda/outlier_distribution.png){fig-align="center" width=100%}
+
+### Feature Correlation & Category Analysis
+To validate our feature engineering hypotheses, we examined the relationships between variables.
+
+**Correlation Heatmap:**
+The matrix highlights a strong negative correlation between `discount_pct` and `list_price`, and a positive correlation between `units_sold` and `discount_pct` (confirming price elasticity).
+
+![Feature Correlation Heatmap: Validating Feature Interactions](docs/images/report_eda/correlation_heatmap.png){fig-align="center" width=70%}
+
+**Category Distribution (Pareto Analysis):**
+The top 20% of categories drive over 70% of total volume, consistent with the **Pareto Principle (80/20 Rule)**. This justified our decision to implement weighted loss functions to prioritize high-volume items.
+
+![Pareto Analysis of Sales by Category](docs/images/report_eda/category_distribution.png){fig-align="center" width=100%}
+
+The comprehensive workflow integrating these cleaning, imputation, and feature engineering steps is illustrated in the end-to-end pipeline diagram below.
+
+![End-to-End Data Pipeline: From Ingestion to Feature Engineering (WS1-WS8)](docs/images/pipeline_diagram_report_v3.png){fig-align="center" width=100%}
+
+## Feature Engineering Workstreams (WS)
+To capture the nuance of consumer behavior, we structured our feature engineering into 8 parallel workstreams (WS):
+
+
+
+
+### WS1: Temporal Features (Cyclical Encoding) {-}
+*   **Concept**: Time is cyclical, not linear (e.g., Hour 23 is close to Hour 0).
+*   **Implementation**: We decomposed timestamp data into `day_of_week`, `week_of_year`, `month`, and `quarter`. To preserve continuity, we applied sine/cosine transformations (`sin_day`, `cos_day`).
+*   **Flags**: Added binary features like `is_weekend`, `is_holiday`, `is_month_start`, and `is_month_end` to capture calendar-specific shopping behaviors.
+
+### WS2: Product Features & Hierarchy {-}
+*   **SKU Statistics**: Calculated `avg_price` and `price_std` to capture the pricing volatility of each item.
+*   **Categorical Encoding**: Hierarchical encoding for `category`, `subcategory`, and `brand`.
+*   **Market Position**: Derived `brand_market_share` and `product_rank` within category to prioritize high-performing SKUs.
+
+### WS3: Store & Location Intelligence {-}
+*   **Physical Attributes**: Integrated `store_size` and `store_type` metadata.
+*   **Geospatial**: Utilized `latitude`/`longitude` and derived `city`/`region` groupings to capture regional preferences.
+*   **Performance Metrics**: Aggregated `avg_daily_sales` and `growth_rate` per store to normalize baseline demand differences.
+
+### WS4: Promotional Dynamics {-}
+*   **Discount Depth**: Calculated `discount_depth` (original vs list price) to quantify incentive strength.
+*   **Campaign Logic**: Features like `campaign_type` and `campaign_duration`.
+*   **Price Signal**: Created change flags (`price_drop_flag`, `price_rise_flag`) to detect customer sensitivity to recent price movements.
+
+### WS5: Advanced Time-Series Dynamics {-}
+*   **Lag Features**: To capture auto-correlation, we generated `lag_1_day`, `lag_7_days` (same day last week), `lag_14_days`, and `lag_28_days`.
+*   **Rolling Statistics**: Implemented `rolling_mean_7d` and `rolling_std_7d` to capture short-term trends and volatility.
+*   **Seasonality**: Applied `seasonal_decompose` to extract the underlying `trend_component` from the noisy daily signal.
+
+### WS6: Feature Interaction & Selection {-}
+*   **Target Encoding**: Applied Mean Encoding to high-cardinality variables (`Store_ID`, `Item_ID`) to capture interactions without sparse vectors.
+*   **Selection Process**:
+    *   **Correlation Filter**: Removed features with correlation > 0.95.
+    *   **Variance Filter**: Dropped constant features (variance < 0.01).
+    *   **Importance Ranking**: Used Random Forest importance to select the final top 80 features.
+
+
+
+## Feature Selection
+The target variable (`units_sold`) exhibited severe right-skewness. We applied a `log1p` transformation to normalize the distribution. Using **Random Forest Importance Ranking**, we distilled the feature set down to the **top 51 features**.
+
 
 # System Architecture: The "7+3" Modular Design
 
@@ -57,30 +158,6 @@ To ensure scalability, maintainability, and ease of upgrades, we architected Sma
 * **Geospatial Analytics:** Clusters stores based on location behavior and demographics. This is critical for solving the "Cold Start" problem for new store openings.
 * **Channel Analytics:** Segments demand patterns between App-based orders (high volatility) and In-store POS transactions (stable), allowing for channel-specific inventory buffering.
 
-# Data Strategy & Engineering
-
-## Managing Data Quality at Scale
-The primary challenge in developing SmartGrocy 2.0 was not algorithm discovery, but managing the raw data reality. We processed over **1.1 million transaction records**, encountering significant quality hurdles:
-
-* **Data Inconsistency:** Key columns like dates arrived with trailing whitespace, and boolean flags mixed formats. We implemented a rigorous `clean_pipeline.py` using **Great Expectations** to enforce strict schema contracts.
-* **Business Logic Violations:** We detected anomalies such as negative `stock_on_hand` values. We applied domain-driven imputation: negative inventory was reset to zero (treating it as censored demand), and missing prices were imputed using rolling 7-day medians.
-
-![End-to-End Data Pipeline: From Ingestion to Feature Engineering (WS1-WS8)](docs/images/pipeline_diagram_report_v3.png){fig-align="center" width=100%}
-
-## Feature Engineering Workstreams (WS)
-To capture the nuance of consumer behavior, we structured our feature engineering into 8 parallel workstreams (WS):
-
-* **WS1 (Temporal Basics):** Utilized **Cyclical encoding (Sine/Cosine)** for Hour, Day, and Month features to preserve seasonal continuity.
-* **WS2 (Lagged Dynamics):** Engineered auto-regressive features including `lag_1h` and `lag_168h`. Crucially, we implemented **"Rolling Statistics"** over 7-day and 30-day windows to capture trend stability.
-* **WS3 (Price Elasticity):** Calculated a `price_ratio` feature to quantify discount depth.
-* **WS4 (Holiday Effects):** Boolean flags for holidays were modulated by 'Days Until Holiday' countdowns to capture pre-holiday stockpiling.
-* **WS5 (Interactions):** Generated cross-features such as Category x Weather to detect specific sensitivities.
-* **WS6 (Target Encoding):** Applied Mean Encoding to high-cardinality categorical variables (like `Store_ID` and `Item_ID`) to capture the inherent demand baseline of specific entities without exploding dimensionality.
-* **WS7 (Fourier Analysis):** Decomposed long-term seasonality trends using Fourier terms to capture annual and quarterly cycles that simple lag features might miss.
-* **WS8 (Inventory State Flags):** Created boolean flags indicating recent stockout events (e.g., `was_out_of_stock_last_7d`) to help the model distinguish between "zero demand" and "zero supply".
-
-## Feature Selection
-The target variable (`units_sold`) exhibited severe right-skewness. We applied a `log1p` transformation to normalize the distribution. Using **Random Forest Importance Ranking**, we distilled the feature set down to the **top 51 features**.
 
 # Advanced Methodology & Technical Implementation
 
@@ -137,7 +214,7 @@ $$
 
 # Technical Innovation: The Knowledge Graph
 
-A key differentiator of SmartGrocy 2.0 is the migration from a purely tabular SQL architecture to a **Graph Database (Neo4j)** for relationship modeling.
+A key differentiator of SmartGrocy is the migration from a purely tabular SQL architecture to a **Graph Database (Neo4j)** for relationship modeling.
 
 ![Smart Grocy Knowledge Graph Schema](docs/images/neo4j_schema_diagram.png){fig-align="center" width=90%}
 
@@ -198,7 +275,7 @@ To ensure timely delivery and systematic execution, the project was managed acro
 
 # Infrastructure & Scalability 
 
-To ensure SmartGrocy 2.0 can handle real-world scale, the deployment infrastructure is designed for high availability and low latency:
+To ensure SmartGrocy can handle real-world scale, the deployment infrastructure is designed for high availability and low latency:
 
 * **Cloud Provider:** Deployed on **AWS (Amazon Web Services)**.
 * **Compute:** The Frontend (Next.js) and Backend (FastAPI) are containerized using **Docker** and orchestrated via **Kubernetes (EKS)** to handle auto-scaling during peak shopping hours.
@@ -209,7 +286,7 @@ To ensure SmartGrocy 2.0 can handle real-world scale, the deployment infrastruct
 
 # Business Impact & Financial Projections
 
-Deploying SmartGrocy 2.0 drives value through **Cost Reduction** and **Revenue Expansion**.
+Deploying SmartGrocy drives value through **Cost Reduction** and **Revenue Expansion**.
 
 ![Spoilage Reduction Impact (75% reduction)](docs/images/report/fig6_spoilage_reduction.png){fig-align="center" width=100%}
 
@@ -233,7 +310,7 @@ Deploying SmartGrocy 2.0 drives value through **Cost Reduction** and **Revenue E
 
 # Limitations & Future Work
 
-While SmartGrocy 2.0 is a robust system, we acknowledge certain limitations:
+While SmartGrocy is a robust system, we acknowledge certain limitations:
 
 1.  **Cold Start Problem:** New products without historical sales data still rely on category averages. Future work will implement **Item Embeddings** to infer demand based on product metadata similarity.
 2.  **Graph Computation Costs:** As the transaction graph grows, real-time traversal becomes computationally expensive. We plan to implement **Graph Sampling** techniques to optimize performance.
@@ -242,12 +319,20 @@ While SmartGrocy 2.0 is a robust system, we acknowledge certain limitations:
 
 # Conclusion
 
-SmartGrocy 2.0 demonstrates that high-performance data science can be successfully translated into a robust, user-friendly product. With a **Mean R² of 0.8587**, a verified **90.9% Coverage Rate**, and a fully interactive **React Dashboard**, SmartGrocy is ready for pilot deployment today to drive immediate operational efficiency.
+SmartGrocy demonstrates that high-performance data science can be successfully translated into a robust, user-friendly product. With a **Mean R² of 0.8587**, a verified **90.9% Coverage Rate**, and a fully interactive **React Dashboard**, SmartGrocy is ready for pilot deployment today to drive immediate operational efficiency.
+
 
 # References
-* XGBoost: Chen, T., & Guestrin, C. (2016). "XGBoost: A Scalable Tree Boosting System." KDD '16.
-* CQR: Romano, Y., Patterson, E., & Candès, E. (2019). "Conformalized Quantile Regression." NeurIPS.
-* Graph Databases: Robinson, I., Webber, J., & Eifrem, E. (2013). *Graph Databases*. O'Reilly Media.
-* Inventory Mgmt: Silver, E. A., Pyke, D. F., & Thomas, D. J. (2016). *Inventory and Production Management in Supply Chains*.
-* Market Basket: Agrawal, R., & Srikant, R. (1994). "Fast algorithms for mining association rules." VLDB.
-* MLOps: Great Expectations Documentation (2024). "Data Quality Monitoring in ML Pipelines."
+* **XGBoost & Forecasting:**
+    * Chen, T., & Guestrin, C. (2016). "XGBoost: A Scalable Tree Boosting System." *KDD '16*.
+    * Wang, B., & Leu, J. (2022). "Sales Forecasting Using XGBoost in Retail Supply Chains." *IEEE International Conference on Applied Artificial Intelligence*.
+* **Conformal Prediction:**
+    * Romano, Y., Patterson, E., & Candès, E. (2019). "Conformalized Quantile Regression." *NeurIPS*.
+    * Stankeviciute, K., Alaa, A. M., & van der Schaar, M. (2021). "Conformal Time-series Forecasting." *NeurIPS 34*.
+    * Xu, C., & Xie, Y. (2023). "Conformal Prediction for Time Series: A Distribution-Free Approach." *IEEE Transactions on PAMI*.
+* **Generative AI & LLMs:**
+    * Reis, J., et al. (2024). "Large Language Models in Supply Chain Management: A Framework." *Journal of Business Logistics*.
+* **Graph Analytics:**
+    * Needham, M., & Hodler, A. E. (2019). *Graph Algorithms: Practical Examples in Apache Spark and Neo4j*. O'Reilly Media.
+    * Liu, S., et al. (2020). "Basket Recommendation with Multi-Intent Translation Graph Neural Network." *WWW '20*.
+    * Bloomberg ML Team. (2024). "Graph Neural Network Models for Retail Basket Recommendation Prediction." *Bloomberg-Columbia ML in Finance Conference*.
