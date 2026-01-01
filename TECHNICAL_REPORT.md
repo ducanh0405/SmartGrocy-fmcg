@@ -42,7 +42,7 @@
 
 ### Modular Business Intelligence Architecture
 
-![Modular Business Pipeline](docs/images/modular_business_pipeline.png)
+![Modular System Architecture](docs/images/modular_architecture.png)
 
 **Module Layers**:
 - **Input**: Features, Transactions, Historical Sales

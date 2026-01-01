@@ -1,13 +1,12 @@
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { StoreProvider } from '@/components/StoreContext';
-import ChatWidget from '@/components/ChatWidget';
 import Link from 'next/link';
 
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata = {
-  title: 'Smart Grocy',
+  title: 'DataStorm BI',
   description: 'AI-Powered FMCG Analytics',
 };
 
@@ -27,7 +26,7 @@ export default function RootLayout({
                 <div className="flex">
                   <div className="flex-shrink-0 flex items-center">
                     <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">
-                      🛒 Smart Grocy
+                      ⚡ DataStorm
                     </span>
                   </div>
                   <div className="hidden sm:ml-6 sm:flex sm:space-x-8">
@@ -66,9 +65,6 @@ export default function RootLayout({
           <main className="pt-20 pb-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             {children}
           </main>
-
-          {/* System Bot Chat Widget */}
-          <ChatWidget />
         </StoreProvider>
       </body>
     </html>

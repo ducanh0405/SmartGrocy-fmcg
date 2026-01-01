@@ -14,8 +14,8 @@ export default function ChatMessage({ role, content, timestamp }: ChatMessagePro
   return (
     <div className={isUser ? 'flex mb-4 justify-end' : 'flex mb-4 justify-start'}>
       {!isUser && (
-        <div className="flex-shrink-0 w-9 h-9 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 flex items-center justify-center text-white text-lg mr-2 mt-1">
-          🤖
+        <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 flex items-center justify-center text-white text-sm mr-2 mt-1">
+
         </div>
       )}
       <div className={isUser ? 'max-w-[80%] rounded-2xl px-4 py-3 bg-blue-600 text-white' : 'max-w-[80%] rounded-2xl px-4 py-3 bg-gradient-to-r from-gray-100 to-gray-50 text-gray-900'}>

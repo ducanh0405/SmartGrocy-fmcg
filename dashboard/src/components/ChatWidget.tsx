@@ -31,32 +31,24 @@ export default function ChatWidget() {
       {/* Chat Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-8 right-8 w-16 h-16 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center text-white z-50 hover:scale-110"
-        title="Smart Grocy AI Assistant"
+        className="fixed bottom-6 right-6 w-16 h-16 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center text-white text-2xl z-50 hover:scale-110"
       >
-        <span className="text-3xl">{isOpen ? '✕' : '🤖'}</span>
+        {isOpen ? '' : ''}
       </button>
 
       {/* Chat Window */}
       {isOpen && (
-        <div className="fixed bottom-28 right-8 w-96 h-[600px] bg-white rounded-2xl shadow-2xl flex flex-col z-50 border border-gray-200">
+        <div className="fixed bottom-24 right-6 w-96 h-[600px] bg-white rounded-2xl shadow-2xl flex flex-col z-50 border border-gray-200">
           {/* Header */}
           <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4 rounded-t-2xl">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur flex items-center justify-center text-2xl">
-                  🤖
-                </div>
-                <div>
-                  <h3 className="font-bold text-lg">
-                    System Bot
-                  </h3>
-                  <p className="text-xs text-blue-100">Smart Grocy AI Assistant</p>
-                </div>
+              <div>
+                <h3 className="font-bold text-lg">System Bot</h3>
+                <p className="text-xs text-blue-100">DataStorm AI Assistant</p>
               </div>
               <button
                 onClick={clearHistory}
-                className="text-xs bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-lg transition font-medium"
+                className="text-xs bg-white/20 hover:bg-white/30 px-3 py-1 rounded-lg transition"
               >
                 Clear
               </button>
@@ -67,8 +59,8 @@ export default function ChatWidget() {
           <div className="flex-1 overflow-y-auto p-4 bg-gray-50">
             {messages.length === 0 && (
               <div className="text-center text-gray-400 mt-20">
-                <div className="text-6xl mb-4">🤖</div>
-                <p className="text-sm font-semibold text-gray-600">Hi! I'm System Bot.</p>
+                <div className="text-4xl mb-4"></div>
+                <p className="text-sm">Hi! I'm System Bot.</p>
                 <p className="text-xs mt-2">Ask me about forecasts, inventory, or pricing!</p>
               </div>
             )}
@@ -84,9 +76,6 @@ export default function ChatWidget() {
 
             {isLoading && (
               <div className="flex justify-start mb-4">
-                <div className="flex-shrink-0 w-9 h-9 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 flex items-center justify-center text-white text-lg mr-2 mt-1">
-                  🤖
-                </div>
                 <div className="bg-gray-100 rounded-2xl px-4 py-3">
                   <div className="flex space-x-2">
                     <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
