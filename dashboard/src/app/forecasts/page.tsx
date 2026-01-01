@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { useStore } from '@/components/StoreContext';
 import Breadcrumb from '@/components/Breadcrumb';
+import { ForecastChart } from '@/components/ForecastChart';
 
 interface Forecast {
     store_id: string;
@@ -16,6 +17,7 @@ export default function ForecastsPage() {
     const { selectedStore } = useStore();
     const [forecasts, setForecasts] = useState<Forecast[]>([]);
     const [loading, setLoading] = useState(true);
+    const [selectedSKU, setSelectedSKU] = useState<string>('');
 
     useEffect(() => {
         if (!selectedStore) return;
@@ -28,7 +30,7 @@ export default function ForecastsPage() {
                     const storeForecasts = data.data.filter((f: Forecast) =>
                         f.store_id === selectedStore.id
                     );
-                    setForecasts(storeForecasts.slice(0, 50));
+                    setForecasts(storeForecasts);
                 }
                 setLoading(false);
             })
@@ -51,6 +53,29 @@ export default function ForecastsPage() {
         ? Math.round(forecasts.reduce((sum, f) => sum + (f.q_50 || (f.q_02 + f.q_98) / 2), 0) / totalForecasts)
         : 0;
     const uniqueProducts = Array.from(new Set(forecasts.map(f => f.sku_id))).length;
+
+    // Get unique SKUs and auto-select first one
+    const uniqueSKUs = Array.from(new Set(forecasts.map(f => f.sku_id))).sort();
+    if (!selectedSKU && uniqueSKUs.length > 0) {
+        setSelectedSKU(uniqueSKUs[0]);
+    }
+
+    // Prepare chart data for selected SKU
+    const selectedSKUForecasts = forecasts
+        .filter(f => f.sku_id === selectedSKU)
+        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    const chartData = selectedSKUForecasts.map(f => ({
+        date: new Date(f.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        prediction: f.q_50 || Math.round((f.q_02 + f.q_98) / 2),
+        lower: Math.round(f.q_02),
+        upper: Math.round(f.q_98)
+    }));
+
+    // Filter table data based on selected SKU
+    const tableForecasts = selectedSKU === 'ALL'
+        ? forecasts.slice(0, 50)
+        : forecasts.filter(f => f.sku_id === selectedSKU).slice(0, 30);
 
     return (
         <div className='space-y-6'>
@@ -82,28 +107,71 @@ export default function ForecastsPage() {
                 </div>
             </div>
 
-            {/* Explanation Box */}
-            <div className='card bg-amber-50 border-l-4 border-amber-500'>
-                <div className='flex items-start gap-3'>
-                    <div className='text-2xl'>💡</div>
-                    <div>
-                        <div className='font-bold text-amber-900 mb-1'>How to Read Forecast Table:</div>
-                        <div className='text-sm text-amber-800 space-y-1'>
-                            <div>• <strong>Conservative</strong>: Minimum expected sales (2% chance of being lower)</div>
-                            <div>• <strong>Expected</strong>: Most likely sales volume (median value)</div>
-                            <div>• <strong>Optimistic</strong>: Maximum potential sales (2% chance of being higher)</div>
-                        </div>
+            {/* 30-Day Forecast Chart with SKU Selector */}
+            <div className='card'>
+                <div className='flex items-center justify-between mb-4'>
+                    <h3 className='text-lg font-bold text-gray-900 flex items-center gap-2'>
+                        <span>📊</span>
+                        <span>30-Day Demand Forecast</span>
+                    </h3>
+                    <div className='flex items-center gap-3'>
+                        <label className='text-sm font-medium text-gray-700'>Select Product:</label>
+                        <select
+                            value={selectedSKU}
+                            onChange={(e) => setSelectedSKU(e.target.value)}
+                            className='px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900 font-mono'
+                        >
+                            <option value="ALL">📋 All Products</option>
+                            {uniqueSKUs.map(sku => (
+                                <option key={sku} value={sku}>{sku}</option>
+                            ))}
+                        </select>
+                    </div>
+                </div>
+
+
+                {selectedSKU === 'ALL' ? (
+                    <div className='text-center py-12 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg'>
+                        <div className='text-5xl mb-3'>📊</div>
+                        <div className='text-lg font-medium text-gray-800 mb-2'>Select a specific product to view its 30-day forecast</div>
+                        <div className='text-sm text-gray-600'>Choose a SKU from the dropdown above to see the demand trend</div>
+                    </div>
+                ) : chartData.length > 0 ? (
+                    <ForecastChart data={chartData} />
+                ) : (
+                    <div className='text-center py-12 text-gray-500'>
+                        <div className='text-4xl mb-2'>📈</div>
+                        <div>No forecast data available for {selectedSKU}</div>
+                    </div>
+                )}
+
+                <div className='mt-4 p-3 bg-blue-50 rounded-lg'>
+                    <div className='text-sm text-blue-900'>
+                        <strong>Chart Legend:</strong>
+                        <span className='ml-2'>Blue Line = Most Likely Forecast</span>
+                        <span className='ml-3'>Light Blue Area = Confidence Range (Conservative to Optimistic)</span>
                     </div>
                 </div>
             </div>
 
-            {/* Compact Forecast Table */}
+
+
+            {/* Filtered Forecast Table */}
             <div className='card'>
-                <h3 className='text-lg font-bold text-gray-900 mb-4 flex items-center gap-2'>
-                    <span>📋</span>
-                    <span>Detailed Forecast Table</span>
-                    <span className='text-sm font-normal text-gray-500'>({totalForecasts} products)</span>
-                </h3>
+                <div className='flex items-center justify-between mb-4'>
+                    <h3 className='text-lg font-bold text-gray-900 flex items-center gap-2'>
+                        <span>📋</span>
+                        <span>Detailed Forecast Table</span>
+                        {selectedSKU !== 'ALL' && (
+                            <span className='text-sm font-normal bg-blue-100 text-blue-700 px-3 py-1 rounded-full'>
+                                Filtered: {selectedSKU}
+                            </span>
+                        )}
+                    </h3>
+                    <span className='text-sm text-gray-500'>
+                        Showing {tableForecasts.length} forecast{tableForecasts.length !== 1 ? 's' : ''}
+                    </span>
+                </div>
 
                 <div className='overflow-x-auto'>
                     <table className='w-full text-sm'>
@@ -132,7 +200,7 @@ export default function ForecastsPage() {
                             </tr>
                         </thead>
                         <tbody className='divide-y divide-gray-200'>
-                            {forecasts.map((forecast, idx) => {
+                            {tableForecasts.map((forecast, idx) => {
                                 const expected = forecast.q_50 || Math.round((forecast.q_02 + forecast.q_98) / 2);
 
                                 return (
@@ -161,9 +229,16 @@ export default function ForecastsPage() {
                     </table>
                 </div>
 
-                {forecasts.length > 50 && (
+                {selectedSKU === 'ALL' && tableForecasts.length >= 50 && (
                     <div className='mt-4 text-center text-sm text-gray-500'>
-                        Showing first 50 products. Use filters to narrow results.
+                        Showing first 50 products. Select a specific SKU above to see all its forecasts.
+                    </div>
+                )}
+
+                {selectedSKU !== 'ALL' && tableForecasts.length === 0 && (
+                    <div className='mt-4 text-center text-sm text-gray-500 py-8'>
+                        <div className='text-3xl mb-2'>🔍</div>
+                        No forecast data available for {selectedSKU}
                     </div>
                 )}
             </div>

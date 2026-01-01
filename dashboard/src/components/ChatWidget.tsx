@@ -44,7 +44,7 @@ export default function ChatWidget() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-lg">System Bot</h3>
-                <p className="text-xs text-blue-100">DataStorm AI Assistant</p>
+                <p className="text-xs text-blue-100">Smart Grocy AI Assistant</p>
               </div>
               <button
                 onClick={clearHistory}
