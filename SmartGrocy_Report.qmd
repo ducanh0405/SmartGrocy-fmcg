@@ -57,79 +57,6 @@ To ensure scalability, maintainability, and ease of upgrades, we architected Sma
 * **Geospatial Analytics:** Clusters stores based on location behavior and demographics. This is critical for solving the "Cold Start" problem for new store openings.
 * **Channel Analytics:** Segments demand patterns between App-based orders (high volatility) and In-store POS transactions (stable), allowing for channel-specific inventory buffering.
 
-# Data Exploration & Analysis
-
-## Dataset Overview
-
-SmartGrocy 2.0 was developed using a comprehensive retail dataset containing **1,103,742 transaction records** spanning 6 stores across major Vietnamese cities over a 12-month period.
-
-| Dimension | Value | Description |
-|:---|:---:|:---|
-| **Total Records** | 1,103,742 | Individual transaction lines |
-| **Time Period** | 12 months | Jan 2024 - Dec 2024 |
-| **Stores** | 6 | Hanoi, HCM City, Da Nang, Can Tho, Hai Phong, Hue |
-| **Unique SKUs** | 50 | Per store, 300 total |
-| **Categories** | 8 | Fresh Produce, Dairy, Beverages, Snacks, etc. |
-| **Avg. Daily Transactions** | ~3,025 | Per store |
-
-## Target Variable Distribution
-
-The target variable `units_sold` exhibited severe right-skewness, a common pattern in retail demand data where most products have moderate sales with occasional high-volume spikes.
-
-| Statistic | Raw Value | Log-Transformed |
-|:---|:---:|:---:|
-| **Mean** | 24.7 units | 2.89 |
-| **Median** | 18.0 units | 2.94 |
-| **Std Dev** | 31.2 units | 1.12 |
-| **Skewness** | 3.42 | 0.08 |
-| **Kurtosis** | 18.7 | 2.91 |
-| **Min** | 0 units | 0.00 |
-| **Max** | 487 units | 6.19 |
-
-The `log1p` transformation successfully normalized the distribution (skewness reduced from 3.42 to 0.08), enabling more stable model training.
-
-## Sales Pattern Analysis
-
-### Temporal Patterns
-
-Our exploratory analysis revealed strong temporal patterns that informed feature engineering:
-
-| Pattern | Finding | Business Insight |
-|:---|:---|:---|
-| **Weekly Cycle** | Sales peak on Saturdays (+23%) | Weekend staffing optimization |
-| **Monthly Cycle** | 15th & 30th show +18% spike (payday) | Inventory pre-positioning |
-| **Holiday Effect** | Tet holiday: +156% average | 2-week advance stocking |
-| **Weather Impact** | Rainy days: +12% hot beverages | Dynamic category promotion |
-| **Time of Day** | 11AM-1PM and 6PM-8PM peaks | Staff scheduling |
-
-### Category Performance
-
-| Category | Avg Daily Sales | Volatility (CV) | Spoilage Risk |
-|:---|:---:|:---:|:---:|
-| **Fresh Produce** | 312 units | 0.45 | High |
-| **Dairy** | 287 units | 0.38 | High |
-| **Beverages** | 456 units | 0.28 | Low |
-| **Snacks** | 389 units | 0.22 | Low |
-| **Frozen Foods** | 198 units | 0.35 | Medium |
-| **Personal Care** | 156 units | 0.19 | None |
-| **Household** | 134 units | 0.21 | None |
-| **Baby Products** | 89 units | 0.31 | Low |
-
-Categories with high volatility (coefficient of variation > 0.35) require probabilistic forecasting to manage uncertainty effectively.
-
-## Data Quality Assessment
-
-Before model training, we conducted rigorous data quality validation:
-
-| Quality Dimension | Initial State | After Cleaning | Method |
-|:---|:---|:---|:---|
-| **Missing Values** | 2.3% | 0% | Rolling median imputation |
-| **Duplicates** | 0.8% | 0% | Deduplication by timestamp |
-| **Outliers (3σ)** | 1.2% | Retained | Winsorized at 99th percentile |
-| **Negative Stock** | 0.4% | 0% | Reset to zero (censored) |
-| **Invalid Dates** | 0.1% | 0% | Format standardization |
-| **Schema Violations** | 1.5% | 0% | Great Expectations validation |
-
 # Data Strategy & Engineering
 
 ## Managing Data Quality at Scale
@@ -157,91 +84,32 @@ The target variable (`units_sold`) exhibited severe right-skewness. We applied a
 
 # Advanced Methodology & Technical Implementation
 
-## Model Performance Summary
-
-Our XGBoost Quantile Regression model achieves state-of-the-art performance across all key metrics:
-
-| Metric | Target | Achieved | Status |
-|:---|:---:|:---:|:---:|
-| **R² Score** | ≥ 0.85 | **0.8587** | ✓ Exceeded |
-| **MAPE** | < 35% | **31.4%** | ✓ Met |
-| **Coverage Rate** | ≥ 85% | **90.9%** | ✓ Exceeded |
-| **Training Samples** | - | 880,000 | - |
-| **Test Samples** | - | 220,000 | - |
-| **Features Used** | - | 51 | - |
-
-## XGBoost Hyperparameters
-
-After extensive hyperparameter tuning using Optuna with 100 trials, we arrived at the following optimal configuration:
-
-| Parameter | Value | Justification |
-|:---|:---:|:---|
-| `n_estimators` | 1000 | Sufficient iterations for convergence |
-| `max_depth` | 8 | Balances complexity vs. overfitting |
-| `learning_rate` | 0.05 | Conservative rate for stability |
-| `subsample` | 0.8 | Reduces variance |
-| `colsample_bytree` | 0.8 | Feature sampling for diversity |
-| `min_child_weight` | 5 | Prevents overfitting to noise |
-| `reg_alpha` (L1)| 0.1 | Sparse feature selection |
-| `reg_lambda` (L2)| 1.0 | Prevents coefficient explosion |
-
 ## The Shift to Quantile Regression
-
-Standard forecasting minimizes Mean Squared Error (MSE) to predict the **average** demand. In fresh retail, predicting the average is dangerous—understocking leads to lost sales, while overstocking leads to spoilage. To solve this, we employed **XGBoost Quantile Regression**, minimizing the **Pinball Loss Function**:
+Standard forecasting minimizes Mean Squared Error (MSE) to predict the **average** demand. In fresh retail, predicting the average is dangerous. To solve this, we employed **XGBoost Quantile Regression**, minimizing the **Pinball Loss Function**:
 
 $$
 L_{\tau}(y, \hat{y}) = \sum_{i: y_i < \hat{y}_i} (1 - \tau) |y_i - \hat{y}_i| + \sum_{i: y_i \ge \hat{y}_i} \tau |y_i - \hat{y}_i|
 $$
 
-Where $\tau$ is the target quantile. We train 5 separate models for quantiles: **Q05, Q25, Q50, Q75, Q95**.
+Where $\tau$ is the target quantile (e.g., 0.95 for safety stock).
 
 ![Model Performance: XGBoost vs Baseline](docs/images/forecast_comparison_chart.png){fig-align="center" width=90%}
 
 ## Probabilistic Forecasting & Inventory Health
-
-By generating a 90% confidence interval (Q05 to Q95), we can visually identify "Healthy," "Warning," and "Critical" inventory states:
-
-| Inventory Status | Condition | Action Required |
-|:---|:---|:---|
-| **Healthy** | Stock > Q75 forecast | No action |
-| **Warning** | Q25 ≤ Stock ≤ Q75 | Monitor closely |
-| **Critical** | Stock < Q25 | Immediate reorder |
+By generating a 90% confidence interval (Q05 to Q95), we can visually identify "Healthy," "Warning," and "Critical" inventory states.
 
 ![Forecast Accuracy vs Inventory Health Status](docs/images/report/fig3_dashboard_kpi.png){fig-align="center" width=100%}
 
 ## Conformalized Quantile Regression (CQR)
+During validation, we observed that standard Quantile Regression often under-covers. To guarantee reliability, we implemented **Split Conformal Prediction**:
 
-During validation, we observed that standard Quantile Regression often **under-covers** (actual coverage ~78% vs. target 90%). To guarantee reliability, we implemented **Split Conformal Prediction**:
+1.  **Calibration:** We reserve a calibration dataset $D_{cal}$.
+2.  **Non-Conformity Scoring:** We calculate error scores $E_i$ for the calibration set.
+3.  **Adjustment:** We expand the final prediction intervals by the error margin $Q$.
 
-1.  **Data Split:** Reserve 20% of training data as calibration set $D_{cal}$.
-2.  **Non-Conformity Scoring:** For each calibration sample, compute:
-    $$E_i = \max(\hat{q}_{0.05}(X_i) - Y_i, Y_i - \hat{q}_{0.95}(X_i))$$
-3.  **Quantile Adjustment:** Compute the $(1-\alpha)$ quantile of error scores:
-    $$Q = \text{Quantile}_{1-\alpha}(E_1, E_2, ..., E_n)$$
-4.  **Interval Expansion:** Final prediction intervals become:
-    $$[\hat{q}_{0.05}(X) - Q, \hat{q}_{0.95}(X) + Q]$$
-
-**Result:** Coverage improved from **~78% → 90.9%** while maintaining narrow interval widths.
-
-## Feature Importance Analysis
-
-Using SHAP (SHapley Additive exPlanations), we identified the top 10 most influential features:
-
-| Rank | Feature | SHAP Importance | Category |
-|:---:|:---|:---:|:---|
-| 1 | `lag_7d_mean` | 0.342 | Temporal |
-| 2 | `rolling_30d_std` | 0.287 | Temporal |
-| 3 | `price_ratio` | 0.231 | Price |
-| 4 | `day_of_week_sin` | 0.198 | Cyclical |
-| 5 | `is_weekend` | 0.176 | Temporal |
-| 6 | `category_encoded` | 0.165 | Category |
-| 7 | `days_until_holiday` | 0.154 | Holiday |
-| 8 | `store_avg_sales` | 0.143 | Store |
-| 9 | `weather_temp` | 0.128 | External |
-| 10 | `promotion_active` | 0.112 | Promotional |
+This rigorous post-processing step boosted our coverage from **~78% (Raw XGBoost)** to **90.9% (CQR)**.
 
 ## Market Basket Analysis with Graph Technology
-
 We migrated our association logic to **Neo4j**, a native graph database. By traversing the graph edges, we can efficiently calculate **Lift** and **Confidence** metrics.
 
 **Lift Calculation:**
@@ -249,17 +117,14 @@ $$
 Lift(A \rightarrow B) = \frac{P(A \cap B)}{P(A) \cdot P(B)}
 $$
 
-We filter for pairs with **Lift > 1.5** and **Confidence > 0.4** to ensure statistically significant relationships. Our analysis discovered **127 high-confidence product pairs** suitable for bundling promotions.
+We filter for pairs with Lift > 1.5 and Confidence > 0.4 to ensure statistically significant relationships.
 
 ## Recommendation Engine: Collaborative Filtering
-
 We implemented Item-Based Collaborative Filtering using Cosine Similarity between product vectors:
 
 $$
 similarity(A, B) = \frac{A \cdot B}{||A|| \times ||B||}
 $$
-
-This approach generates personalized recommendations with an average **12% increase in basket size** during A/B testing.
 
 # Technical Innovation: The Knowledge Graph
 
@@ -303,7 +168,7 @@ Prices are automatically adjusted based on inventory age and expiration risk to 
 ## AI Assistant
 SmartGrocy integrates an **LLM Insights Agent** directly into the workflow. Users can interact with the "System Bot" to query data naturally.
 
-![SmartGrocy AI Assistant Interface](dashboard/docs/images/chatbot.png){fig-align="center" width=90%}
+![SmartGrocy AI Assistant Interface](docs/images/chatbot.png){fig-align="center" width=90%}
 
 # Project Management
 
@@ -355,61 +220,13 @@ Deploying SmartGrocy 2.0 drives value through **Cost Reduction** and **Revenue E
 * **Spoilage Reduction:** By aligning inventory with Quantile Forecasts, we anticipate spoilage rates reducing by 40%.
 * **SKU Rationalization:** Our ABC Analysis identified that 49 SKUs generate 80% of revenue, allowing stores to safely de-list slow-moving Class C items.
 
-# Testing & Validation Methodology
-
-## Model Validation Strategy
-
-We employed a rigorous multi-stage validation strategy to ensure model reliability:
-
-| Validation Stage | Method | Purpose |
-|:---|:---|:---|
-| **Train/Val/Test Split** | 70/15/15 | Prevent data leakage |
-| **Time-Based Split** | Last 30 days as test | Simulate production conditions |
-| **Cross-Validation** | 5-Fold CV | Assess model stability |
-| **Store-Level Holdout** | Store 6 as holdout | Geographic generalization |
-
-## Error Analysis
-
-We analyzed prediction errors by category to identify improvement opportunities:
-
-| Category | MAPE | Common Error Patterns |
-|:---|:---:|:---|
-| Fresh Produce | 38.2% | Weather-driven spikes underestimated |
-| Dairy | 34.5% | Promotional effects overestimated |
-| Beverages | 26.1% | Best performing category |
-| Snacks | 24.8% | Stable, low volatility |
-| Frozen Foods | 31.2% | Seasonal patterns captured well |
-
 # Limitations & Future Work
-
-## Current Limitations
 
 While SmartGrocy 2.0 is a robust system, we acknowledge certain limitations:
 
-| Limitation | Impact | Mitigation Plan |
-|:---|:---|:---|
-| **Cold Start Problem** | New SKUs have no history | Item embeddings from metadata |
-| **Graph Computation** | Slows at >1M edges | Graph sampling techniques |
-| **Inventory Latency** | 15-min batch updates | Kafka event streaming |
-| **Weather API Dependency** | External service reliance | Caching with fallback |
-| **Single-Country Focus** | Vietnam holidays only | Localization framework |
-
-## Future Roadmap
-
-### Phase 1: Q1 2025
-* Implement real-time inventory sync via Kafka
-* Add item embeddings for cold-start products
-* Expand to 10 additional stores
-
-### Phase 2: Q2 2025
-* Deploy mobile app for store managers
-* Integrate supplier lead-time optimization
-* Add automated A/B testing framework
-
-### Phase 3: Q3-Q4 2025
-* Multi-country expansion (Thailand, Indonesia)
-* Advanced price elasticity modeling
-* Customer lifetime value (CLV) predictions
+1.  **Cold Start Problem:** New products without historical sales data still rely on category averages. Future work will implement **Item Embeddings** to infer demand based on product metadata similarity.
+2.  **Graph Computation Costs:** As the transaction graph grows, real-time traversal becomes computationally expensive. We plan to implement **Graph Sampling** techniques to optimize performance.
+3.  **Real-time Inventory Latency:** Currently, inventory updates batch every 15 minutes. We aim to move to an **Event-Driven Architecture (Kafka)** for true real-time synchronization.
 
 # Conclusion
 
