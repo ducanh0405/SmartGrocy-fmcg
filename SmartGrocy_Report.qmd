@@ -2,7 +2,7 @@
 title: "SmartGrocy : The Cognitive Retail Operating System"
 subtitle: "Final Report"
 author: "Team Lunous"
-date: "December 31, 2025"
+date: "january 1 , 2026"
 format:
   pdf:
     toc: true
@@ -184,7 +184,6 @@ Where $\tau$ is the target quantile (e.g., 0.95 for safety stock).
 ## Probabilistic Forecasting & Inventory Health
 By generating a 90% confidence interval (Q05 to Q95), we can visually identify "Healthy," "Warning," and "Critical" inventory states.
 
-![Forecast Accuracy vs Inventory Health Status](docs/images/report/fig3_dashboard_kpi.png){fig-align="center" width=100%}
 
 ## Conformalized Quantile Regression (CQR)
 During validation, we observed that standard Quantile Regression often under-covers. To guarantee reliability, we implemented **Split Conformal Prediction**:
@@ -247,6 +246,8 @@ This view allows purchasing managers to inspect the specific **"Confidence Corri
 * **One-Click Ordering:** The "Recommended Order Qty" column is pre-calculated using our Modified EOQ logic. Managers can simply review and click "Approve".
 
 ## Dynamic Pricing Engine
+![Dynamic Pricing Dashboard](docs/images/pricing.png){fig-align="center" width=90%}
+
 Prices are automatically adjusted based on inventory age and expiration risk to prevent waste while maximizing margins.
 
 ## The Graph Explorer (Market Basket)

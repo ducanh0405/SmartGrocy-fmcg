@@ -1,3 +1,53 @@
+# ============================================================================
+# DATA SCHEMA MAPPING
+# ============================================================================
+# Configure column names for your dataset. Change these to match your data.
+# This enables the pipeline to work with different client datasets.
+# ============================================================================
+data_schema:
+  # Core identifiers (required)
+  date_column: "date"
+  store_id_column: "store_id"
+  sku_id_column: "sku_id"
+  
+  # Target variable (required)
+  target_column: "units_sold"
+  
+  # Categorical columns
+  category_column: "category"
+  subcategory_column: "subcategory"
+  brand_column: "brand"
+  channel_column: "channel"
+  country_column: "country"
+  city_column: "city"
+  supplier_column: "supplier_id"
+  sku_name_column: "sku_name"
+  
+  # Numeric columns
+  price_column: "list_price"
+  cost_column: "purchase_cost"
+  stock_column: "stock_on_hand"
+  discount_column: "discount_pct"
+  gross_sales_column: "gross_sales"
+  net_sales_column: "net_sales"
+  margin_column: "margin_pct"
+  lead_time_column: "lead_time_days"
+  
+  # Boolean/flag indicators
+  weekend_column: "is_weekend"
+  holiday_column: "is_holiday"
+  promo_column: "promo_flag"
+  stockout_column: "stock_out_flag"
+  
+  # External data columns (optional)
+  temperature_column: "temperature"
+  rain_column: "rain_mm"
+  latitude_column: "latitude"
+  longitude_column: "longitude"
+
+# ============================================================================
+# DATA PATHS
+# ============================================================================
 data_paths:
   raw_data_dir: data\0_raw
   raw_parquet_file: data/0_raw/data/fmcg_sales_3years_1M_rows.parquet
@@ -20,7 +70,7 @@ database:
   postgres_host: localhost
   postgres_port: 5432
   postgres_user: postgres
-  postgres_password: ''
+  postgres_password: 'datastorm2025'
   postgres_database: fmcg_sales
   sqlite_path: data/fmcg_sales.db
 pipeline:
