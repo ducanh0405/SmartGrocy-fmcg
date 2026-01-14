@@ -6,12 +6,13 @@ Advanced memory optimization for large datasets with automatic type conversion
 and memory usage monitoring.
 """
 
-import pandas as pd
-import numpy as np
-from typing import Dict, Any, Optional, Tuple
 import gc
-import psutil
 from pathlib import Path
+from typing import Any, Dict, Optional, Tuple
+
+import numpy as np
+import pandas as pd
+import psutil
 
 
 class MemoryOptimizer:
@@ -24,18 +25,18 @@ class MemoryOptimizer:
 
     def __init__(self):
         self.optimization_stats = {
-            'initial_memory_mb': 0,
-            'final_memory_mb': 0,
-            'memory_saved_mb': 0,
-            'memory_saved_pct': 0,
-            'optimizations_applied': []
+            "initial_memory_mb": 0,
+            "final_memory_mb": 0,
+            "memory_saved_mb": 0,
+            "memory_saved_pct": 0,
+            "optimizations_applied": [],
         }
 
     def optimize_dataframe(
         self,
         df: pd.DataFrame,
         aggressive: bool = False,
-        preserve_dtypes: Optional[Dict[str, str]] = None
+        preserve_dtypes: Optional[Dict[str, str]] = None,
     ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
         """
         Optimize DataFrame memory usage.
@@ -52,23 +53,25 @@ class MemoryOptimizer:
 
         # Reset stats
         self.optimization_stats = {
-            'initial_memory_mb': 0,
-            'final_memory_mb': 0,
-            'memory_saved_mb': 0,
-            'memory_saved_pct': 0,
-            'optimizations_applied': []
+            "initial_memory_mb": 0,
+            "final_memory_mb": 0,
+            "memory_saved_mb": 0,
+            "memory_saved_pct": 0,
+            "optimizations_applied": [],
         }
 
         df_optimized = df.copy()
         initial_memory = df.memory_usage(deep=True).sum() / 1024 / 1024
-        self.optimization_stats['initial_memory_mb'] = initial_memory
+        self.optimization_stats["initial_memory_mb"] = initial_memory
 
         try:
             # 1. Convert object columns to category if appropriate
             df_optimized = self._optimize_object_columns(df_optimized, preserve_dtypes)
 
             # 2. Downcast numeric types
-            df_optimized = self._optimize_numeric_columns(df_optimized, aggressive, preserve_dtypes)
+            df_optimized = self._optimize_numeric_columns(
+                df_optimized, aggressive, preserve_dtypes
+            )
 
             # 3. Optimize datetime columns
             df_optimized = self._optimize_datetime_columns(df_optimized)
@@ -78,19 +81,24 @@ class MemoryOptimizer:
 
             # Calculate final memory
             final_memory = df_optimized.memory_usage(deep=True).sum() / 1024 / 1024
-            self.optimization_stats['final_memory_mb'] = final_memory
-            self.optimization_stats['memory_saved_mb'] = initial_memory - final_memory
-            self.optimization_stats['memory_saved_pct'] = (
-                self.optimization_stats['memory_saved_mb'] / initial_memory * 100
-                if initial_memory > 0 else 0
+            self.optimization_stats["final_memory_mb"] = final_memory
+            self.optimization_stats["memory_saved_mb"] = initial_memory - final_memory
+            self.optimization_stats["memory_saved_pct"] = (
+                self.optimization_stats["memory_saved_mb"] / initial_memory * 100
+                if initial_memory > 0
+                else 0
             )
 
             print("Memory optimization completed:")
             print(f"  Initial: {initial_memory:.1f} MB")
             print(f"  Final: {final_memory:.1f} MB")
-            print(f"  Saved: {self.optimization_stats['memory_saved_mb']:.1f} MB "
-                  f"({self.optimization_stats['memory_saved_pct']:.1f}%)")
-            print(f"  Optimizations: {len(self.optimization_stats['optimizations_applied'])} applied")
+            print(
+                f"  Saved: {self.optimization_stats['memory_saved_mb']:.1f} MB "
+                f"({self.optimization_stats['memory_saved_pct']:.1f}%)"
+            )
+            print(
+                f"  Optimizations: {len(self.optimization_stats['optimizations_applied'])} applied"
+            )
 
             return df_optimized, self.optimization_stats
 
@@ -99,12 +107,10 @@ class MemoryOptimizer:
             return df, self.optimization_stats
 
     def _optimize_object_columns(
-        self,
-        df: pd.DataFrame,
-        preserve_dtypes: Dict[str, str]
+        self, df: pd.DataFrame, preserve_dtypes: Dict[str, str]
     ) -> pd.DataFrame:
         """Optimize object columns by converting to category where appropriate."""
-        object_cols = df.select_dtypes(include=['object']).columns
+        object_cols = df.select_dtypes(include=["object"]).columns
 
         for col in object_cols:
             if col in preserve_dtypes:
@@ -117,23 +123,22 @@ class MemoryOptimizer:
 
                 # Convert if unique values are < 10% of total or < 1000
                 if unique_count < min(1000, total_count * 0.1):
-                    df[col] = df[col].astype('category')
-                    self.optimization_stats['optimizations_applied'].append(f'category_{col}')
+                    df[col] = df[col].astype("category")
+                    self.optimization_stats["optimizations_applied"].append(
+                        f"category_{col}"
+                    )
             except Exception as e:
                 print(f"Warning: Could not optimize column {col}: {e}")
 
         return df
 
     def _optimize_numeric_columns(
-        self,
-        df: pd.DataFrame,
-        aggressive: bool,
-        preserve_dtypes: Dict[str, str]
+        self, df: pd.DataFrame, aggressive: bool, preserve_dtypes: Dict[str, str]
     ) -> pd.DataFrame:
         """Optimize numeric columns by downcasting."""
 
         # Float64 -> Float32
-        float64_cols = df.select_dtypes(include=['float64']).columns
+        float64_cols = df.select_dtypes(include=["float64"]).columns
         for col in float64_cols:
             if col in preserve_dtypes:
                 continue
@@ -142,13 +147,15 @@ class MemoryOptimizer:
                 # Check if values can fit in float32
                 min_val, max_val = df[col].min(), df[col].max()
                 if abs(min_val) < 3.4e38 and abs(max_val) < 3.4e38:
-                    df[col] = df[col].astype('float32')
-                    self.optimization_stats['optimizations_applied'].append(f'float32_{col}')
+                    df[col] = df[col].astype("float32")
+                    self.optimization_stats["optimizations_applied"].append(
+                        f"float32_{col}"
+                    )
             except Exception as e:
                 print(f"Warning: Could not convert {col} to float32: {e}")
 
         # Int64 -> Int32/Int16/Int8
-        int64_cols = df.select_dtypes(include=['int64']).columns
+        int64_cols = df.select_dtypes(include=["int64"]).columns
         for col in int64_cols:
             if col in preserve_dtypes:
                 continue
@@ -158,14 +165,20 @@ class MemoryOptimizer:
 
                 # Try to find the smallest integer type
                 if min_val >= -128 and max_val <= 127:
-                    df[col] = df[col].astype('int8')
-                    self.optimization_stats['optimizations_applied'].append(f'int8_{col}')
+                    df[col] = df[col].astype("int8")
+                    self.optimization_stats["optimizations_applied"].append(
+                        f"int8_{col}"
+                    )
                 elif min_val >= -32768 and max_val <= 32767:
-                    df[col] = df[col].astype('int16')
-                    self.optimization_stats['optimizations_applied'].append(f'int16_{col}')
+                    df[col] = df[col].astype("int16")
+                    self.optimization_stats["optimizations_applied"].append(
+                        f"int16_{col}"
+                    )
                 elif min_val >= -2147483648 and max_val <= 2147483647:
-                    df[col] = df[col].astype('int32')
-                    self.optimization_stats['optimizations_applied'].append(f'int32_{col}')
+                    df[col] = df[col].astype("int32")
+                    self.optimization_stats["optimizations_applied"].append(
+                        f"int32_{col}"
+                    )
             except Exception as e:
                 print(f"Warning: Could not optimize {col}: {e}")
 
@@ -174,14 +187,16 @@ class MemoryOptimizer:
     def _optimize_datetime_columns(self, df: pd.DataFrame) -> pd.DataFrame:
         """Optimize datetime columns."""
         # Convert object datetime columns to datetime if possible
-        object_cols = df.select_dtypes(include=['object']).columns
+        object_cols = df.select_dtypes(include=["object"]).columns
 
         for col in object_cols:
             try:
                 # Try to convert to datetime
-                if df[col].astype(str).str.match(r'\d{4}-\d{2}-\d{2}').all():
+                if df[col].astype(str).str.match(r"\d{4}-\d{2}-\d{2}").all():
                     df[col] = pd.to_datetime(df[col])
-                    self.optimization_stats['optimizations_applied'].append(f'datetime_{col}')
+                    self.optimization_stats["optimizations_applied"].append(
+                        f"datetime_{col}"
+                    )
             except:
                 pass  # Skip if conversion fails
 
@@ -193,20 +208,17 @@ class MemoryOptimizer:
         total_memory = memory_usage.sum()
 
         return {
-            'total_mb': total_memory / 1024 / 1024,
-            'by_column_mb': (memory_usage / 1024 / 1024).to_dict(),
-            'system_memory': {
-                'total': psutil.virtual_memory().total / 1024 / 1024,
-                'available': psutil.virtual_memory().available / 1024 / 1024,
-                'used_percent': psutil.virtual_memory().percent
-            }
+            "total_mb": total_memory / 1024 / 1024,
+            "by_column_mb": (memory_usage / 1024 / 1024).to_dict(),
+            "system_memory": {
+                "total": psutil.virtual_memory().total / 1024 / 1024,
+                "available": psutil.virtual_memory().available / 1024 / 1024,
+                "used_percent": psutil.virtual_memory().percent,
+            },
         }
 
     def save_optimized_dataframe(
-        self,
-        df: pd.DataFrame,
-        output_path: Path,
-        compression: str = 'snappy'
+        self, df: pd.DataFrame, output_path: Path, compression: str = "snappy"
     ) -> None:
         """Save optimized DataFrame with appropriate compression."""
         output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -215,20 +227,20 @@ class MemoryOptimizer:
         memory_mb = df.memory_usage(deep=True).sum() / 1024 / 1024
 
         if memory_mb > 1000:  # Large dataset
-            compression = 'lz4' if compression == 'snappy' else compression
+            compression = "lz4" if compression == "snappy" else compression
         elif memory_mb > 100:  # Medium dataset
-            compression = 'snappy'
+            compression = "snappy"
         else:  # Small dataset
             compression = None
 
         df.to_parquet(output_path, compression=compression, index=False)
-        print(f"Optimized DataFrame saved to: {output_path} (compression: {compression})")
+        print(
+            f"Optimized DataFrame saved to: {output_path} (compression: {compression})"
+        )
 
 
 def optimize_memory_pipeline(
-    input_path: Path,
-    output_path: Path,
-    chunk_size: int = 100000
+    input_path: Path, output_path: Path, chunk_size: int = 100000
 ) -> Dict[str, Any]:
     """
     Optimize memory usage of a large parquet file using chunked processing.
@@ -246,10 +258,10 @@ def optimize_memory_pipeline(
 
     optimizer = MemoryOptimizer()
     total_stats = {
-        'chunks_processed': 0,
-        'total_memory_saved_mb': 0,
-        'total_memory_saved_pct': 0,
-        'chunks': []
+        "chunks_processed": 0,
+        "total_memory_saved_mb": 0,
+        "total_memory_saved_pct": 0,
+        "chunks": [],
     }
 
     try:
@@ -271,11 +283,13 @@ def optimize_memory_pipeline(
                 chunk_optimized, chunk_stats = optimizer.optimize_dataframe(chunk)
 
                 optimized_chunks.append(chunk_optimized)
-                total_stats['chunks'].append(chunk_stats)
-                total_stats['chunks_processed'] += 1
+                total_stats["chunks"].append(chunk_stats)
+                total_stats["chunks_processed"] += 1
 
-                print(f"Processed chunk {i+1}/{n_chunks}: "
-                      f"{chunk_stats['memory_saved_mb']:.1f} MB saved")
+                print(
+                    f"Processed chunk {i + 1}/{n_chunks}: "
+                    f"{chunk_stats['memory_saved_mb']:.1f} MB saved"
+                )
 
             # Combine optimized chunks
             df_optimized = pd.concat(optimized_chunks, ignore_index=True)
@@ -284,22 +298,26 @@ def optimize_memory_pipeline(
             # Process entire file
             df_full = pd.read_parquet(input_path)
             df_optimized, chunk_stats = optimizer.optimize_dataframe(df_full)
-            total_stats['chunks'].append(chunk_stats)
-            total_stats['chunks_processed'] = 1
+            total_stats["chunks"].append(chunk_stats)
+            total_stats["chunks_processed"] = 1
 
         # Calculate total stats
-        total_initial = sum(chunk['initial_memory_mb'] for chunk in total_stats['chunks'])
-        total_final = sum(chunk['final_memory_mb'] for chunk in total_stats['chunks'])
+        total_initial = sum(
+            chunk["initial_memory_mb"] for chunk in total_stats["chunks"]
+        )
+        total_final = sum(chunk["final_memory_mb"] for chunk in total_stats["chunks"])
         total_saved = total_initial - total_final
-        total_saved_pct = (total_saved / total_initial * 100) if total_initial > 0 else 0
+        total_saved_pct = (
+            (total_saved / total_initial * 100) if total_initial > 0 else 0
+        )
 
-        total_stats['total_memory_saved_mb'] = total_saved
-        total_stats['total_memory_saved_pct'] = total_saved_pct
+        total_stats["total_memory_saved_mb"] = total_saved
+        total_stats["total_memory_saved_pct"] = total_saved_pct
 
         # Save optimized file
         optimizer.save_optimized_dataframe(df_optimized, output_path)
 
-        print(f"Pipeline memory optimization completed:")
+        print("Pipeline memory optimization completed:")
         print(f"  Total memory saved: {total_saved:.1f} MB ({total_saved_pct:.1f}%)")
         print(f"  Chunks processed: {total_stats['chunks_processed']}")
         print(f"  Output saved to: {output_path}")
@@ -325,12 +343,14 @@ if __name__ == "__main__":
 
     # Create test DataFrame
     np.random.seed(42)
-    df = pd.DataFrame({
-        'int_col': np.random.randint(0, 1000, 10000),
-        'float_col': np.random.random(10000),
-        'category_col': np.random.choice(['A', 'B', 'C'], 10000),
-        'string_col': ['test'] * 10000
-    })
+    df = pd.DataFrame(
+        {
+            "int_col": np.random.randint(0, 1000, 10000),
+            "float_col": np.random.random(10000),
+            "category_col": np.random.choice(["A", "B", "C"], 10000),
+            "string_col": ["test"] * 10000,
+        }
+    )
 
     optimizer = MemoryOptimizer()
     df_optimized, stats = optimizer.optimize_dataframe(df)

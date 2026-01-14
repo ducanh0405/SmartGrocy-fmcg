@@ -23,19 +23,17 @@ For scheduling:
 Author: Senior Data Quality Engineer
 """
 
-import sys
-import os
-from pathlib import Path
-from datetime import datetime, timedelta
 import json
 import logging
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
 
 # Add project root to path
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 import sys
-import os
 from pathlib import Path
 
 # Add project root to path for imports
@@ -46,6 +44,7 @@ sys.path.insert(0, str(project_root))
 sys.path.insert(0, str(project_root / "src" / "3_data_validation"))
 from consistency_checker import run_consistency_check
 
+
 def setup_logging():
     """Setup logging for automated checks"""
     log_dir = Path("logs")
@@ -54,18 +53,19 @@ def setup_logging():
     logging.basicConfig(
         filename=log_dir / "daily_consistency_check.log",
         level=logging.INFO,
-        format='%(asctime)s - %(levelname)s - %(message)s',
-        datefmt='%Y-%m-%d %H:%M:%S'
+        format="%(asctime)s - %(levelname)s - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
     )
 
     # Also log to console
     console = logging.StreamHandler()
     console.setLevel(logging.INFO)
-    formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+    formatter = logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
     console.setFormatter(formatter)
-    logging.getLogger('').addHandler(console)
+    logging.getLogger("").addHandler(console)
 
     return logging.getLogger(__name__)
+
 
 def load_config():
     """Load configuration for automated checks"""
@@ -74,64 +74,72 @@ def load_config():
     default_config = {
         "data_paths": [
             "data/sample/sample_fmcg_sales_cleaned_1percent_timebased.parquet",
-            "data/2_cleaned/fmcg_sales_cleaned.parquet"
+            "data/2_cleaned/fmcg_sales_cleaned.parquet",
         ],
-        "alert_thresholds": {
-            "critical_issues": 1,
-            "warning_issues": 10
-        },
-        "email_alerts": {
-            "enabled": False,
-            "recipients": []
-        }
+        "alert_thresholds": {"critical_issues": 1, "warning_issues": 10},
+        "email_alerts": {"enabled": False, "recipients": []},
     }
 
     if config_file.exists():
         try:
-            with open(config_file, 'r') as f:
+            with open(config_file, "r") as f:
                 return json.load(f)
         except Exception as e:
             logger.warning(f"Could not load config file: {e}")
 
     return default_config
 
+
 def check_alert_conditions(results, config):
     """Check if alerts should be triggered"""
     alerts = []
 
     # Extract metrics
-    business_logic = results.get('summary', {}).get('business_logic', {})
-    critical_issues = business_logic.get('critical_issues', 0)
-    warning_issues = business_logic.get('warning_issues', 0)
+    business_logic = results.get("summary", {}).get("business_logic", {})
+    critical_issues = business_logic.get("critical_issues", 0)
+    warning_issues = business_logic.get("warning_issues", 0)
 
     # Critical alert
-    if critical_issues >= config['alert_thresholds']['critical_issues']:
-        alerts.append({
-            'level': 'CRITICAL',
-            'message': f'{critical_issues} loss-making sales detected',
-            'details': {
-                'critical_count': critical_issues,
-                'affected_stores': results.get('summary', {}).get('business_logic', {}).get('loss_making_sales_details', {}).get('affected_stores', 0),
-                'affected_products': results.get('summary', {}).get('business_logic', {}).get('loss_making_sales_details', {}).get('affected_products', 0)
+    if critical_issues >= config["alert_thresholds"]["critical_issues"]:
+        alerts.append(
+            {
+                "level": "CRITICAL",
+                "message": f"{critical_issues} loss-making sales detected",
+                "details": {
+                    "critical_count": critical_issues,
+                    "affected_stores": results.get("summary", {})
+                    .get("business_logic", {})
+                    .get("loss_making_sales_details", {})
+                    .get("affected_stores", 0),
+                    "affected_products": results.get("summary", {})
+                    .get("business_logic", {})
+                    .get("loss_making_sales_details", {})
+                    .get("affected_products", 0),
+                },
             }
-        })
+        )
 
     # Warning alert
-    if warning_issues >= config['alert_thresholds']['warning_issues']:
-        alerts.append({
-            'level': 'WARNING',
-            'message': f'{warning_issues} high margin sales detected',
-            'details': {
-                'warning_count': warning_issues,
-                'max_margin': business_logic.get('high_margin_sales_details', {}).get('max_margin', 0)
+    if warning_issues >= config["alert_thresholds"]["warning_issues"]:
+        alerts.append(
+            {
+                "level": "WARNING",
+                "message": f"{warning_issues} high margin sales detected",
+                "details": {
+                    "warning_count": warning_issues,
+                    "max_margin": business_logic.get(
+                        "high_margin_sales_details", {}
+                    ).get("max_margin", 0),
+                },
             }
-        })
+        )
 
     return alerts
 
+
 def send_alerts(alerts, config, logger):
     """Send alerts (placeholder for email implementation)"""
-    if not config.get('email_alerts', {}).get('enabled', False):
+    if not config.get("email_alerts", {}).get("enabled", False):
         logger.info("Email alerts disabled, logging alerts only")
         for alert in alerts:
             logger.warning(f"ALERT {alert['level']}: {alert['message']}")
@@ -140,27 +148,28 @@ def send_alerts(alerts, config, logger):
     # TODO: Implement actual email sending
     logger.info(f"Would send {len(alerts)} alerts via email")
 
+
 def generate_summary_report(results, alerts, config):
     """Generate a summary report for the day"""
-    timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     summary = f"""
 ================================================================================
 DAILY DATA CONSISTENCY CHECK SUMMARY
 ================================================================================
 Timestamp: {timestamp}
-Status: {'❌ ISSUES DETECTED' if results.get('overall_status') == 'failed' else '✅ ALL GOOD'}
+Status: {"❌ ISSUES DETECTED" if results.get("overall_status") == "failed" else "✅ ALL GOOD"}
 
 🔍 OVERVIEW:
-   Files Checked: {len(config['data_paths'])}
-   Overall Status: {results.get('overall_status', 'unknown').upper()}
-   Total Issues: {results.get('total_issues', 0)}
-   Failed Checks: {results.get('failed_checks', 0)}/3
+   Files Checked: {len(config["data_paths"])}
+   Overall Status: {results.get("overall_status", "unknown").upper()}
+   Total Issues: {results.get("total_issues", 0)}
+   Failed Checks: {results.get("failed_checks", 0)}/3
 
 🔍 BUSINESS LOGIC METRICS:
-   Loss-Making Sales: {results.get('summary', {}).get('business_logic', {}).get('critical_issues', 0)}
-   High Margin Sales: {results.get('summary', {}).get('business_logic', {}).get('warning_issues', 0)}
-   Calculation Errors: {results.get('summary', {}).get('business_logic', {}).get('gross_sales_errors', 0) + results.get('summary', {}).get('business_logic', {}).get('net_sales_errors', 0)}
+   Loss-Making Sales: {results.get("summary", {}).get("business_logic", {}).get("critical_issues", 0)}
+   High Margin Sales: {results.get("summary", {}).get("business_logic", {}).get("warning_issues", 0)}
+   Calculation Errors: {results.get("summary", {}).get("business_logic", {}).get("gross_sales_errors", 0) + results.get("summary", {}).get("business_logic", {}).get("net_sales_errors", 0)}
 
 ⚠️ ALERTS TRIGGERED: {len(alerts)}
 """
@@ -168,7 +177,7 @@ Status: {'❌ ISSUES DETECTED' if results.get('overall_status') == 'failed' else
     for i, alert in enumerate(alerts, 1):
         summary += f"\n   {i}. {alert['level']}: {alert['message']}"
 
-    summary += f"""
+    summary += """
 
 📊 TREND ANALYSIS:
    (Compare with historical data in reports/consistency_history.json)
@@ -177,6 +186,7 @@ Status: {'❌ ISSUES DETECTED' if results.get('overall_status') == 'failed' else
 """
 
     return summary
+
 
 def main():
     """Main function for daily consistency check"""
@@ -193,7 +203,7 @@ def main():
         all_alerts = []
 
         # Check each data file
-        for data_path in config['data_paths']:
+        for data_path in config["data_paths"]:
             data_path_obj = Path(data_path)
 
             if not data_path_obj.exists():
@@ -210,7 +220,7 @@ def main():
                 report_path = Path("reports") / report_filename
                 report_path.parent.mkdir(exist_ok=True)
 
-                with open(report_path, 'w', encoding='utf-8') as f:
+                with open(report_path, "w", encoding="utf-8") as f:
                     f.write(report)
 
                 logger.info(f"Individual report saved: {report_path}")
@@ -222,34 +232,42 @@ def main():
 
             except Exception as e:
                 logger.error(f"Error checking {data_path}: {str(e)}")
-                all_results[data_path] = {'error': str(e)}
+                all_results[data_path] = {"error": str(e)}
 
         # Aggregate results (simplified - take the worst status)
-        overall_status = 'passed'
+        overall_status = "passed"
         total_issues = 0
         total_failed_checks = 0
         total_critical_issues = 0
         total_warning_issues = 0
 
         for path, result in all_results.items():
-            if result.get('overall_status') == 'failed':
-                overall_status = 'failed'
-            total_issues += result.get('total_issues', 0)
-            total_failed_checks += result.get('failed_checks', 0)
-            total_critical_issues += result.get('summary', {}).get('business_logic', {}).get('critical_issues', 0)
-            total_warning_issues += result.get('summary', {}).get('business_logic', {}).get('warning_issues', 0)
+            if result.get("overall_status") == "failed":
+                overall_status = "failed"
+            total_issues += result.get("total_issues", 0)
+            total_failed_checks += result.get("failed_checks", 0)
+            total_critical_issues += (
+                result.get("summary", {})
+                .get("business_logic", {})
+                .get("critical_issues", 0)
+            )
+            total_warning_issues += (
+                result.get("summary", {})
+                .get("business_logic", {})
+                .get("warning_issues", 0)
+            )
 
         aggregated_results = {
-            'overall_status': overall_status,
-            'total_issues': total_issues,
-            'failed_checks': total_failed_checks,
-            'files_checked': len(all_results),
-            'summary': {
-                'business_logic': {
-                    'critical_issues': total_critical_issues,
-                    'warning_issues': total_warning_issues
+            "overall_status": overall_status,
+            "total_issues": total_issues,
+            "failed_checks": total_failed_checks,
+            "files_checked": len(all_results),
+            "summary": {
+                "business_logic": {
+                    "critical_issues": total_critical_issues,
+                    "warning_issues": total_warning_issues,
                 }
-            }
+            },
         }
 
         # Track in simple history file
@@ -258,24 +276,36 @@ def main():
 
         if history_file.exists():
             try:
-                with open(history_file, 'r') as f:
+                with open(history_file, "r") as f:
                     history = json.load(f)
             except:
                 history = []
 
-        history.append({
-            'timestamp': datetime.now().isoformat(),
-            'overall_status': aggregated_results['overall_status'],
-            'total_issues': aggregated_results['total_issues'],
-            'critical_issues': aggregated_results['summary']['business_logic']['critical_issues'],
-            'warning_issues': aggregated_results['summary']['business_logic']['warning_issues']
-        })
+        history.append(
+            {
+                "timestamp": datetime.now().isoformat(),
+                "overall_status": aggregated_results["overall_status"],
+                "total_issues": aggregated_results["total_issues"],
+                "critical_issues": aggregated_results["summary"]["business_logic"][
+                    "critical_issues"
+                ],
+                "warning_issues": aggregated_results["summary"]["business_logic"][
+                    "warning_issues"
+                ],
+            }
+        )
 
         # Keep only last 90 days
-        cutoff = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=90)
-        history = [entry for entry in history if datetime.fromisoformat(entry['timestamp']) > cutoff]
+        cutoff = datetime.now().replace(
+            hour=0, minute=0, second=0, microsecond=0
+        ) - timedelta(days=90)
+        history = [
+            entry
+            for entry in history
+            if datetime.fromisoformat(entry["timestamp"]) > cutoff
+        ]
 
-        with open(history_file, 'w') as f:
+        with open(history_file, "w") as f:
             json.dump(history, f, indent=2)
 
         # Send alerts if needed
@@ -283,31 +313,36 @@ def main():
 
         # Generate and save summary report
         summary_report = generate_summary_report(aggregated_results, all_alerts, config)
-        summary_path = Path("reports") / f"daily_summary_{datetime.now().strftime('%Y%m%d')}.txt"
+        summary_path = (
+            Path("reports") / f"daily_summary_{datetime.now().strftime('%Y%m%d')}.txt"
+        )
 
-        with open(summary_path, 'w', encoding='utf-8') as f:
+        with open(summary_path, "w", encoding="utf-8") as f:
             f.write(summary_report)
 
         logger.info(f"Daily summary saved: {summary_path}")
         logger.info(f"Daily check completed. Status: {overall_status}")
 
         # Print summary to console
-        print("\n" + "="*80)
+        print("\n" + "=" * 80)
         print("DAILY CONSISTENCY CHECK COMPLETED")
-        print("="*80)
-        print(f"Status: {'❌ ISSUES DETECTED' if overall_status == 'failed' else '✅ ALL GOOD'}")
+        print("=" * 80)
+        print(
+            f"Status: {'❌ ISSUES DETECTED' if overall_status == 'failed' else '✅ ALL GOOD'}"
+        )
         print(f"Files checked: {len(all_results)}")
         print(f"Total issues: {total_issues}")
         print(f"Alerts triggered: {len(all_alerts)}")
         print(f"Summary report: {summary_path}")
-        print("="*80)
+        print("=" * 80)
 
         # Exit with appropriate code
-        sys.exit(0 if overall_status == 'passed' else 1)
+        sys.exit(0 if overall_status == "passed" else 1)
 
     except Exception as e:
         logger.error(f"Critical error in daily check: {str(e)}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

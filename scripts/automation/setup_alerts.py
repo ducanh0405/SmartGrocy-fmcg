@@ -11,11 +11,12 @@ Usage:
 Author: Senior Data Quality Engineer
 """
 
+import getpass
 import json
 import os
-from pathlib import Path
-import getpass
 import platform
+from pathlib import Path
+
 
 def setup_email_alerts():
     """Setup email alerts configuration"""
@@ -26,46 +27,53 @@ def setup_email_alerts():
 
     # Load existing config
     if config_file.exists():
-        with open(config_file, 'r') as f:
+        with open(config_file, "r") as f:
             config = json.load(f)
     else:
         print("❌ Config file not found. Please run the consistency checker first.")
         return
 
     # Ask user about email alerts
-    enable_email = input("Enable email alerts for critical data issues? (y/n): ").lower().strip()
+    enable_email = (
+        input("Enable email alerts for critical data issues? (y/n): ").lower().strip()
+    )
 
-    if enable_email in ['y', 'yes']:
-        print("\n⚠️  IMPORTANT: For Gmail, you'll need an App Password, not your regular password.")
+    if enable_email in ["y", "yes"]:
+        print(
+            "\n⚠️  IMPORTANT: For Gmail, you'll need an App Password, not your regular password."
+        )
         print("   Go to: https://myaccount.google.com/apppasswords")
 
         smtp_username = input("Email address (sender): ").strip()
         smtp_password = getpass.getpass("App Password (hidden): ").strip()
 
         recipients_input = input("Recipient emails (comma-separated): ").strip()
-        recipients = [email.strip() for email in recipients_input.split(',') if email.strip()]
+        recipients = [
+            email.strip() for email in recipients_input.split(",") if email.strip()
+        ]
 
         # Update config
-        config['email_alerts'] = {
+        config["email_alerts"] = {
             "enabled": True,
             "smtp_server": "smtp.gmail.com",
             "smtp_port": 587,
             "smtp_username": smtp_username,
             "smtp_password": smtp_password,
-            "recipients": recipients
+            "recipients": recipients,
         }
 
         print(f"✅ Email alerts configured for {len(recipients)} recipients")
 
     else:
-        config['email_alerts']['enabled'] = False
+        config["email_alerts"]["enabled"] = False
         print("✅ Email alerts disabled")
 
     # Save config
-    with open(config_file, 'w') as f:
+    with open(config_file, "w") as f:
         json.dump(config, f, indent=2)
 
     print(f"✅ Configuration saved to {config_file}")
+
 
 def setup_scheduling():
     """Setup automated scheduling"""
@@ -80,7 +88,10 @@ def setup_scheduling():
         setup_cron_scheduler()
     else:
         print(f"❌ Unsupported operating system: {system}")
-        print("   Please manually schedule: python scripts/automation/run_daily_consistency_check.py")
+        print(
+            "   Please manually schedule: python scripts/automation/run_daily_consistency_check.py"
+        )
+
 
 def setup_windows_scheduler():
     """Setup Windows Task Scheduler"""
@@ -103,10 +114,15 @@ def setup_windows_scheduler():
     print()
     print("Alternatively, you can run this command as Administrator:")
     print()
-    print("schtasks /create /tn \"DataConsistencyCheck\" /tr \"\\\"" +
-          str(Path("python.exe").absolute()) + "\\\" " +
-          str(script_path) + "\" /sc daily /st 06:00 /ru " +
-          os.getlogin())
+    print(
+        'schtasks /create /tn "DataConsistencyCheck" /tr "\\"'
+        + str(Path("python.exe").absolute())
+        + '\\" '
+        + str(script_path)
+        + '" /sc daily /st 06:00 /ru '
+        + os.getlogin()
+    )
+
 
 def setup_cron_scheduler():
     """Setup Linux/macOS cron job"""
@@ -125,7 +141,10 @@ def setup_cron_scheduler():
     print()
     print("Or run this command directly:")
     print()
-    print(f"(crontab -l ; echo \"0 6 * * * cd {project_dir} && python {script_path}\") | crontab -")
+    print(
+        f'(crontab -l ; echo "0 6 * * * cd {project_dir} && python {script_path}") | crontab -'
+    )
+
 
 def create_bat_file():
     """Create a Windows batch file for easy scheduling"""
@@ -142,11 +161,12 @@ pause
 """
 
     bat_file = Path("scripts/automation/run_daily_consistency_check.bat")
-    with open(bat_file, 'w') as f:
+    with open(bat_file, "w") as f:
         f.write(bat_content)
 
     print(f"✅ Created batch file: {bat_file}")
     print("   You can use this batch file directly in Task Scheduler")
+
 
 def test_configuration():
     """Test the current configuration"""
@@ -159,13 +179,13 @@ def test_configuration():
         print("❌ Config file not found")
         return False
 
-    with open(config_file, 'r') as f:
+    with open(config_file, "r") as f:
         config = json.load(f)
 
     # Check data paths
     print("Checking data paths...")
     missing_paths = []
-    for path in config.get('data_paths', []):
+    for path in config.get("data_paths", []):
         if not Path(path).exists():
             missing_paths.append(path)
 
@@ -175,16 +195,19 @@ def test_configuration():
         print(f"✅ All {len(config['data_paths'])} data files found")
 
     # Check email config
-    email_config = config.get('email_alerts', {})
-    if email_config.get('enabled'):
-        if not email_config.get('smtp_username') or not email_config.get('recipients'):
+    email_config = config.get("email_alerts", {})
+    if email_config.get("enabled"):
+        if not email_config.get("smtp_username") or not email_config.get("recipients"):
             print("⚠️  Email alerts enabled but configuration incomplete")
         else:
-            print(f"✅ Email alerts configured for {len(email_config['recipients'])} recipients")
+            print(
+                f"✅ Email alerts configured for {len(email_config['recipients'])} recipients"
+            )
     else:
         print("📧 Email alerts disabled (consider enabling for critical issues)")
 
     return True
+
 
 def main():
     """Main setup function"""
@@ -214,12 +237,6 @@ def main():
     print()
     print("Reports will be saved in the 'reports/' directory.")
 
+
 if __name__ == "__main__":
     main()
-
-
-
-
-
-
-

@@ -7,20 +7,20 @@ for type safety and validation. All pipeline components should use these
 configurations to ensure consistency across the project.
 """
 
-import os
 import platform
-from pathlib import Path
-from typing import Dict, List, Optional, Union, Any
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Union
 
-import yaml
 import psutil
+import yaml
 from pydantic import BaseModel, Field, validator
 
 # Optional imports
 try:
     import cpuinfo
+
     HAS_CPUINFO = True
 except ImportError:
     HAS_CPUINFO = False
@@ -28,6 +28,7 @@ except ImportError:
 
 class Environment(str, Enum):
     """Environment enumeration."""
+
     DEVELOPMENT = "development"
     STAGING = "staging"
     PRODUCTION = "production"
@@ -35,12 +36,14 @@ class Environment(str, Enum):
 
 class DatabaseType(str, Enum):
     """Supported database types."""
+
     NEO4J = "neo4j"
     SQLITE = "sqlite"
 
 
 class ModelType(str, Enum):
     """Supported ML model types."""
+
     RANDOM_FOREST = "random_forest"
     XGBOOST = "xgboost"
     LIGHTGBM = "lightgbm"
@@ -51,36 +54,65 @@ class DataPaths(BaseModel):
     """Configuration for data file paths."""
 
     # Raw data paths
-    raw_data_dir: Path = Field(default=Path("data/0_raw"), description="Raw data directory")
-    raw_parquet_file: str = Field(default="data/0_raw/data/fmcg_sales_3years_1M_rows.parquet", description="Main raw data file")
-    csv_transactions: str = Field(default="transactions.csv", description="CSV transactions file")
+    raw_data_dir: Path = Field(
+        default=Path("data/0_raw"), description="Raw data directory"
+    )
+    raw_parquet_file: str = Field(
+        default="data/0_raw/data/fmcg_sales_3years_1M_rows.parquet",
+        description="Main raw data file",
+    )
+    csv_transactions: str = Field(
+        default="transactions.csv", description="CSV transactions file"
+    )
 
     # Processed data paths
-    processed_dir: Path = Field(default=Path("data/1_parquet"), description="Processed data directory")
-    transactions_file: str = Field(default="transactions.parquet", description="Processed transactions file")
+    processed_dir: Path = Field(
+        default=Path("data/1_parquet"), description="Processed data directory"
+    )
+    transactions_file: str = Field(
+        default="transactions.parquet", description="Processed transactions file"
+    )
 
     # Cleaned data paths
-    cleaned_dir: Path = Field(default=Path("data/2_cleaned"), description="Cleaned data directory")
-    cleaned_file: str = Field(default="fmcg_sales_3years_1M_cleaned.parquet", description="Cleaned data file")
+    cleaned_dir: Path = Field(
+        default=Path("data/2_cleaned"), description="Cleaned data directory"
+    )
+    cleaned_file: str = Field(
+        default="fmcg_sales_3years_1M_cleaned.parquet", description="Cleaned data file"
+    )
 
     # Feature data paths
-    features_dir: Path = Field(default=Path("data/3_features"), description="Features data directory")
-    master_table: str = Field(default="final_selected_features.parquet", description="Final selected features table after feature selection")
-    production_table: str = Field(default="final_selected_features.parquet", description="Production ready final features table")
-    sample_file: str = Field(default="master_table_sample.csv", description="Sample data for inspection")
+    features_dir: Path = Field(
+        default=Path("data/3_features"), description="Features data directory"
+    )
+    master_table: str = Field(
+        default="final_selected_features.parquet",
+        description="Final selected features table after feature selection",
+    )
+    production_table: str = Field(
+        default="final_selected_features.parquet",
+        description="Production ready final features table",
+    )
+    sample_file: str = Field(
+        default="master_table_sample.csv", description="Sample data for inspection"
+    )
 
     # Model paths
     models_dir: Path = Field(default=Path("models"), description="Models directory")
 
     # Config paths
-    config_dir: Path = Field(default=Path("configs"), description="Configuration directory")
+    config_dir: Path = Field(
+        default=Path("configs"), description="Configuration directory"
+    )
 
 
 class DatabaseConfig(BaseModel):
     """Database connection configurations."""
 
     # Neo4j configuration
-    neo4j_uri: str = Field(default="bolt://localhost:7687", description="Neo4j connection URI")
+    neo4j_uri: str = Field(
+        default="bolt://localhost:7687", description="Neo4j connection URI"
+    )
     neo4j_host: str = Field(default="localhost", description="Neo4j host")
     neo4j_port: int = Field(default=7687, description="Neo4j port")
     neo4j_user: str = Field(default="neo4j", description="Neo4j username")
@@ -92,10 +124,14 @@ class DatabaseConfig(BaseModel):
     postgres_port: int = Field(default=5432, description="PostgreSQL port")
     postgres_user: str = Field(default="postgres", description="PostgreSQL username")
     postgres_password: str = Field(default="", description="PostgreSQL password")
-    postgres_database: str = Field(default="fmcg_sales", description="PostgreSQL database name")
+    postgres_database: str = Field(
+        default="fmcg_sales", description="PostgreSQL database name"
+    )
 
     # SQLite configuration (for development)
-    sqlite_path: str = Field(default="data/fmcg_sales.db", description="SQLite database path")
+    sqlite_path: str = Field(
+        default="data/fmcg_sales.db", description="SQLite database path"
+    )
 
     @property
     def neo4j_auth(self) -> tuple:
@@ -107,108 +143,214 @@ class PipelineConfig(BaseModel):
     """Pipeline execution configuration."""
 
     # General settings
-    environment: Environment = Field(default=Environment.DEVELOPMENT, description="Execution environment")
+    environment: Environment = Field(
+        default=Environment.DEVELOPMENT, description="Execution environment"
+    )
     enable_caching: bool = Field(default=True, description="Enable pipeline caching")
-    force_reprocess: bool = Field(default=False, description="Force reprocessing of all steps")
+    force_reprocess: bool = Field(
+        default=False, description="Force reprocessing of all steps"
+    )
     verbose_logging: bool = Field(default=True, description="Enable verbose logging")
 
     # Performance settings
     max_memory_gb: float = Field(default=20.0, description="Maximum memory usage in GB")
-    n_jobs: int = Field(default=-1, description="Number of parallel jobs (-1 for all cores)")
-    chunk_size: int = Field(default=100000, description="Chunk size for large data processing")
+    n_jobs: int = Field(
+        default=-1, description="Number of parallel jobs (-1 for all cores)"
+    )
+    chunk_size: int = Field(
+        default=100000, description="Chunk size for large data processing"
+    )
 
     # Quality thresholds
-    min_data_quality_score: float = Field(default=90.0, description="Minimum data quality score")
-    max_missing_percentage: float = Field(default=5.0, description="Maximum allowed missing data percentage")
-    min_feature_variance: float = Field(default=0.01, description="Minimum feature variance threshold")
+    min_data_quality_score: float = Field(
+        default=90.0, description="Minimum data quality score"
+    )
+    max_missing_percentage: float = Field(
+        default=5.0, description="Maximum allowed missing data percentage"
+    )
+    min_feature_variance: float = Field(
+        default=0.01, description="Minimum feature variance threshold"
+    )
 
     # Validation settings
-    enable_comprehensive_validation: bool = Field(default=True, description="Enable comprehensive validation")
-    validation_timeout_seconds: int = Field(default=300, description="Validation timeout in seconds")
+    enable_comprehensive_validation: bool = Field(
+        default=True, description="Enable comprehensive validation"
+    )
+    validation_timeout_seconds: int = Field(
+        default=300, description="Validation timeout in seconds"
+    )
 
     # ETL and database settings
     enable_etl: bool = Field(default=False, description="Enable ETL processing step")
-    enable_neo4j_loading: bool = Field(default=False, description="Enable Neo4j data loading")
-    etl_chunk_size: int = Field(default=10000, description="Chunk size for ETL processing")
-    neo4j_batch_size: int = Field(default=5000, description="Batch size for Neo4j loading")
+    enable_neo4j_loading: bool = Field(
+        default=False, description="Enable Neo4j data loading"
+    )
+    etl_chunk_size: int = Field(
+        default=10000, description="Chunk size for ETL processing"
+    )
+    neo4j_batch_size: int = Field(
+        default=5000, description="Batch size for Neo4j loading"
+    )
 
 
 class FeatureEngineeringConfig(BaseModel):
     """Feature engineering configuration."""
 
     # Temporal features
-    temporal_lags: List[int] = Field(default=[1, 3, 7, 14, 30, 90, 180], description="Lag periods for temporal features")
-    rolling_windows: List[int] = Field(default=[7, 14, 30], description="Rolling window sizes")
-    rolling_stats: List[str] = Field(default=['mean', 'std', 'min', 'max', 'median'], description="Rolling statistics")
+    temporal_lags: List[int] = Field(
+        default=[1, 3, 7, 14, 30, 90, 180],
+        description="Lag periods for temporal features",
+    )
+    rolling_windows: List[int] = Field(
+        default=[7, 14, 30], description="Rolling window sizes"
+    )
+    rolling_stats: List[str] = Field(
+        default=["mean", "std", "min", "max", "median"],
+        description="Rolling statistics",
+    )
 
     # Aggregated features
-    enable_store_aggregation: bool = Field(default=True, description="Enable store-level aggregations")
-    enable_category_aggregation: bool = Field(default=True, description="Enable category-level aggregations")
-    enable_sku_aggregation: bool = Field(default=True, description="Enable SKU-level aggregations")
+    enable_store_aggregation: bool = Field(
+        default=True, description="Enable store-level aggregations"
+    )
+    enable_category_aggregation: bool = Field(
+        default=True, description="Enable category-level aggregations"
+    )
+    enable_sku_aggregation: bool = Field(
+        default=True, description="Enable SKU-level aggregations"
+    )
 
     # Exogenous features
-    include_weather_data: bool = Field(default=True, description="Include weather features")
-    include_holiday_data: bool = Field(default=True, description="Include holiday features")
-    include_seasonal_features: bool = Field(default=True, description="Include seasonal features")
+    include_weather_data: bool = Field(
+        default=True, description="Include weather features"
+    )
+    include_holiday_data: bool = Field(
+        default=True, description="Include holiday features"
+    )
+    include_seasonal_features: bool = Field(
+        default=True, description="Include seasonal features"
+    )
 
     # Promotional features
-    promo_history_days: int = Field(default=90, description="Days of promotional history")
-    price_elasticity_bins: int = Field(default=5, description="Number of price elasticity bins")
+    promo_history_days: int = Field(
+        default=90, description="Days of promotional history"
+    )
+    price_elasticity_bins: int = Field(
+        default=5, description="Number of price elasticity bins"
+    )
 
     # Feature selection
-    correlation_threshold: float = Field(default=0.05, description="Minimum correlation for feature selection")
-    variance_threshold: float = Field(default=0.01, description="Minimum variance for feature selection")
-    max_features: int = Field(default=100, description="Maximum number of features to select")
+    correlation_threshold: float = Field(
+        default=0.05, description="Minimum correlation for feature selection"
+    )
+    variance_threshold: float = Field(
+        default=0.01, description="Minimum variance for feature selection"
+    )
+    max_features: int = Field(
+        default=100, description="Maximum number of features to select"
+    )
 
     # Quality control
-    min_feature_validity: float = Field(default=0.6, description="Minimum feature validity percentage")
-    remove_constant_features: bool = Field(default=True, description="Remove constant features")
-    remove_highly_correlated: bool = Field(default=True, description="Remove highly correlated features")
+    min_feature_validity: float = Field(
+        default=0.6, description="Minimum feature validity percentage"
+    )
+    remove_constant_features: bool = Field(
+        default=True, description="Remove constant features"
+    )
+    remove_highly_correlated: bool = Field(
+        default=True, description="Remove highly correlated features"
+    )
 
 
 class ModelConfig(BaseModel):
     """Machine learning model configuration."""
 
     # Model selection - Optimized for high performance
-    model_type: ModelType = Field(default=ModelType.XGBOOST, description="Primary model type - XGBoost for best performance")
-    ensemble_models: List[ModelType] = Field(default=[ModelType.XGBOOST, ModelType.LIGHTGBM, ModelType.RANDOM_FOREST], description="Models for ensemble - XGBoost first")
+    model_type: ModelType = Field(
+        default=ModelType.XGBOOST,
+        description="Primary model type - XGBoost for best performance",
+    )
+    ensemble_models: List[ModelType] = Field(
+        default=[ModelType.XGBOOST, ModelType.LIGHTGBM, ModelType.RANDOM_FOREST],
+        description="Models for ensemble - XGBoost first",
+    )
 
     # Random Forest parameters
-    rf_n_estimators: int = Field(default=200, description="Random Forest number of trees")
+    rf_n_estimators: int = Field(
+        default=200, description="Random Forest number of trees"
+    )
     rf_max_depth: int = Field(default=15, description="Random Forest maximum depth")
-    rf_min_samples_split: int = Field(default=50, description="Random Forest min samples split")
-    rf_min_samples_leaf: int = Field(default=20, description="Random Forest min samples leaf")
+    rf_min_samples_split: int = Field(
+        default=50, description="Random Forest min samples split"
+    )
+    rf_min_samples_leaf: int = Field(
+        default=20, description="Random Forest min samples leaf"
+    )
 
     # XGBoost parameters - Optimized for 20GB RAM + 12 cores
-    xgb_n_estimators: int = Field(default=1000, description="XGBoost number of trees - high capacity")
-    xgb_max_depth: int = Field(default=10, description="XGBoost maximum depth - deeper trees")
-    xgb_learning_rate: float = Field(default=0.05, description="XGBoost learning rate - conservative")
-    xgb_subsample: float = Field(default=0.8, description="XGBoost subsample ratio - regularization")
-    xgb_colsample_bytree: float = Field(default=0.8, description="XGBoost feature sampling ratio")
-    xgb_min_child_weight: int = Field(default=1, description="XGBoost minimum leaf weight")
+    xgb_n_estimators: int = Field(
+        default=1000, description="XGBoost number of trees - high capacity"
+    )
+    xgb_max_depth: int = Field(
+        default=10, description="XGBoost maximum depth - deeper trees"
+    )
+    xgb_learning_rate: float = Field(
+        default=0.05, description="XGBoost learning rate - conservative"
+    )
+    xgb_subsample: float = Field(
+        default=0.8, description="XGBoost subsample ratio - regularization"
+    )
+    xgb_colsample_bytree: float = Field(
+        default=0.8, description="XGBoost feature sampling ratio"
+    )
+    xgb_min_child_weight: int = Field(
+        default=1, description="XGBoost minimum leaf weight"
+    )
     xgb_gamma: float = Field(default=0.1, description="XGBoost minimum loss reduction")
     xgb_reg_alpha: float = Field(default=0.1, description="XGBoost L1 regularization")
     xgb_reg_lambda: float = Field(default=1.0, description="XGBoost L2 regularization")
-    xgb_tree_method: str = Field(default="hist", description="XGBoost tree construction method")
+    xgb_tree_method: str = Field(
+        default="hist", description="XGBoost tree construction method"
+    )
     xgb_max_bin: int = Field(default=256, description="XGBoost maximum binning")
-    xgb_grow_policy: str = Field(default="depthwise", description="XGBoost tree growth policy")
+    xgb_grow_policy: str = Field(
+        default="depthwise", description="XGBoost tree growth policy"
+    )
     xgb_n_jobs: int = Field(default=6, description="XGBoost parallel jobs - max cores")
-    xgb_early_stopping_rounds: int = Field(default=50, description="XGBoost early stopping")
+    xgb_early_stopping_rounds: int = Field(
+        default=50, description="XGBoost early stopping"
+    )
 
     # LightGBM parameters - Optimized for 20GB RAM + 12 cores
-    lgb_n_estimators: int = Field(default=800, description="LightGBM number of trees - high capacity")
-    lgb_max_depth: int = Field(default=12, description="LightGBM maximum depth - optimized")
-    lgb_learning_rate: float = Field(default=0.05, description="LightGBM learning rate - conservative")
-    lgb_num_leaves: int = Field(default=255, description="LightGBM number of leaves - more capacity")
+    lgb_n_estimators: int = Field(
+        default=800, description="LightGBM number of trees - high capacity"
+    )
+    lgb_max_depth: int = Field(
+        default=12, description="LightGBM maximum depth - optimized"
+    )
+    lgb_learning_rate: float = Field(
+        default=0.05, description="LightGBM learning rate - conservative"
+    )
+    lgb_num_leaves: int = Field(
+        default=255, description="LightGBM number of leaves - more capacity"
+    )
     lgb_subsample: float = Field(default=0.8, description="LightGBM subsample ratio")
-    lgb_colsample_bytree: float = Field(default=0.8, description="LightGBM feature sampling")
-    lgb_min_child_samples: int = Field(default=20, description="LightGBM minimum samples per leaf")
+    lgb_colsample_bytree: float = Field(
+        default=0.8, description="LightGBM feature sampling"
+    )
+    lgb_min_child_samples: int = Field(
+        default=20, description="LightGBM minimum samples per leaf"
+    )
     lgb_reg_alpha: float = Field(default=0.1, description="LightGBM L1 regularization")
     lgb_reg_lambda: float = Field(default=1.0, description="LightGBM L2 regularization")
     lgb_n_jobs: int = Field(default=6, description="LightGBM parallel jobs - max cores")
-    lgb_device: str = Field(default="cpu", description="LightGBM device - CPU optimized")
+    lgb_device: str = Field(
+        default="cpu", description="LightGBM device - CPU optimized"
+    )
     lgb_max_bin: int = Field(default=255, description="LightGBM maximum binning")
-    lgb_early_stopping_round: int = Field(default=50, description="LightGBM early stopping")
+    lgb_early_stopping_round: int = Field(
+        default=50, description="LightGBM early stopping"
+    )
 
     # CatBoost parameters
     cb_iterations: int = Field(default=200, description="CatBoost number of iterations")
@@ -217,16 +359,22 @@ class ModelConfig(BaseModel):
 
     # Training parameters
     test_size: float = Field(default=0.2, description="Train-test split ratio")
-    random_state: int = Field(default=42, description="Random state for reproducibility")
+    random_state: int = Field(
+        default=42, description="Random state for reproducibility"
+    )
     cv_folds: int = Field(default=5, description="Cross-validation folds")
 
     # Evaluation metrics
     primary_metric: str = Field(default="mape", description="Primary evaluation metric")
-    secondary_metrics: List[str] = Field(default=["mae", "rmse", "r2"], description="Secondary evaluation metrics")
+    secondary_metrics: List[str] = Field(
+        default=["mae", "rmse", "r2"], description="Secondary evaluation metrics"
+    )
 
     # Prediction constraints
     min_prediction: float = Field(default=0.0, description="Minimum allowed prediction")
-    max_prediction: float = Field(default=500.0, description="Maximum allowed prediction")
+    max_prediction: float = Field(
+        default=500.0, description="Maximum allowed prediction"
+    )
 
 
 class ValidationConfig(BaseModel):
@@ -235,34 +383,59 @@ class ValidationConfig(BaseModel):
     # Test categories
     enable_smoke_tests: bool = Field(default=True, description="Enable smoke tests")
     enable_unit_tests: bool = Field(default=True, description="Enable unit tests")
-    enable_integration_tests: bool = Field(default=True, description="Enable integration tests")
-    enable_regression_tests: bool = Field(default=True, description="Enable regression tests")
+    enable_integration_tests: bool = Field(
+        default=True, description="Enable integration tests"
+    )
+    enable_regression_tests: bool = Field(
+        default=True, description="Enable regression tests"
+    )
 
     # Performance levels
-    excellent_threshold: float = Field(default=90.0, description="Excellent performance threshold")
-    good_threshold: float = Field(default=80.0, description="Good performance threshold")
-    minimum_threshold: float = Field(default=70.0, description="Minimum performance threshold")
+    excellent_threshold: float = Field(
+        default=90.0, description="Excellent performance threshold"
+    )
+    good_threshold: float = Field(
+        default=80.0, description="Good performance threshold"
+    )
+    minimum_threshold: float = Field(
+        default=70.0, description="Minimum performance threshold"
+    )
 
     # Data quality checks
-    check_missing_values: bool = Field(default=True, description="Check for missing values")
+    check_missing_values: bool = Field(
+        default=True, description="Check for missing values"
+    )
     check_duplicates: bool = Field(default=True, description="Check for duplicate rows")
     check_data_types: bool = Field(default=True, description="Check data types")
     check_outliers: bool = Field(default=True, description="Check for outliers")
 
     # Business logic checks
-    check_business_constraints: bool = Field(default=True, description="Check business constraints")
-    check_temporal_ordering: bool = Field(default=True, description="Check temporal ordering")
-    check_target_distribution: bool = Field(default=True, description="Check target distribution")
+    check_business_constraints: bool = Field(
+        default=True, description="Check business constraints"
+    )
+    check_temporal_ordering: bool = Field(
+        default=True, description="Check temporal ordering"
+    )
+    check_target_distribution: bool = Field(
+        default=True, description="Check target distribution"
+    )
 
     # Feature validation
-    check_feature_importance: bool = Field(default=True, description="Check feature importance")
-    check_feature_correlation: bool = Field(default=True, description="Check feature correlations")
-    check_multicollinearity: bool = Field(default=True, description="Check multicollinearity")
+    check_feature_importance: bool = Field(
+        default=True, description="Check feature importance"
+    )
+    check_feature_correlation: bool = Field(
+        default=True, description="Check feature correlations"
+    )
+    check_multicollinearity: bool = Field(
+        default=True, description="Check multicollinearity"
+    )
 
 
 @dataclass
 class SystemResources:
     """System resource information."""
+
     cpu_count: int
     cpu_count_logical: int
     memory_total_gb: float
@@ -294,6 +467,7 @@ class SystemResources:
 @dataclass
 class AdaptiveConfig:
     """Adaptive configuration based on system resources."""
+
     recommended_n_jobs: int
     recommended_chunk_size: int
     recommended_memory_limit_gb: float
@@ -314,31 +488,55 @@ class FMCGConfig(BaseModel):
     """Main configuration class combining all configs."""
 
     # Core configurations
-    data_paths: DataPaths = Field(default_factory=DataPaths, description="Data file paths")
-    database: DatabaseConfig = Field(default_factory=DatabaseConfig, description="Database configurations")
-    pipeline: PipelineConfig = Field(default_factory=PipelineConfig, description="Pipeline settings")
-    features: FeatureEngineeringConfig = Field(default_factory=FeatureEngineeringConfig, description="Feature engineering settings")
-    model: ModelConfig = Field(default_factory=ModelConfig, description="Model training settings")
-    validation: ValidationConfig = Field(default_factory=ValidationConfig, description="Validation settings")
+    data_paths: DataPaths = Field(
+        default_factory=DataPaths, description="Data file paths"
+    )
+    database: DatabaseConfig = Field(
+        default_factory=DatabaseConfig, description="Database configurations"
+    )
+    pipeline: PipelineConfig = Field(
+        default_factory=PipelineConfig, description="Pipeline settings"
+    )
+    features: FeatureEngineeringConfig = Field(
+        default_factory=FeatureEngineeringConfig,
+        description="Feature engineering settings",
+    )
+    model: ModelConfig = Field(
+        default_factory=ModelConfig, description="Model training settings"
+    )
+    validation: ValidationConfig = Field(
+        default_factory=ValidationConfig, description="Validation settings"
+    )
 
     # Runtime configuration
-    system_resources: Optional[SystemResources] = Field(default=None, description="Detected system resources")
-    adaptive_config: Optional[AdaptiveConfig] = Field(default=None, description="Adaptive configuration")
+    system_resources: Optional[SystemResources] = Field(
+        default=None, description="Detected system resources"
+    )
+    adaptive_config: Optional[AdaptiveConfig] = Field(
+        default=None, description="Adaptive configuration"
+    )
 
     # Metadata
     version: str = Field(default="1.0.0", description="Configuration version")
-    last_updated: str = Field(default_factory=lambda: __import__('datetime').datetime.now().isoformat(),
-                             description="Last update timestamp")
-    description: str = Field(default="FMCG Sales Forecasting Pipeline Configuration", description="Configuration description")
+    last_updated: str = Field(
+        default_factory=lambda: __import__("datetime").datetime.now().isoformat(),
+        description="Last update timestamp",
+    )
+    description: str = Field(
+        default="FMCG Sales Forecasting Pipeline Configuration",
+        description="Configuration description",
+    )
 
-    @validator('pipeline')
+    @validator("pipeline")
     def validate_pipeline_config(cls, v, values):
         """Validate pipeline configuration consistency."""
         if v.force_reprocess and v.enable_caching:
-            print("Warning: force_reprocess is True but caching is enabled. Caching will be bypassed.")
+            print(
+                "Warning: force_reprocess is True but caching is enabled. Caching will be bypassed."
+            )
         return v
 
-    @validator('model')
+    @validator("model")
     def validate_model_config(cls, v, values):
         """Validate model configuration."""
         if v.test_size <= 0 or v.test_size >= 1:
@@ -353,15 +551,18 @@ class FMCGConfig(BaseModel):
 
         # Memory information
         memory = psutil.virtual_memory()
-        memory_total_gb = memory.total / (1024 ** 3)
-        memory_available_gb = memory.available / (1024 ** 3)
+        memory_total_gb = memory.total / (1024**3)
+        memory_available_gb = memory.available / (1024**3)
 
         # Fallback for systems where psutil reports 0 memory (Windows issue)
         if memory_total_gb <= 0:
             try:
                 # Try to get memory from os.sysconf
                 import os
-                memory_total_gb = os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') / (1024 ** 3)
+
+                memory_total_gb = (
+                    os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / (1024**3)
+                )
                 memory_available_gb = memory_total_gb * 0.8  # Estimate available
             except:
                 # Last resort: assume 8GB for modern systems
@@ -371,8 +572,8 @@ class FMCGConfig(BaseModel):
         # Disk information (use current working directory disk)
         try:
             disk = psutil.disk_usage(Path.cwd())
-            disk_total_gb = disk.total / (1024 ** 3)
-            disk_free_gb = disk.free / (1024 ** 3)
+            disk_total_gb = disk.total / (1024**3)
+            disk_free_gb = disk.free / (1024**3)
         except:
             disk_total_gb = 100.0  # fallback
             disk_free_gb = 50.0
@@ -384,7 +585,7 @@ class FMCGConfig(BaseModel):
         cpu_brand = ""
         if HAS_CPUINFO:
             try:
-                cpu_brand = cpuinfo.get_cpu_info()['brand_raw']
+                cpu_brand = cpuinfo.get_cpu_info()["brand_raw"]
             except:
                 pass
 
@@ -394,12 +595,23 @@ class FMCGConfig(BaseModel):
         try:
             # Check for NVIDIA GPU
             import subprocess
-            result = subprocess.run(['nvidia-smi', '--query-gpu=memory.total', '--format=csv,noheader,nounits'],
-                                  capture_output=True, text=True, timeout=5)
+
+            result = subprocess.run(
+                [
+                    "nvidia-smi",
+                    "--query-gpu=memory.total",
+                    "--format=csv,noheader,nounits",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
             if result.returncode == 0:
                 gpu_available = True
                 # Parse memory (simplified)
-                gpu_memory_gb = 8.0  # Default assumption, could be parsed from nvidia-smi output
+                gpu_memory_gb = (
+                    8.0  # Default assumption, could be parsed from nvidia-smi output
+                )
         except:
             pass
 
@@ -413,7 +625,7 @@ class FMCGConfig(BaseModel):
             platform=platform_info,
             cpu_brand=cpu_brand,
             gpu_available=gpu_available,
-            gpu_memory_gb=gpu_memory_gb
+            gpu_memory_gb=gpu_memory_gb,
         )
 
         return self.system_resources
@@ -458,7 +670,9 @@ class FMCGConfig(BaseModel):
             max_concurrent = max(max_concurrent - 1, 1)
 
         # Calculate cache size
-        cache_size_mb = min(int(resources.memory_total_gb * 1024 * 0.1), 2048)  # 10% of RAM, max 2GB
+        cache_size_mb = min(
+            int(resources.memory_total_gb * 1024 * 0.1), 2048
+        )  # 10% of RAM, max 2GB
 
         self.adaptive_config = AdaptiveConfig(
             recommended_n_jobs=n_jobs,
@@ -467,7 +681,7 @@ class FMCGConfig(BaseModel):
             performance_tier=tier,
             can_use_parallel=n_jobs > 1,
             max_concurrent_jobs=max_concurrent,
-            recommended_cache_size_mb=cache_size_mb
+            recommended_cache_size_mb=cache_size_mb,
         )
 
         return self.adaptive_config
@@ -510,7 +724,9 @@ class FMCGConfig(BaseModel):
         print(f"   Memory limit: {adaptive.recommended_memory_limit_gb:.1f} GB")
         print(f"   Chunk size: {adaptive.recommended_chunk_size:,}")
 
-    def optimize_for_environment(self, target_environment: Optional[Environment] = None) -> None:
+    def optimize_for_environment(
+        self, target_environment: Optional[Environment] = None
+    ) -> None:
         """Optimize configuration for specific environment."""
         if target_environment:
             self.pipeline.environment = target_environment
@@ -538,7 +754,9 @@ class FMCGConfig(BaseModel):
             self.pipeline.verbose_logging = True
             self.pipeline.enable_comprehensive_validation = False  # Faster iteration
             self.pipeline.enable_etl = True  # Enable ETL for development testing
-            self.pipeline.enable_neo4j_loading = False  # Disable Neo4j (requires running instance)
+            self.pipeline.enable_neo4j_loading = (
+                False  # Disable Neo4j (requires running instance)
+            )
             print("Optimized for DEVELOPMENT environment")
 
     def runtime_override(self, **overrides) -> None:
@@ -588,7 +806,7 @@ class FMCGConfig(BaseModel):
                 "memory_limit_gb": self.pipeline.max_memory_gb,
                 "cv_folds": self.model.cv_folds,
                 "environment": self.pipeline.environment,
-            }
+            },
         }
 
     def to_dict(self) -> Dict[str, Any]:
@@ -611,27 +829,27 @@ class FMCGConfig(BaseModel):
                 return [convert_values(item) for item in obj]
             elif isinstance(obj, Path):
                 return str(obj)
-            elif hasattr(obj, 'value'):  # Enum
+            elif hasattr(obj, "value"):  # Enum
                 return obj.value
             else:
                 return obj
 
         config_dict = convert_values(config_dict)
 
-        with open(file_path, 'w', encoding='utf-8') as f:
+        with open(file_path, "w", encoding="utf-8") as f:
             yaml.dump(config_dict, f, default_flow_style=False, sort_keys=False)
 
         print(f"Configuration saved to: {file_path}")
 
     @classmethod
-    def load_from_yaml(cls, file_path: Union[str, Path]) -> 'FMCGConfig':
+    def load_from_yaml(cls, file_path: Union[str, Path]) -> "FMCGConfig":
         """Load configuration from YAML file."""
         file_path = Path(file_path)
 
         if not file_path.exists():
             raise FileNotFoundError(f"Configuration file not found: {file_path}")
 
-        with open(file_path, 'r', encoding='utf-8') as f:
+        with open(file_path, "r", encoding="utf-8") as f:
             config_dict = yaml.safe_load(f)
 
         return cls(**config_dict)
@@ -717,29 +935,29 @@ def optimize_for_performance_tier(tier: str) -> FMCGConfig:
             "memory_limit_gb": 16.0,
             "chunk_size": 500000,
             "rf_n_estimators": 300,
-            "cv_folds": 10
+            "cv_folds": 10,
         },
         "high": {
             "n_jobs": 8,
             "memory_limit_gb": 12.0,
             "chunk_size": 200000,
             "rf_n_estimators": 250,
-            "cv_folds": 8
+            "cv_folds": 8,
         },
         "medium": {
             "n_jobs": 4,
             "memory_limit_gb": 8.0,
             "chunk_size": 100000,
             "rf_n_estimators": 200,
-            "cv_folds": 5
+            "cv_folds": 5,
         },
         "low": {
             "n_jobs": 2,
             "memory_limit_gb": 4.0,
             "chunk_size": 50000,
             "rf_n_estimators": 100,
-            "cv_folds": 3
-        }
+            "cv_folds": 3,
+        },
     }
 
     if tier in tier_configs:
@@ -759,13 +977,18 @@ def optimize_for_performance_tier(tier: str) -> FMCGConfig:
 def set_runtime_limits(
     cpu_cores: Optional[int] = None,
     memory_gb: Optional[float] = None,
-    max_time_minutes: Optional[int] = None
+    max_time_minutes: Optional[int] = None,
 ) -> FMCGConfig:
     """Set runtime resource limits."""
     config = get_config()
 
     if cpu_cores is not None:
-        config.pipeline.n_jobs = min(cpu_cores, config.system_resources.cpu_count_logical if config.system_resources else cpu_cores)
+        config.pipeline.n_jobs = min(
+            cpu_cores,
+            config.system_resources.cpu_count_logical
+            if config.system_resources
+            else cpu_cores,
+        )
         print(f"Set CPU cores limit: {config.pipeline.n_jobs}")
 
     if memory_gb is not None:
@@ -781,7 +1004,7 @@ def set_runtime_limits(
 
 def create_production_config(
     output_path: Union[str, Path] = "configs/production_config.yaml",
-    auto_detect: bool = True
+    auto_detect: bool = True,
 ) -> FMCGConfig:
     """Create optimized production configuration."""
     config = FMCGConfig()
@@ -830,7 +1053,7 @@ def create_production_config(
 
 
 def create_development_config(
-    output_path: Union[str, Path] = "configs/development_config.yaml"
+    output_path: Union[str, Path] = "configs/development_config.yaml",
 ) -> FMCGConfig:
     """Create development-optimized configuration."""
     config = FMCGConfig()
@@ -897,6 +1120,7 @@ def benchmark_system() -> Dict[str, Any]:
 
     # Memory benchmark
     import numpy as np
+
     start = time.time()
     arr = np.random.random((1000, 1000))
     result = np.linalg.inv(arr)
@@ -905,8 +1129,10 @@ def benchmark_system() -> Dict[str, Any]:
     benchmark_results = {
         "cpu_benchmark_seconds": cpu_time,
         "memory_benchmark_seconds": memory_time,
-        "system_info": config.system_resources.__dict__ if config.system_resources else {},
-        "performance_score": 1000 / (cpu_time + memory_time)  # Arbitrary score
+        "system_info": config.system_resources.__dict__
+        if config.system_resources
+        else {},
+        "performance_score": 1000 / (cpu_time + memory_time),  # Arbitrary score
     }
 
     print(".2f")
@@ -922,15 +1148,46 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description="FMCG Configuration Manager")
-    parser.add_argument("--auto-configure", action="store_true", help="Auto-configure based on system resources")
-    parser.add_argument("--create-production", action="store_true", help="Create production configuration")
-    parser.add_argument("--create-development", action="store_true", help="Create development configuration")
-    parser.add_argument("--load-production", action="store_true", help="Load and apply production configuration")
-    parser.add_argument("--load-development", action="store_true", help="Load and apply development configuration")
+    parser.add_argument(
+        "--auto-configure",
+        action="store_true",
+        help="Auto-configure based on system resources",
+    )
+    parser.add_argument(
+        "--create-production",
+        action="store_true",
+        help="Create production configuration",
+    )
+    parser.add_argument(
+        "--create-development",
+        action="store_true",
+        help="Create development configuration",
+    )
+    parser.add_argument(
+        "--load-production",
+        action="store_true",
+        help="Load and apply production configuration",
+    )
+    parser.add_argument(
+        "--load-development",
+        action="store_true",
+        help="Load and apply development configuration",
+    )
     parser.add_argument("--benchmark", action="store_true", help="Run system benchmark")
-    parser.add_argument("--optimize-tier", choices=["enterprise", "high", "medium", "low"], help="Optimize for performance tier")
-    parser.add_argument("--set-limits", nargs=3, metavar=("CPU", "MEMORY_GB", "TIME_MIN"), help="Set runtime limits (CPU cores, memory GB, time minutes)")
-    parser.add_argument("--show-profile", action="store_true", help="Show performance profile")
+    parser.add_argument(
+        "--optimize-tier",
+        choices=["enterprise", "high", "medium", "low"],
+        help="Optimize for performance tier",
+    )
+    parser.add_argument(
+        "--set-limits",
+        nargs=3,
+        metavar=("CPU", "MEMORY_GB", "TIME_MIN"),
+        help="Set runtime limits (CPU cores, memory GB, time minutes)",
+    )
+    parser.add_argument(
+        "--show-profile", action="store_true", help="Show performance profile"
+    )
 
     args = parser.parse_args()
 
@@ -975,23 +1232,31 @@ if __name__ == "__main__":
     elif args.show_profile:
         profile = config.get_performance_profile()
         print("\nSYSTEM RESOURCES:")
-        sys_info = profile['system']
-        print(f"   CPU Cores: {sys_info['cpu_cores']} physical, {sys_info['logical_cores']} logical")
-        print(f"   Memory: {sys_info['memory_gb']:.1f} GB total, {sys_info['memory_available_gb']:.1f} GB available")
-        print(f"   Disk: {(sys_info.get('disk_total_gb', 0) - sys_info.get('disk_free_gb', 0)):.1f} GB used")
+        sys_info = profile["system"]
+        print(
+            f"   CPU Cores: {sys_info['cpu_cores']} physical, {sys_info['logical_cores']} logical"
+        )
+        print(
+            f"   Memory: {sys_info['memory_gb']:.1f} GB total, {sys_info['memory_available_gb']:.1f} GB available"
+        )
+        print(
+            f"   Disk: {(sys_info.get('disk_total_gb', 0) - sys_info.get('disk_free_gb', 0)):.1f} GB used"
+        )
         print(f"   Platform: {sys_info['platform'][:50]}...")
-        if sys_info['cpu_brand']:
+        if sys_info["cpu_brand"]:
             print(f"   CPU: {sys_info['cpu_brand'][:40]}...")
 
         print("\n ADAPTIVE CONFIG:")
-        adapt_info = profile['adaptive']
+        adapt_info = profile["adaptive"]
         print(f"   Performance Tier: {adapt_info['performance_tier'].upper()}")
         print(f"   Recommended CPU Jobs: {adapt_info['recommended_n_jobs']}")
-        print(f"   Recommended Memory: {adapt_info['recommended_memory_limit_gb']:.1f} GB")
+        print(
+            f"   Recommended Memory: {adapt_info['recommended_memory_limit_gb']:.1f} GB"
+        )
         print(f"   Recommended Chunk Size: {adapt_info['recommended_chunk_size']:,}")
 
         print("\nCURRENT CONFIG:")
-        curr_info = profile['current']
+        curr_info = profile["current"]
         print(f"   Environment: {curr_info['environment']}")
         print(f"   CPU Jobs: {curr_info['n_jobs']}")
         print(f"   Memory Limit: {curr_info['memory_limit_gb']:.1f} GB")
@@ -1008,18 +1273,34 @@ if __name__ == "__main__":
         # Show system detection
         if config.detect_system_resources():
             resources = config.system_resources
-            print(f"\nDetected System:")
-            print(f"   CPU: {resources.cpu_count} cores ({resources.cpu_count_logical} logical)")
+            print("\nDetected System:")
+            print(
+                f"   CPU: {resources.cpu_count} cores ({resources.cpu_count_logical} logical)"
+            )
             print(f"   RAM: {resources.memory_total_gb:.1f} GB")
             print(f"   Platform: {resources.platform[:30]}...")
 
-        print(f"\n Usage Examples:")
-        print(f"   python -m src.config --auto-configure          # Auto-configure system")
-        print(f"   python -m src.config --load-production         # Load production config")
-        print(f"   python -m src.config --load-development        # Load development config")
-        print(f"   python -m src.config --create-production       # Create production config")
-        print(f"   python -m src.config --optimize-tier high      # Optimize for high performance")
-        print(f"   python -m src.config --set-limits 4 8.0 30     # Set CPU=4, RAM=8GB, Time=30min")
-        print(f"   python -m src.config --show-profile             # Show detailed performance profile")
+        print("\n Usage Examples:")
+        print(
+            "   python -m src.config --auto-configure          # Auto-configure system"
+        )
+        print(
+            "   python -m src.config --load-production         # Load production config"
+        )
+        print(
+            "   python -m src.config --load-development        # Load development config"
+        )
+        print(
+            "   python -m src.config --create-production       # Create production config"
+        )
+        print(
+            "   python -m src.config --optimize-tier high      # Optimize for high performance"
+        )
+        print(
+            "   python -m src.config --set-limits 4 8.0 30     # Set CPU=4, RAM=8GB, Time=30min"
+        )
+        print(
+            "   python -m src.config --show-profile             # Show detailed performance profile"
+        )
 
     print("\nConfiguration module ready for use!")

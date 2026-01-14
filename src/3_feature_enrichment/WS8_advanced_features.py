@@ -18,26 +18,29 @@ Time Complexity: O(N log N) - Ensemble training + external data processing
 Space Complexity: O(N) - Model storage + external features
 """
 
-from typing import List, Dict, Any, Optional, Tuple
-import pandas as pd
-import numpy as np
-from pathlib import Path
-from datetime import datetime
 import warnings
-import joblib
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
-from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor, StackingRegressor
-from sklearn.linear_model import LinearRegression
-from sklearn.preprocessing import StandardScaler
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import mean_absolute_percentage_error
+import joblib
+import numpy as np
+import pandas as pd
 from pydantic import BaseModel, Field
+from sklearn.ensemble import (
+    GradientBoostingRegressor,
+    RandomForestRegressor,
+    StackingRegressor,
+)
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
 
 try:
     from .core.base import BaseWorkstream, FeatureValidator
 except ImportError:
     # Fallback for direct execution (e.g., loaded via importlib in pipeline_orchestrator.py)
-    from core.base import BaseWorkstream, FeatureValidator
+    from core.base import BaseWorkstream
 
 # Import demand segmentation for Phase 1 optimization
 try:
@@ -48,7 +51,7 @@ except ImportError:
     except ImportError:
         add_demand_segmentation_features = None
 
-warnings.filterwarnings('ignore')
+warnings.filterwarnings("ignore")
 
 
 class WS8Config(BaseModel):
@@ -69,6 +72,7 @@ class WS8Config(BaseModel):
         synthetic_external_deterministic: Whether synthetic external features are deterministic (recommended)
         tet_window_days: Window around Tết date for "season" features when calendar is available
     """
+
     external_data_path: str = Field(default="data/external")
     weather_parquet: str = Field(default="weather_data.parquet")
     holidays_parquet: str = Field(default="holidays_events.parquet")
@@ -131,7 +135,9 @@ class _VNHolidayCalendar:
                     htype = item.get("type", "vn")
                     if not date_str:
                         continue
-                    rows.append({"date": date_str, "holiday_name": name, "holiday_type": htype})
+                    rows.append(
+                        {"date": date_str, "holiday_name": name, "holiday_type": htype}
+                    )
 
             if not rows:
                 return None
@@ -160,7 +166,13 @@ class _VNHolidayCalendar:
         ]
         for y in years.tolist():
             for m, d, name, htype in fixed:
-                rows.append({"date": pd.Timestamp(int(y), m, d), "holiday_name": name, "holiday_type": htype})
+                rows.append(
+                    {
+                        "date": pd.Timestamp(int(y), m, d),
+                        "holiday_name": name,
+                        "holiday_type": htype,
+                    }
+                )
         return pd.DataFrame(rows).sort_values("date").reset_index(drop=True)
 
 
@@ -191,7 +203,7 @@ class WS8AdvancedFeatures(BaseWorkstream):
         super().__init__(
             name="WS8_AdvancedFeatures",
             priority=8,
-            description="Advanced features combining external data and ensemble modeling"
+            description="Advanced features combining external data and ensemble modeling",
         )
         self.config = config or WS8Config()
         self.external_data_path = Path(self.config.external_data_path)
@@ -209,12 +221,12 @@ class WS8AdvancedFeatures(BaseWorkstream):
 
         # Ensemble configuration
         self.ensemble_config = {
-            'temporal_features': ['lag', 'ewm', 'rolling', 'cyclical'],
-            'promotional_features': ['discount', 'promo', 'price_'],
-            'graph_features': ['cross_sell', 'similarity', 'transfer'],
-            'external_features': ['weather', 'holiday', 'temperature', 'rain'],
-            'base_models': ['rf', 'gbm', 'linear'],
-            'meta_model': 'linear'
+            "temporal_features": ["lag", "ewm", "rolling", "cyclical"],
+            "promotional_features": ["discount", "promo", "price_"],
+            "graph_features": ["cross_sell", "similarity", "transfer"],
+            "external_features": ["weather", "holiday", "temperature", "rain"],
+            "base_models": ["rf", "gbm", "linear"],
+            "meta_model": "linear",
         }
 
     def _load_external_data(self) -> None:
@@ -225,37 +237,58 @@ class WS8AdvancedFeatures(BaseWorkstream):
             weather_csv = self.external_data_path / "weather_data.csv"
             if weather_parquet.exists():
                 self.external_datasets["weather"] = pd.read_parquet(weather_parquet)
-                self._log(f"Loaded weather data (parquet): {len(self.external_datasets['weather'])} records")
+                self._log(
+                    f"Loaded weather data (parquet): {len(self.external_datasets['weather'])} records"
+                )
             elif weather_csv.exists():
                 self.external_datasets["weather"] = pd.read_csv(weather_csv)
-                self._log(f"Loaded weather data (csv fallback): {len(self.external_datasets['weather'])} records")
+                self._log(
+                    f"Loaded weather data (csv fallback): {len(self.external_datasets['weather'])} records"
+                )
             else:
-                self._log("Weather data not found - will create synthetic weather features", "WARNING")
+                self._log(
+                    "Weather data not found - will create synthetic weather features",
+                    "WARNING",
+                )
 
             holidays_parquet = self.external_data_path / self.config.holidays_parquet
             holidays_csv = self.external_data_path / "holidays_events.csv"
             if holidays_parquet.exists():
                 self.external_datasets["holidays"] = pd.read_parquet(holidays_parquet)
-                self._log(f"Loaded holidays data (parquet): {len(self.external_datasets['holidays'])} records")
+                self._log(
+                    f"Loaded holidays data (parquet): {len(self.external_datasets['holidays'])} records"
+                )
             elif holidays_csv.exists():
                 self.external_datasets["holidays"] = pd.read_csv(holidays_csv)
-                self._log(f"Loaded holidays data (csv fallback): {len(self.external_datasets['holidays'])} records")
+                self._log(
+                    f"Loaded holidays data (csv fallback): {len(self.external_datasets['holidays'])} records"
+                )
             else:
-                self._log("Holidays data not found - will use Vietnam + basic holiday features", "WARNING")
+                self._log(
+                    "Holidays data not found - will use Vietnam + basic holiday features",
+                    "WARNING",
+                )
 
             economic_parquet = self.external_data_path / self.config.economic_parquet
             economic_csv = self.external_data_path / "economic_indicators.csv"
             if economic_parquet.exists():
                 self.external_datasets["economic"] = pd.read_parquet(economic_parquet)
-                self._log(f"Loaded economic data (parquet): {len(self.external_datasets['economic'])} records")
+                self._log(
+                    f"Loaded economic data (parquet): {len(self.external_datasets['economic'])} records"
+                )
             elif economic_csv.exists():
                 self.external_datasets["economic"] = pd.read_csv(economic_csv)
-                self._log(f"Loaded economic data (csv fallback): {len(self.external_datasets['economic'])} records")
+                self._log(
+                    f"Loaded economic data (csv fallback): {len(self.external_datasets['economic'])} records"
+                )
             else:
-                self._log("Economic data not found - will create synthetic economic features", "WARNING")
+                self._log(
+                    "Economic data not found - will create synthetic economic features",
+                    "WARNING",
+                )
 
         except Exception as e:
-            self._log(f"Error loading external data: {e}", 'ERROR')
+            self._log(f"Error loading external data: {e}", "ERROR")
             self.external_datasets = {}
 
     def execute(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -270,7 +303,7 @@ class WS8AdvancedFeatures(BaseWorkstream):
         self.start_time = datetime.now()
 
         try:
-            self._log(f"Starting WS8 advanced features integration...")
+            self._log("Starting WS8 advanced features integration...")
             self._log(f"Input shape: {df.shape[0]:,} rows × {df.shape[1]} columns")
 
             # Validate input
@@ -290,12 +323,14 @@ class WS8AdvancedFeatures(BaseWorkstream):
             if add_demand_segmentation_features is not None:
                 try:
                     # Map units_sold to quantity_sold for segmentation
-                    if 'quantity_sold' not in df.columns and 'units_sold' in df.columns:
-                        df['quantity_sold'] = df['units_sold']
+                    if "quantity_sold" not in df.columns and "units_sold" in df.columns:
+                        df["quantity_sold"] = df["units_sold"]
                     df = add_demand_segmentation_features(df)
                     self._log("Added demand segmentation features")
                 except Exception as e:
-                    self._log(f"Demand segmentation failed (non-critical): {e}", 'WARNING')
+                    self._log(
+                        f"Demand segmentation failed (non-critical): {e}", "WARNING"
+                    )
 
             # Handle missing values
             self._handle_missing_values(df)
@@ -310,79 +345,104 @@ class WS8AdvancedFeatures(BaseWorkstream):
             return df
 
         except Exception as e:
-            self._log(f"Error in WS8 execution: {e}", 'ERROR')
+            self._log(f"Error in WS8 execution: {e}", "ERROR")
             raise
 
     def _validate_input(self, df: pd.DataFrame) -> None:
         """Validate input dataframe."""
-        if 'date' not in df.columns:
+        if "date" not in df.columns:
             raise ValueError("Date column required for advanced features")
-        if 'units_sold' not in df.columns:
+        if "units_sold" not in df.columns:
             raise ValueError("units_sold column required for ensemble modeling")
 
     def _create_weather_features(self, df: pd.DataFrame) -> pd.DataFrame:
         """Create weather-based features."""
         self._log("Creating weather-based features...")
 
-        if 'weather' in self.external_datasets:
+        if "weather" in self.external_datasets:
             # Real weather data integration
-            weather_df = self.external_datasets['weather'].copy()
-            weather_df['date'] = pd.to_datetime(weather_df['date'])
-            df['date'] = pd.to_datetime(df['date'])
+            weather_df = self.external_datasets["weather"].copy()
+            weather_df["date"] = pd.to_datetime(weather_df["date"])
+            df["date"] = pd.to_datetime(df["date"])
 
-            weather_cols = [col for col in weather_df.columns if col != 'date']
-            df = df.merge(weather_df, on='date', how='left')
+            weather_cols = [col for col in weather_df.columns if col != "date"]
+            df = df.merge(weather_df, on="date", how="left")
             self.created_features.extend(weather_cols)
         else:
             # Synthetic weather features
-            day_of_year = df['date'].dt.dayofyear
+            day_of_year = df["date"].dt.dayofyear
             # Deterministic seasonal patterns by default (avoid randomness)
-            df['temperature'] = 20 + 10 * np.sin(2 * np.pi * (day_of_year - 80) / 365)
-            df['temperature_rolling_3d'] = df.groupby(['store_id', 'sku_id'])['temperature'].transform(lambda x: x.rolling(3, min_periods=1).mean())
-            df['temperature_change'] = df.groupby(['store_id', 'sku_id'])['temperature'].diff().fillna(0)
+            df["temperature"] = 20 + 10 * np.sin(2 * np.pi * (day_of_year - 80) / 365)
+            df["temperature_rolling_3d"] = df.groupby(["store_id", "sku_id"])[
+                "temperature"
+            ].transform(lambda x: x.rolling(3, min_periods=1).mean())
+            df["temperature_change"] = (
+                df.groupby(["store_id", "sku_id"])["temperature"].diff().fillna(0)
+            )
 
-            df['precipitation_mm'] = np.maximum(0, 5 + 8 * np.sin(2 * np.pi * (day_of_year - 180) / 365))
-            df['precipitation_mm'] = df['precipitation_mm'].fillna(0.0)
-            df['is_rainy_day'] = (df['precipitation_mm'] > 5).astype(np.int8)
+            df["precipitation_mm"] = np.maximum(
+                0, 5 + 8 * np.sin(2 * np.pi * (day_of_year - 180) / 365)
+            )
+            df["precipitation_mm"] = df["precipitation_mm"].fillna(0.0)
+            df["is_rainy_day"] = (df["precipitation_mm"] > 5).astype(np.int8)
             # Use nullable-safe bins: labels=False gives 0..n-1; fill NA with 0 then int8
-            df['rain_intensity'] = (
-                pd.cut(df['precipitation_mm'], bins=[0, 1, 5, 10, 50], labels=False, include_lowest=True)
+            df["rain_intensity"] = (
+                pd.cut(
+                    df["precipitation_mm"],
+                    bins=[0, 1, 5, 10, 50],
+                    labels=False,
+                    include_lowest=True,
+                )
                 .fillna(0)
                 .astype(np.int8)
             )
 
             base_humidity = 60 + 20 * np.sin(2 * np.pi * day_of_year / 365)
-            df['humidity_pct'] = np.clip(base_humidity + df['precipitation_mm'] * 2, 0, 100)
+            df["humidity_pct"] = np.clip(
+                base_humidity + df["precipitation_mm"] * 2, 0, 100
+            )
 
-            df['weather_discomfort_index'] = df['temperature'] * (df['humidity_pct'] / 100) * (1 + df['is_rainy_day'])
-            df['weather_sales_modifier'] = (
-                -0.1 * df['is_rainy_day'] +
-                0.05 * (df['temperature'] > 25).astype(int) +
-                -0.03 * (df['temperature'] < 10).astype(int)
+            df["weather_discomfort_index"] = (
+                df["temperature"]
+                * (df["humidity_pct"] / 100)
+                * (1 + df["is_rainy_day"])
+            )
+            df["weather_sales_modifier"] = (
+                -0.1 * df["is_rainy_day"]
+                + 0.05 * (df["temperature"] > 25).astype(int)
+                + -0.03 * (df["temperature"] < 10).astype(int)
             )
 
             weather_features = [
-                'temperature', 'temperature_rolling_3d', 'temperature_change',
-                'precipitation_mm', 'is_rainy_day', 'rain_intensity', 'humidity_pct',
-                'weather_discomfort_index', 'weather_sales_modifier'
+                "temperature",
+                "temperature_rolling_3d",
+                "temperature_change",
+                "precipitation_mm",
+                "is_rainy_day",
+                "rain_intensity",
+                "humidity_pct",
+                "weather_discomfort_index",
+                "weather_sales_modifier",
             ]
             self.created_features.extend(weather_features)
 
-        self._log(f"Created weather features: {len([f for f in self.created_features if 'weather' in f or 'temp' in f or 'rain' in f or 'humid' in f])}")
+        self._log(
+            f"Created weather features: {len([f for f in self.created_features if 'weather' in f or 'temp' in f or 'rain' in f or 'humid' in f])}"
+        )
         return df
 
     def _create_holiday_features(self, df: pd.DataFrame) -> pd.DataFrame:
         """Create holiday and event-based features."""
         self._log("Creating holiday and event features...")
 
-        if 'holidays' in self.external_datasets:
+        if "holidays" in self.external_datasets:
             # Real holiday data integration
-            holidays_df = self.external_datasets['holidays'].copy()
-            holidays_df['date'] = pd.to_datetime(holidays_df['date'])
-            df['date'] = pd.to_datetime(df['date'])
+            holidays_df = self.external_datasets["holidays"].copy()
+            holidays_df["date"] = pd.to_datetime(holidays_df["date"])
+            df["date"] = pd.to_datetime(df["date"])
 
-            holiday_cols = [col for col in holidays_df.columns if col != 'date']
-            df = df.merge(holidays_df, on='date', how='left')
+            holiday_cols = [col for col in holidays_df.columns if col != "date"]
+            df = df.merge(holidays_df, on="date", how="left")
             self.created_features.extend(holiday_cols)
         else:
             # Vietnam-aware holiday features:
@@ -396,36 +456,71 @@ class WS8AdvancedFeatures(BaseWorkstream):
             vn_calendar_df["date"] = pd.to_datetime(vn_calendar_df["date"])
             vn_calendar_df = vn_calendar_df.dropna(subset=["date"]).sort_values("date")
 
-            holiday_dates = vn_calendar_df["date"].drop_duplicates().sort_values().to_numpy()
+            holiday_dates = (
+                vn_calendar_df["date"].drop_duplicates().sort_values().to_numpy()
+            )
             date_values = df["date"].to_numpy()
 
             # Core flags
             df["is_vn_holiday"] = np.isin(date_values, holiday_dates).astype(np.int8)
-            df["is_holiday_weekend"] = ((df["is_vn_holiday"] == 1) | (df["date"].dt.dayofweek >= 5)).astype(np.int8)
+            df["is_holiday_weekend"] = (
+                (df["is_vn_holiday"] == 1) | (df["date"].dt.dayofweek >= 5)
+            ).astype(np.int8)
 
             # Days to next / since last holiday (vectorized via searchsorted)
             idx_next = np.searchsorted(holiday_dates, date_values, side="left")
-            next_dates = np.where(idx_next < len(holiday_dates), holiday_dates[idx_next], np.datetime64("NaT"))
+            next_dates = np.where(
+                idx_next < len(holiday_dates),
+                holiday_dates[idx_next],
+                np.datetime64("NaT"),
+            )
             prev_idx = np.clip(idx_next - 1, 0, len(holiday_dates) - 1)
             prev_dates = holiday_dates[prev_idx]
 
-            days_to = (next_dates - date_values).astype("timedelta64[D]").astype(np.int32)
-            days_since = (date_values - prev_dates).astype("timedelta64[D]").astype(np.int32)
+            days_to = (
+                (next_dates - date_values).astype("timedelta64[D]").astype(np.int32)
+            )
+            days_since = (
+                (date_values - prev_dates).astype("timedelta64[D]").astype(np.int32)
+            )
 
             # Clamp to a reasonable window for modeling stability
             df["days_to_holiday"] = np.clip(days_to, 0, 60)
             df["days_since_holiday"] = np.clip(days_since, 0, 60)
 
             # Tết season features if Tet is present in calendar
-            tet_mask = vn_calendar_df["holiday_name"].astype(str).str.lower().str.contains("tet")
-            tet_dates = vn_calendar_df.loc[tet_mask, "date"].drop_duplicates().sort_values().to_numpy()
+            tet_mask = (
+                vn_calendar_df["holiday_name"]
+                .astype(str)
+                .str.lower()
+                .str.contains("tet")
+            )
+            tet_dates = (
+                vn_calendar_df.loc[tet_mask, "date"]
+                .drop_duplicates()
+                .sort_values()
+                .to_numpy()
+            )
             if len(tet_dates) > 0:
                 idx_tet = np.searchsorted(tet_dates, date_values, side="left")
-                next_tet = np.where(idx_tet < len(tet_dates), tet_dates[idx_tet], np.datetime64("NaT"))
+                next_tet = np.where(
+                    idx_tet < len(tet_dates), tet_dates[idx_tet], np.datetime64("NaT")
+                )
                 prev_tet = tet_dates[np.clip(idx_tet - 1, 0, len(tet_dates) - 1)]
-                df["days_to_tet"] = np.clip((next_tet - date_values).astype("timedelta64[D]").astype(np.int32), 0, 365)
-                df["days_since_tet"] = np.clip((date_values - prev_tet).astype("timedelta64[D]").astype(np.int32), 0, 365)
-                df["is_tet_window"] = ((df["days_to_tet"] <= self.config.tet_window_days) | (df["days_since_tet"] <= 7)).astype(np.int8)
+                df["days_to_tet"] = np.clip(
+                    (next_tet - date_values).astype("timedelta64[D]").astype(np.int32),
+                    0,
+                    365,
+                )
+                df["days_since_tet"] = np.clip(
+                    (date_values - prev_tet).astype("timedelta64[D]").astype(np.int32),
+                    0,
+                    365,
+                )
+                df["is_tet_window"] = (
+                    (df["days_to_tet"] <= self.config.tet_window_days)
+                    | (df["days_since_tet"] <= 7)
+                ).astype(np.int8)
             else:
                 df["days_to_tet"] = 365
                 df["days_since_tet"] = 365
@@ -434,8 +529,14 @@ class WS8AdvancedFeatures(BaseWorkstream):
             # Impact level: prioritize holiday day, then near-holiday window, then weekend
             df["holiday_impact_level"] = (
                 3 * (df["is_vn_holiday"] == 1).astype(np.int8)
-                + 2 * ((df["days_to_holiday"] <= 3) & (df["days_to_holiday"] > 0)).astype(np.int8)
-                + 1 * ((df["days_since_holiday"] <= 3) & (df["days_since_holiday"] > 0)).astype(np.int8)
+                + 2
+                * ((df["days_to_holiday"] <= 3) & (df["days_to_holiday"] > 0)).astype(
+                    np.int8
+                )
+                + 1
+                * (
+                    (df["days_since_holiday"] <= 3) & (df["days_since_holiday"] > 0)
+                ).astype(np.int8)
                 + 1 * (df["is_tet_window"] == 1).astype(np.int8)
             )
 
@@ -451,40 +552,48 @@ class WS8AdvancedFeatures(BaseWorkstream):
             ]
             self.created_features.extend(holiday_features)
 
-        self._log(f"Created holiday features: {len([f for f in self.created_features if 'holiday' in f])}")
+        self._log(
+            f"Created holiday features: {len([f for f in self.created_features if 'holiday' in f])}"
+        )
         return df
 
     def _create_economic_features(self, df: pd.DataFrame) -> pd.DataFrame:
         """Create economic indicator features."""
         self._log("Creating economic indicator features...")
 
-        if 'economic' in self.external_datasets:
+        if "economic" in self.external_datasets:
             # Real economic data integration
-            economic_df = self.external_datasets['economic'].copy()
-            economic_df['date'] = pd.to_datetime(economic_df['date'])
-            df['date'] = pd.to_datetime(df['date'])
+            economic_df = self.external_datasets["economic"].copy()
+            economic_df["date"] = pd.to_datetime(economic_df["date"])
+            df["date"] = pd.to_datetime(df["date"])
 
-            economic_cols = [col for col in economic_df.columns if col != 'date']
-            df = df.merge(economic_df, on='date', how='left')
+            economic_cols = [col for col in economic_df.columns if col != "date"]
+            df = df.merge(economic_df, on="date", how="left")
             self.created_features.extend(economic_cols)
 
         else:
             # Synthetic economic indicators
-            df['month'] = df['date'].dt.month
-            df['year'] = df['date'].dt.year
+            df["month"] = df["date"].dt.month
+            df["year"] = df["date"].dt.year
 
             # Deterministic seasonal economic proxy
-            df['economic_cycle_index'] = 100 + 5 * np.sin(2 * np.pi * df['month'] / 12)
-            months_since_start = (df['year'] - df['year'].min()) * 12 + df['month']
-            df['inflation_proxy'] = 100 * (1 + months_since_start * 0.002)
-            df['consumer_confidence'] = 75 + 10 * np.sin(2 * np.pi * (df['month'] - 6) / 12)
+            df["economic_cycle_index"] = 100 + 5 * np.sin(2 * np.pi * df["month"] / 12)
+            months_since_start = (df["year"] - df["year"].min()) * 12 + df["month"]
+            df["inflation_proxy"] = 100 * (1 + months_since_start * 0.002)
+            df["consumer_confidence"] = 75 + 10 * np.sin(
+                2 * np.pi * (df["month"] - 6) / 12
+            )
 
             economic_features = [
-                'economic_cycle_index', 'inflation_proxy', 'consumer_confidence'
+                "economic_cycle_index",
+                "inflation_proxy",
+                "consumer_confidence",
             ]
             self.created_features.extend(economic_features)
 
-        self._log(f"Created economic features: {len([f for f in self.created_features if 'economic' in f or 'inflation' in f or 'consumer' in f])}")
+        self._log(
+            f"Created economic features: {len([f for f in self.created_features if 'economic' in f or 'inflation' in f or 'consumer' in f])}"
+        )
         return df
 
     def _create_external_interactions(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -494,24 +603,30 @@ class WS8AdvancedFeatures(BaseWorkstream):
         interaction_features = []
 
         # Weather × Product interactions
-        if 'temperature' in df.columns and 'category' in df.columns:
-            df['weather_category_interaction'] = df['temperature'] * df['category'].astype('category').cat.codes
-            interaction_features.append('weather_category_interaction')
+        if "temperature" in df.columns and "category" in df.columns:
+            df["weather_category_interaction"] = (
+                df["temperature"] * df["category"].astype("category").cat.codes
+            )
+            interaction_features.append("weather_category_interaction")
 
         # Holiday × Price interactions
-        if 'is_holiday' in df.columns and 'list_price' in df.columns:
-            df['holiday_price_premium'] = df['is_holiday'] * df['list_price']
-            interaction_features.append('holiday_price_premium')
+        if "is_holiday" in df.columns and "list_price" in df.columns:
+            df["holiday_price_premium"] = df["is_holiday"] * df["list_price"]
+            interaction_features.append("holiday_price_premium")
 
         # Economic × Demand interactions
-        if 'economic_cycle_index' in df.columns and 'units_sold' in df.columns:
-            df['economic_demand_interaction'] = df['economic_cycle_index'] * np.log1p(df['units_sold'])
-            interaction_features.append('economic_demand_interaction')
+        if "economic_cycle_index" in df.columns and "units_sold" in df.columns:
+            df["economic_demand_interaction"] = df["economic_cycle_index"] * np.log1p(
+                df["units_sold"]
+            )
+            interaction_features.append("economic_demand_interaction")
 
         # Weather × Promotion interactions
-        if 'weather_discomfort_index' in df.columns and 'discount_depth' in df.columns:
-            df['weather_promo_effectiveness'] = df['weather_discomfort_index'] * df['discount_depth']
-            interaction_features.append('weather_promo_effectiveness')
+        if "weather_discomfort_index" in df.columns and "discount_depth" in df.columns:
+            df["weather_promo_effectiveness"] = (
+                df["weather_discomfort_index"] * df["discount_depth"]
+            )
+            interaction_features.append("weather_promo_effectiveness")
 
         self.created_features.extend(interaction_features)
         self._log(f"Created external interactions: {len(interaction_features)}")
@@ -541,51 +656,74 @@ class WS8AdvancedFeatures(BaseWorkstream):
         feature_sets = {}
 
         # Temporal feature set
-        temporal_features = [col for col in df.columns
-                           if any(keyword in col for keyword in self.ensemble_config['temporal_features'])]
-        feature_sets['temporal'] = temporal_features[:50]
+        temporal_features = [
+            col
+            for col in df.columns
+            if any(
+                keyword in col for keyword in self.ensemble_config["temporal_features"]
+            )
+        ]
+        feature_sets["temporal"] = temporal_features[:50]
 
         # Promotional feature set
-        promo_features = [col for col in df.columns
-                         if any(keyword in col for keyword in self.ensemble_config['promotional_features'])]
-        feature_sets['promotional'] = promo_features[:50]
+        promo_features = [
+            col
+            for col in df.columns
+            if any(
+                keyword in col
+                for keyword in self.ensemble_config["promotional_features"]
+            )
+        ]
+        feature_sets["promotional"] = promo_features[:50]
 
         # Graph features (if available)
-        graph_features = [col for col in df.columns
-                         if any(keyword in col for keyword in self.ensemble_config['graph_features'])]
+        graph_features = [
+            col
+            for col in df.columns
+            if any(keyword in col for keyword in self.ensemble_config["graph_features"])
+        ]
         if graph_features:
-            feature_sets['graph'] = graph_features[:30]
+            feature_sets["graph"] = graph_features[:30]
 
         # External features
-        external_features = [col for col in df.columns
-                           if any(keyword in col for keyword in self.ensemble_config['external_features'])]
+        external_features = [
+            col
+            for col in df.columns
+            if any(
+                keyword in col for keyword in self.ensemble_config["external_features"]
+            )
+        ]
         if external_features:
-            feature_sets['external'] = external_features[:30]
+            feature_sets["external"] = external_features[:30]
 
         # Combined feature set
         all_features = []
         for feature_list in feature_sets.values():
             all_features.extend(feature_list)
-        feature_sets['combined'] = list(set(all_features))[:80]
+        feature_sets["combined"] = list(set(all_features))[:80]
 
         return feature_sets
 
-    def _train_base_models(self, df: pd.DataFrame, feature_sets: Dict[str, List[str]]) -> None:
+    def _train_base_models(
+        self, df: pd.DataFrame, feature_sets: Dict[str, List[str]]
+    ) -> None:
         """Train base models on different feature sets."""
-        target = 'units_sold'
+        target = "units_sold"
         df_clean = df.dropna(subset=[target])
 
         for feature_set_name, features in feature_sets.items():
             if not features or f"{feature_set_name}_models" in self.ensemble_models:
-                    continue
+                continue
 
             X = df_clean[features].fillna(0)
             y = df_clean[target]
 
             if len(X) < 100:  # Skip if insufficient data
-                    continue
+                continue
 
-            X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+            X_train, X_test, y_train, y_test = train_test_split(
+                X, y, test_size=0.2, random_state=42
+            )
 
             scaler = StandardScaler()
             X_train_scaled = scaler.fit_transform(X_train)
@@ -594,26 +732,32 @@ class WS8AdvancedFeatures(BaseWorkstream):
             models = {}
 
             # Random Forest
-            rf = RandomForestRegressor(n_estimators=30, max_depth=8, random_state=42, n_jobs=-1)
+            rf = RandomForestRegressor(
+                n_estimators=30, max_depth=8, random_state=42, n_jobs=-1
+            )
             rf.fit(X_train_scaled, y_train)
-            models['rf'] = rf
+            models["rf"] = rf
 
             # Gradient Boosting
-            gbm = GradientBoostingRegressor(n_estimators=30, max_depth=6, random_state=42)
+            gbm = GradientBoostingRegressor(
+                n_estimators=30, max_depth=6, random_state=42
+            )
             gbm.fit(X_train_scaled, y_train)
-            models['gbm'] = gbm
+            models["gbm"] = gbm
 
             # Linear Regression
             lr = LinearRegression()
             lr.fit(X_train_scaled, y_train)
-            models['linear'] = lr
+            models["linear"] = lr
 
             self.ensemble_models[f"{feature_set_name}_models"] = models
             self.scalers[feature_set_name] = scaler
 
-    def _create_stacking_ensemble(self, df: pd.DataFrame, feature_sets: Dict[str, List[str]]) -> None:
+    def _create_stacking_ensemble(
+        self, df: pd.DataFrame, feature_sets: Dict[str, List[str]]
+    ) -> None:
         """Create stacking ensemble using base model predictions."""
-        target = 'units_sold'
+        target = "units_sold"
         df_clean = df.dropna(subset=[target])
 
         # Generate base model predictions for stacking
@@ -622,7 +766,7 @@ class WS8AdvancedFeatures(BaseWorkstream):
 
         for feature_set_name, features in feature_sets.items():
             if not features or f"{feature_set_name}_models" not in self.ensemble_models:
-                        continue
+                continue
 
             X = df_clean[features].fillna(0)
             scaler = self.scalers[feature_set_name]
@@ -651,54 +795,62 @@ class WS8AdvancedFeatures(BaseWorkstream):
             )
 
             base_estimators = [
-                ('rf_meta', RandomForestRegressor(n_estimators=20, random_state=42)),
-                ('gbm_meta', GradientBoostingRegressor(n_estimators=20, random_state=42))
+                ("rf_meta", RandomForestRegressor(n_estimators=20, random_state=42)),
+                (
+                    "gbm_meta",
+                    GradientBoostingRegressor(n_estimators=20, random_state=42),
+                ),
             ]
 
             stacking_regressor = StackingRegressor(
-                estimators=base_estimators,
-                final_estimator=LinearRegression(),
-                cv=3
+                estimators=base_estimators, final_estimator=LinearRegression(), cv=3
             )
 
             stacking_regressor.fit(X_train, y_train)
             ensemble_pred = stacking_regressor.predict(stacking_X)
 
-            df['ensemble_prediction'] = ensemble_pred
-            self.created_features.append('ensemble_prediction')
-            self.ensemble_models['stacking_ensemble'] = stacking_regressor
+            df["ensemble_prediction"] = ensemble_pred
+            self.created_features.append("ensemble_prediction")
+            self.ensemble_models["stacking_ensemble"] = stacking_regressor
 
     def _generate_ensemble_predictions(self, df: pd.DataFrame) -> pd.DataFrame:
         """Generate ensemble predictions for all data."""
-        prediction_cols = [col for col in self.created_features if 'pred' in col]
+        prediction_cols = [col for col in self.created_features if "pred" in col]
 
         if prediction_cols:
-            df['simple_ensemble_avg'] = df[prediction_cols].mean(axis=1)
-            self.created_features.append('simple_ensemble_avg')
+            df["simple_ensemble_avg"] = df[prediction_cols].mean(axis=1)
+            self.created_features.append("simple_ensemble_avg")
 
             # Weighted ensemble
-            weights = {'temporal': 0.3, 'promotional': 0.3, 'graph': 0.2, 'external': 0.2}
+            weights = {
+                "temporal": 0.3,
+                "promotional": 0.3,
+                "graph": 0.2,
+                "external": 0.2,
+            }
             weighted_predictions = []
 
             for col in prediction_cols:
-                feature_set = col.split('_')[0]
+                feature_set = col.split("_")[0]
                 weight = weights.get(feature_set, 0.25)
                 weighted_predictions.append(df[col] * weight)
 
             if weighted_predictions:
-                df['weighted_ensemble'] = sum(weighted_predictions) / sum(weights.values())
-                self.created_features.append('weighted_ensemble')
+                df["weighted_ensemble"] = sum(weighted_predictions) / sum(
+                    weights.values()
+                )
+                self.created_features.append("weighted_ensemble")
 
         return df
 
     def _identify_holidays(self, dates: pd.Series) -> pd.Series:
         """Identify holidays from date series."""
         holiday_dates = [
-            dates.dt.month.eq(1) & dates.dt.day.eq(1),    # New Year
+            dates.dt.month.eq(1) & dates.dt.day.eq(1),  # New Year
             dates.dt.month.eq(2) & dates.dt.day.between(8, 15),  # Tet
-            dates.dt.month.eq(3) & dates.dt.day.eq(8),    # Women's Day
-            dates.dt.month.eq(5) & dates.dt.day.eq(1),    # Labor Day
-            dates.dt.month.eq(9) & dates.dt.day.eq(2),    # National Day
+            dates.dt.month.eq(3) & dates.dt.day.eq(8),  # Women's Day
+            dates.dt.month.eq(5) & dates.dt.day.eq(1),  # Labor Day
+            dates.dt.month.eq(9) & dates.dt.day.eq(2),  # National Day
             dates.dt.month.eq(12) & dates.dt.day.eq(25),  # Christmas
         ]
 
@@ -712,11 +864,22 @@ class WS8AdvancedFeatures(BaseWorkstream):
         """Calculate days until next holiday."""
         days_to_holiday = pd.Series(30, index=dates.index)
 
-        for holiday_month, holiday_day in [(1, 1), (2, 10), (3, 8), (5, 1), (9, 2), (12, 25)]:
-            holiday_date = pd.Timestamp(dates.dt.year.iloc[0], holiday_month, holiday_day)
+        for holiday_month, holiday_day in [
+            (1, 1),
+            (2, 10),
+            (3, 8),
+            (5, 1),
+            (9, 2),
+            (12, 25),
+        ]:
+            holiday_date = pd.Timestamp(
+                dates.dt.year.iloc[0], holiday_month, holiday_day
+            )
             days_diff = (holiday_date - dates).dt.days
             future_mask = (days_diff > 0) & (days_diff <= 30)
-            days_to_holiday = pd.concat([days_to_holiday, days_diff], axis=1).min(axis=1)
+            days_to_holiday = pd.concat([days_to_holiday, days_diff], axis=1).min(
+                axis=1
+            )
 
         return days_to_holiday
 
@@ -724,11 +887,22 @@ class WS8AdvancedFeatures(BaseWorkstream):
         """Calculate days since last holiday."""
         days_since_holiday = pd.Series(30, index=dates.index)
 
-        for holiday_month, holiday_day in [(1, 1), (2, 10), (3, 8), (5, 1), (9, 2), (12, 25)]:
-            holiday_date = pd.Timestamp(dates.dt.year.iloc[0], holiday_month, holiday_day)
+        for holiday_month, holiday_day in [
+            (1, 1),
+            (2, 10),
+            (3, 8),
+            (5, 1),
+            (9, 2),
+            (12, 25),
+        ]:
+            holiday_date = pd.Timestamp(
+                dates.dt.year.iloc[0], holiday_month, holiday_day
+            )
             days_diff = (dates - holiday_date).dt.days
             past_mask = (days_diff >= 0) & (days_diff <= 30)
-            days_since_holiday = pd.concat([days_since_holiday, days_diff], axis=1).min(axis=1)
+            days_since_holiday = pd.concat([days_since_holiday, days_diff], axis=1).min(
+                axis=1
+            )
 
         return days_since_holiday
 
@@ -738,7 +912,9 @@ class WS8AdvancedFeatures(BaseWorkstream):
 
         if advanced_features:
             df[advanced_features] = df[advanced_features].fillna(0)
-            self._log(f"Handled missing values for {len(advanced_features)} advanced features")
+            self._log(
+                f"Handled missing values for {len(advanced_features)} advanced features"
+            )
 
     def save_models(self) -> None:
         """Save trained ensemble models."""
@@ -754,7 +930,7 @@ class WS8AdvancedFeatures(BaseWorkstream):
                 self._log(f"Saved scaler: {scaler_path}")
 
         except Exception as e:
-            self._log(f"Error saving models: {e}", 'ERROR')
+            self._log(f"Error saving models: {e}", "ERROR")
 
     def validate(self, df: pd.DataFrame) -> Dict[str, Any]:
         """Validate created advanced features.
@@ -768,31 +944,38 @@ class WS8AdvancedFeatures(BaseWorkstream):
         self._log("Validating WS8 advanced features...")
 
         validation_results = {
-                'workstream': self.name,
-            'feature_count': len(self.created_features),
-            'execution_time_seconds': self.execution_time,
-            'checks': {}
+            "workstream": self.name,
+            "feature_count": len(self.created_features),
+            "execution_time_seconds": self.execution_time,
+            "checks": {},
         }
 
         # Check feature existence
         missing_features = [f for f in self.created_features if f not in df.columns]
-        validation_results['checks']['feature_existence'] = {
-            'status': 'pass' if not missing_features else 'fail',
-            'missing_features': missing_features
+        validation_results["checks"]["feature_existence"] = {
+            "status": "pass" if not missing_features else "fail",
+            "missing_features": missing_features,
         }
 
         # Check ensemble predictions
-        prediction_features = [f for f in self.created_features if 'pred' in f or 'ensemble' in f]
+        prediction_features = [
+            f for f in self.created_features if "pred" in f or "ensemble" in f
+        ]
         if prediction_features:
-            validation_results['checks']['ensemble_predictions'] = {
-                'status': 'pass',
-                'prediction_features': len(prediction_features)
+            validation_results["checks"]["ensemble_predictions"] = {
+                "status": "pass",
+                "prediction_features": len(prediction_features),
             }
 
         # Overall status
-        check_statuses = [check.get('status', 'pass') for check in validation_results['checks'].values()
-                         if isinstance(check, dict)]
-        validation_results['overall_status'] = 'pass' if all(s == 'pass' for s in check_statuses) else 'warning'
+        check_statuses = [
+            check.get("status", "pass")
+            for check in validation_results["checks"].values()
+            if isinstance(check, dict)
+        ]
+        validation_results["overall_status"] = (
+            "pass" if all(s == "pass" for s in check_statuses) else "warning"
+        )
 
         self.validation_results = validation_results
         self._log(f"Validation completed: {validation_results['overall_status']}")

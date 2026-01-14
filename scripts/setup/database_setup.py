@@ -5,25 +5,28 @@ This module provides functionality to set up and initialize the database
 for the FMCG data processing project.
 """
 
-import subprocess
-import time
-import sys
 import os
+import subprocess
+import sys
+import time
+
 
 def check_docker_containers():
     """Check if required Docker containers are running."""
     print("Checking Docker containers status...")
 
     try:
-        result = subprocess.run(['docker', 'ps'], capture_output=True, text=True, check=True)
+        result = subprocess.run(
+            ["docker", "ps"], capture_output=True, text=True, check=True
+        )
 
-        lines = result.stdout.strip().split('\n')
+        lines = result.stdout.strip().split("\n")
         if len(lines) <= 1:  # Only header line
             print("No containers are running")
             return False
 
         # Check for our containers
-        neo4j_running = any('food_demand_neo4j' in line for line in lines)
+        neo4j_running = any("food_demand_neo4j" in line for line in lines)
 
         print(f"Neo4j container: {'RUNNING' if neo4j_running else 'NOT RUNNING'}")
 
@@ -36,21 +39,24 @@ def check_docker_containers():
         print("Docker is not installed or not in PATH")
         return False
 
+
 def start_docker_containers():
     """Start Docker containers using docker-compose."""
     print("Starting Docker containers...")
 
     try:
         # Change to project directory
-        project_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        project_dir = os.path.dirname(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        )
 
         # Start containers
         result = subprocess.run(
-            ['docker-compose', 'up', '-d'],
+            ["docker-compose", "up", "-d"],
             cwd=project_dir,
             capture_output=True,
             text=True,
-            check=True
+            check=True,
         )
 
         print("Docker containers started successfully")
@@ -70,19 +76,22 @@ def start_docker_containers():
         print("docker-compose is not installed or not in PATH")
         return False
 
+
 def stop_docker_containers():
     """Stop Docker containers."""
     print("Stopping Docker containers...")
 
     try:
-        project_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        project_dir = os.path.dirname(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        )
 
         result = subprocess.run(
-            ['docker-compose', 'down'],
+            ["docker-compose", "down"],
             cwd=project_dir,
             capture_output=True,
             text=True,
-            check=True
+            check=True,
         )
 
         print("Docker containers stopped successfully")
@@ -91,6 +100,7 @@ def stop_docker_containers():
     except subprocess.CalledProcessError as e:
         print(f"Error stopping Docker containers: {e}")
         return False
+
 
 def restart_docker_containers():
     """Restart Docker containers."""
@@ -105,6 +115,7 @@ def restart_docker_containers():
         return False
 
     return True
+
 
 def test_neo4j_connection():
     """Test Neo4j connectivity."""
@@ -122,7 +133,9 @@ def test_neo4j_connection():
 
         # Get Neo4j version
         with driver.session() as session:
-            result = session.run("CALL dbms.components() YIELD name, versions, edition RETURN name, versions, edition")
+            result = session.run(
+                "CALL dbms.components() YIELD name, versions, edition RETURN name, versions, edition"
+            )
             record = result.single()
             if record:
                 print("Neo4j connection successful!")
@@ -137,6 +150,7 @@ def test_neo4j_connection():
         print(f"Neo4j connection failed: {e}")
         print("Make sure Neo4j container is running and accessible.")
         return False
+
 
 def check_neo4j_schema():
     """Check Neo4j schema and data."""
@@ -172,6 +186,7 @@ def check_neo4j_schema():
     except Exception as e:
         print(f"Error checking Neo4j schema: {e}")
         return False
+
 
 def full_setup():
     """Perform complete Neo4j setup."""
@@ -210,6 +225,7 @@ def full_setup():
     print("Username: neo4j, Password: password123")
 
     return True
+
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:

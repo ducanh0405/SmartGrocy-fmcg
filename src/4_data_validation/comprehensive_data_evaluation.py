@@ -16,8 +16,8 @@ Usage:
     python src/4_data_validation/comprehensive_data_evaluation.py
 """
 
-import sys
 import os
+import sys
 
 # Add parent directory to path for imports - ALWAYS run this, not just as script
 # This enables both direct execution and import from pipeline.py
@@ -31,20 +31,20 @@ if parent_dir not in sys.path:
 
 # Use try/except for both relative and absolute imports
 try:
-    from evaluator import DataQualityEvaluator, main
     from base import BaseTestCategory
-    from registry import register_test_category, get_all_categories
+    from evaluator import DataQualityEvaluator, main
+    from registry import get_all_categories, register_test_category
 except ImportError:
-    from .evaluator import DataQualityEvaluator, main
     from .base import BaseTestCategory
-    from .registry import register_test_category, get_all_categories
+    from .evaluator import DataQualityEvaluator, main
+    from .registry import get_all_categories, register_test_category
 
 __all__ = [
-    'DataQualityEvaluator',
-    'BaseTestCategory',
-    'register_test_category',
-    'get_all_categories',
-    'main',
+    "DataQualityEvaluator",
+    "BaseTestCategory",
+    "register_test_category",
+    "get_all_categories",
+    "main",
 ]
 
 if __name__ == "__main__":

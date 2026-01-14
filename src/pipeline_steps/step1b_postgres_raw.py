@@ -12,76 +12,80 @@ Features:
     - Automatic table creation based on DataFrame schema
 """
 
-import pandas as pd
-import numpy as np
-from pathlib import Path
-from typing import Optional, Dict, Any, List
+import logging
 import time
+from pathlib import Path
+
+import pandas as pd
 
 from src.core.config import get_config
+
+logger = logging.getLogger(__name__)
 
 
 def get_postgres_connection(config=None):
     """
     Get PostgreSQL connection using psycopg2 or sqlalchemy.
-    
+
     Args:
         config: Pipeline configuration
-        
+
     Returns:
         SQLAlchemy engine or None if connection fails
     """
     if config is None:
         config = get_config()
-    
+
     try:
         from sqlalchemy import create_engine
-        
+
         # Build connection string
-        host = getattr(config.database, 'postgres_host', 'localhost')
-        port = getattr(config.database, 'postgres_port', 5432)
-        user = getattr(config.database, 'postgres_user', 'postgres')
-        password = getattr(config.database, 'postgres_password', 'datastorm2025')
-        database = getattr(config.database, 'postgres_database', 'fmcg_sales')
-        
+        host = getattr(config.database, "postgres_host", "localhost")
+        port = getattr(config.database, "postgres_port", 5432)
+        user = getattr(config.database, "postgres_user", "postgres")
+        password = getattr(config.database, "postgres_password", "datastorm2025")
+        database = getattr(config.database, "postgres_database", "fmcg_sales")
+
         connection_string = f"postgresql://{user}:{password}@{host}:{port}/{database}"
-        
+
         engine = create_engine(
             connection_string,
             pool_size=5,
             max_overflow=10,
             pool_timeout=30,
-            pool_recycle=1800
+            pool_recycle=1800,
         )
-        
+
         # Test connection
         with engine.connect() as conn:
             conn.execute("SELECT 1")
-        
-        print(f"✅ Connected to PostgreSQL: {host}:{port}/{database}")
+
+        logger.info("Connected to PostgreSQL: %s:%s/%s", host, port, database)
         return engine
-        
+
     except ImportError:
-        print("❌ sqlalchemy not installed. Install with: pip install sqlalchemy psycopg2-binary")
+        logger.error(
+            "sqlalchemy not installed. Install with: pip install sqlalchemy psycopg2-binary"
+        )
         return None
     except Exception as e:
-        print(f"❌ PostgreSQL connection failed: {e}")
+        logger.error("PostgreSQL connection failed: %s", e)
         return None
 
 
 def create_tables(engine) -> bool:
     """
     Create required tables in PostgreSQL.
-    
+
     Args:
         engine: SQLAlchemy engine
-        
+
     Returns:
         True if successful
     """
     try:
         from sqlalchemy import text
-        
+
         # SQL for creating tables
         create_sql = """
         -- Create schema if not exists
@@ -200,21 +204,19 @@ def create_tables(engine) -> bool:
         CREATE INDEX IF NOT EXISTS idx_predictions_date ON fmcg.predictions(date);
         CREATE INDEX IF NOT EXISTS idx_predictions_store_sku ON fmcg.predictions(store_id, sku_id);
         """
-        
+
         with engine.connect() as conn:
-            for statement in create_sql.split(';'):
+            for statement in create_sql.split(";"):
                 statement = statement.strip()
                 if statement:
                     conn.execute(text(statement))
             conn.commit()
-        
-        print("✅ PostgreSQL tables created successfully")
+
+        logger.info("PostgreSQL tables created successfully")
         return True
-        
+
     except Exception as e:
-        print(f"❌ Failed to create tables: {e}")
-        import traceback
-        traceback.print_exc()
+        logger.error("Failed to create tables: %s", e)
         return False
 
 
@@ -224,11 +226,11 @@ def load_dataframe_to_postgres(
     engine,
     schema: str = "fmcg",
     chunk_size: int = 10000,
-    if_exists: str = "append"
+    if_exists: str = "append",
 ) -> bool:
     """
     Load DataFrame to PostgreSQL table.
-    
+
     Args:
         df: DataFrame to load
         table_name: Target table name
@@ -236,21 +238,21 @@ def load_dataframe_to_postgres(
         schema: Database schema
         chunk_size: Batch size for loading
         if_exists: 'append', 'replace', or 'fail'
-        
+
     Returns:
         True if successful
     """
     try:
         start_time = time.time()
         total_rows = len(df)
-        
-        print(f"📤 Loading {total_rows:,} rows to {schema}.{table_name}...")
-        
+
+        logger.info("Loading %s rows to %s.%s...", f"{total_rows:,}", schema, table_name)
+
         # Load in chunks
         chunks_loaded = 0
         for i in range(0, total_rows, chunk_size):
-            chunk = df.iloc[i:i+chunk_size]
-            
+            chunk = df.iloc[i : i + chunk_size]
+
             # Use pandas to_sql with SQLAlchemy engine
             chunk.to_sql(
                 name=table_name,
@@ -258,259 +260,292 @@ def load_dataframe_to_postgres(
                 schema=schema,
                 if_exists=if_exists if i == 0 else "append",
                 index=False,
-                method='multi'
+                method="multi",
             )
-            
+
             chunks_loaded += 1
             loaded_so_far = min(i + chunk_size, total_rows)
-            print(f"   Progress: {loaded_so_far:,}/{total_rows:,} rows ({loaded_so_far/total_rows*100:.1f}%)")
-        
+            logger.info(
+                "Progress: %s/%s rows (%.1f%%)",
+                f"{loaded_so_far:,}",
+                f"{total_rows:,}",
+                loaded_so_far / total_rows * 100,
+            )
+
         elapsed = time.time() - start_time
         rows_per_sec = total_rows / elapsed if elapsed > 0 else 0
-        
-        print(f"✅ Loaded {total_rows:,} rows in {elapsed:.1f}s ({rows_per_sec:,.0f} rows/sec)")
+
+        logger.info(
+            "Loaded %s rows in %.1fs (%s rows/sec)",
+            f"{total_rows:,}",
+            elapsed,
+            f"{rows_per_sec:,.0f}",
+        )
         return True
-        
+
     except Exception as e:
-        print(f"❌ Failed to load data: {e}")
-        import traceback
-        traceback.print_exc()
+        logger.error("Failed to load data: %s", e)
         return False
 
 
-def run_postgres_loading(config=None, skip_postgres=False, sample_loading=False, raw_only=False):
+def run_postgres_loading(
+    config=None, skip_postgres=False, sample_loading=False, raw_only=False
+):
     """
     Run PostgreSQL data loading pipeline.
-    
+
     Loading order:
     1. RAW data (highest priority - original source data)
     2. Cleaned data (processed transactions)
     3. Features (engineered features)
     4. Predictions (model outputs)
-    
+
     Args:
         config: Pipeline configuration
         skip_postgres: Skip PostgreSQL loading
         sample_loading: Use sample data for testing
         raw_only: Load only raw data (skip processed data)
-        
+
     Returns:
         True if successful
     """
     if skip_postgres:
-        print("⏭️  Skipping PostgreSQL loading (--skip-postgres flag set)")
+        logger.info("Skipping PostgreSQL loading (--skip-postgres flag set)")
         return True
-    
+
     if config is None:
         config = get_config()
-    
-    print("\n" + "=" * 60)
-    print("🐘 POSTGRESQL DATA LOADING")
-    print("=" * 60)
-    
+
+    logger.info("=" * 60)
+    logger.info("POSTGRESQL DATA LOADING")
+    logger.info("=" * 60)
+
     # Get connection
     engine = get_postgres_connection(config)
     if engine is None:
-        print("⚠️  PostgreSQL not available, skipping...")
-        print("💡 To start PostgreSQL: docker-compose up postgres -d")
+        logger.warning("PostgreSQL not available, skipping...")
+        logger.info("To start PostgreSQL: docker-compose up postgres -d")
         return True  # Graceful failure in dev mode
-    
+
     try:
         # Create tables first
         if not create_tables(engine):
             return False
-        
+
         # ============================================================
         # STEP 1: LOAD RAW DATA (HIGHEST PRIORITY)
         # ============================================================
-        print("\n" + "-" * 50)
-        print("📦 STEP 1: LOADING RAW DATA")
-        print("-" * 50)
-        
+        logger.info("-" * 50)
+        logger.info("STEP 1: LOADING RAW DATA")
+        logger.info("-" * 50)
+
         raw_data_paths = [
             "data/0_raw/data/fmcg_sales_3years_1M_rows.parquet",
             "data/0_raw/fmcg_sales_3years_1M_rows.parquet",
             "data/0_raw/transactions.csv",
         ]
-        
+
         raw_loaded = False
         for raw_path in raw_data_paths:
             path = Path(raw_path)
             if path.exists():
-                print(f"\n📂 Loading RAW data from: {path}")
-                
+                logger.info("Loading RAW data from: %s", path)
+
                 # Load data
-                if path.suffix == '.csv':
+                if path.suffix == ".csv":
                     df_raw = pd.read_csv(path)
                 else:
                     df_raw = pd.read_parquet(path)
-                
-                print(f"   Original shape: {df_raw.shape[0]:,} rows × {df_raw.shape[1]} columns")
-                
+
+                logger.info(
+                    "Original shape: %s rows x %d columns",
+                    f"{df_raw.shape[0]:,}",
+                    df_raw.shape[1],
+                )
+
                 # Sample for testing
                 if sample_loading and len(df_raw) > 100000:
                     df_raw = df_raw.sample(n=100000, random_state=42)
-                    print(f"   Using sample: 100,000 rows")
-                
+                    logger.info("Using sample: 100,000 rows")
+
                 # Create raw_transactions table with all columns
-                print(f"\n   Creating table: fmcg.raw_transactions")
+                logger.info("Creating table: fmcg.raw_transactions")
                 load_dataframe_to_postgres(
-                    df_raw,
-                    "raw_transactions",
-                    engine,
-                    if_exists="replace"
+                    df_raw, "raw_transactions", engine, if_exists="replace"
                 )
-                
+
                 # Extract and load dimension tables from raw data
-                print("\n   Extracting dimension tables from raw data...")
-                
+                logger.info("Extracting dimension tables from raw data...")
+
                 # Stores dimension
-                store_cols = ['store_id', 'country', 'city', 'channel', 'latitude', 'longitude']
+                store_cols = [
+                    "store_id",
+                    "country",
+                    "city",
+                    "channel",
+                    "latitude",
+                    "longitude",
+                ]
                 available_store_cols = [c for c in store_cols if c in df_raw.columns]
-                if 'store_id' in available_store_cols:
-                    df_stores = df_raw[available_store_cols].drop_duplicates(subset=['store_id'])
-                    print(f"   Extracted {len(df_stores):,} unique stores")
-                    load_dataframe_to_postgres(
-                        df_stores,
-                        "dim_stores",
-                        engine,
-                        if_exists="replace"
+                if "store_id" in available_store_cols:
+                    df_stores = df_raw[available_store_cols].drop_duplicates(
+                        subset=["store_id"]
                     )
-                
+                    logger.info("Extracted %s unique stores", f"{len(df_stores):,}")
+                    load_dataframe_to_postgres(
+                        df_stores, "dim_stores", engine, if_exists="replace"
+                    )
+
                 # Products dimension
-                prod_cols = ['sku_id', 'sku_name', 'category', 'subcategory', 'brand', 'supplier_id']
+                prod_cols = [
+                    "sku_id",
+                    "sku_name",
+                    "category",
+                    "subcategory",
+                    "brand",
+                    "supplier_id",
+                ]
                 available_prod_cols = [c for c in prod_cols if c in df_raw.columns]
-                if 'sku_id' in available_prod_cols:
-                    df_products = df_raw[available_prod_cols].drop_duplicates(subset=['sku_id'])
-                    print(f"   Extracted {len(df_products):,} unique products")
-                    load_dataframe_to_postgres(
-                        df_products,
-                        "dim_products",
-                        engine,
-                        if_exists="replace"
+                if "sku_id" in available_prod_cols:
+                    df_products = df_raw[available_prod_cols].drop_duplicates(
+                        subset=["sku_id"]
                     )
-                
+                    logger.info("Extracted %s unique products", f"{len(df_products):,}")
+                    load_dataframe_to_postgres(
+                        df_products, "dim_products", engine, if_exists="replace"
+                    )
+
                 raw_loaded = True
                 break  # Stop after loading first available raw file
-        
+
         if not raw_loaded:
-            print("⚠️  No raw data files found in data/0_raw/")
-        
+            logger.warning("No raw data files found in data/0_raw/")
+
         # Exit early if raw_only mode
         if raw_only:
-            print("\n✅ Raw data loading completed (raw_only mode)")
+            logger.info("Raw data loading completed (raw_only mode)")
             return True
-        
+
         # ============================================================
         # STEP 2: LOAD CLEANED/PROCESSED DATA
         # ============================================================
-        print("\n" + "-" * 50)
-        print("🧹 STEP 2: LOADING CLEANED DATA")
-        print("-" * 50)
-        
+        logger.info("-" * 50)
+        logger.info("STEP 2: LOADING CLEANED DATA")
+        logger.info("-" * 50)
+
         cleaned_path = Path("data/2_cleaned/fmcg_sales_3years_1M_cleaned.parquet")
         if cleaned_path.exists():
-            print(f"\n📂 Loading cleaned data from: {cleaned_path}")
+            logger.info("Loading cleaned data from: %s", cleaned_path)
             df_cleaned = pd.read_parquet(cleaned_path)
-            
+
             if sample_loading and len(df_cleaned) > 100000:
                 df_cleaned = df_cleaned.sample(n=100000, random_state=42)
-                print(f"   Using sample: 100,000 rows")
-            
+                logger.info("Using sample: 100,000 rows")
+
             # Select transaction columns
             trans_cols = [
-                'date', 'store_id', 'sku_id', 'category', 'subcategory', 'brand',
-                'units_sold', 'list_price', 'discount_pct', 'gross_sales', 'net_sales',
-                'stock_on_hand', 'is_weekend', 'is_holiday', 'promo_flag'
+                "date",
+                "store_id",
+                "sku_id",
+                "category",
+                "subcategory",
+                "brand",
+                "units_sold",
+                "list_price",
+                "discount_pct",
+                "gross_sales",
+                "net_sales",
+                "stock_on_hand",
+                "is_weekend",
+                "is_holiday",
+                "promo_flag",
             ]
             available_cols = [c for c in trans_cols if c in df_cleaned.columns]
             df_to_load = df_cleaned[available_cols].copy()
-            
+
             load_dataframe_to_postgres(
-                df_to_load,
-                "transactions",
-                engine,
-                if_exists="replace"
+                df_to_load, "transactions", engine, if_exists="replace"
             )
         else:
-            print("⚠️  Cleaned data not found, skipping...")
-        
+            logger.warning("Cleaned data not found, skipping...")
+
         # ============================================================
         # STEP 3: LOAD FEATURES
         # ============================================================
-        print("\n" + "-" * 50)
-        print("🔧 STEP 3: LOADING FEATURES")
-        print("-" * 50)
-        
+        logger.info("-" * 50)
+        logger.info("STEP 3: LOADING FEATURES")
+        logger.info("-" * 50)
+
         features_path = Path("data/3_features/final_selected_features.parquet")
         if features_path.exists():
-            print(f"\n📂 Loading features from: {features_path}")
+            logger.info("Loading features from: %s", features_path)
             df_features = pd.read_parquet(features_path)
-            
+
             if sample_loading and len(df_features) > 100000:
                 df_features = df_features.sample(n=100000, random_state=42)
-            
+
             # Store all features (can be large)
             load_dataframe_to_postgres(
-                df_features,
-                "features",
-                engine,
-                if_exists="replace"
+                df_features, "features", engine, if_exists="replace"
             )
         else:
-            print("⚠️  Features data not found, skipping...")
-        
+            logger.warning("Features data not found, skipping...")
+
         # ============================================================
         # STEP 4: LOAD PREDICTIONS
         # ============================================================
-        print("\n" + "-" * 50)
-        print("🔮 STEP 4: LOADING PREDICTIONS")
-        print("-" * 50)
-        
+        logger.info("-" * 50)
+        logger.info("STEP 4: LOADING PREDICTIONS")
+        logger.info("-" * 50)
+
         predictions_path = Path("data/4_predictions/quantile_predictions.parquet")
         if predictions_path.exists():
-            print(f"\n📂 Loading predictions from: {predictions_path}")
+            logger.info("Loading predictions from: %s", predictions_path)
             df_preds = pd.read_parquet(predictions_path)
-            
-            pred_cols = ['date', 'store_id', 'sku_id', 'q_05', 'q_25', 'q_50', 'q_75', 'q_95']
+
+            pred_cols = [
+                "date",
+                "store_id",
+                "sku_id",
+                "q_05",
+                "q_25",
+                "q_50",
+                "q_75",
+                "q_95",
+            ]
             available_cols = [c for c in pred_cols if c in df_preds.columns]
             if available_cols:
                 df_to_load = df_preds[available_cols].copy()
-                df_to_load['model_version'] = 'xgboost_quantile_v1'
-                
+                df_to_load["model_version"] = "xgboost_quantile_v1"
+
                 load_dataframe_to_postgres(
-                    df_to_load,
-                    "predictions",
-                    engine,
-                    if_exists="replace"
+                    df_to_load, "predictions", engine, if_exists="replace"
                 )
         else:
-            print("⚠️  Predictions data not found, skipping...")
-        
+            logger.warning("Predictions data not found, skipping...")
+
         # ============================================================
         # SUMMARY
         # ============================================================
-        print("\n" + "=" * 60)
-        print("✅ POSTGRESQL LOADING COMPLETED!")
-        print("=" * 60)
-        print("\n📊 Tables loaded:")
-        print("   - fmcg.raw_transactions (original data)")
-        print("   - fmcg.transactions (cleaned data)")
-        print("   - fmcg.features (engineered features)")
-        print("   - fmcg.predictions (model outputs)")
-        print("   - fmcg.dim_stores (store dimension)")
-        print("   - fmcg.dim_products (product dimension)")
-        print("\n💡 Access pgAdmin at: http://localhost:5050")
-        print("   Email: admin@datastorm.local")
-        print("   Password: datastorm2025")
+        logger.info("=" * 60)
+        logger.info("POSTGRESQL LOADING COMPLETED!")
+        logger.info("=" * 60)
+        logger.info("Tables loaded:")
+        logger.info("   - fmcg.raw_transactions (original data)")
+        logger.info("   - fmcg.transactions (cleaned data)")
+        logger.info("   - fmcg.features (engineered features)")
+        logger.info("   - fmcg.predictions (model outputs)")
+        logger.info("   - fmcg.dim_stores (store dimension)")
+        logger.info("   - fmcg.dim_products (product dimension)")
+        logger.info("Access pgAdmin at: http://localhost:5050")
+        logger.info("   Email: admin@datastorm.local")
+        logger.info("   Password: datastorm2025")
         return True
-        
+
     except Exception as e:
-        print(f"❌ PostgreSQL loading error: {e}")
-        import traceback
-        traceback.print_exc()
+        logger.error("PostgreSQL loading error: %s", e)
         return False
-    
+
     finally:
         if engine:
             engine.dispose()
@@ -519,11 +554,11 @@ def run_postgres_loading(config=None, skip_postgres=False, sample_loading=False,
 def run_postgres_raw_loading(config=None, sample_loading=False):
     """
     Convenience function to load only raw data.
-    
+
     Args:
         config: Pipeline configuration
         sample_loading: Use sample data
-        
+
     Returns:
         True if successful
     """
@@ -532,9 +567,12 @@ def run_postgres_raw_loading(config=None, sample_loading=False):
 
 if __name__ == "__main__":
     import argparse
+
     parser = argparse.ArgumentParser(description="PostgreSQL Data Loading")
-    parser.add_argument('--raw-only', action='store_true', help='Load only raw data')
-    parser.add_argument('--sample', action='store_true', help='Use sample data (100k rows)')
+    parser.add_argument("--raw-only", action="store_true", help="Load only raw data")
+    parser.add_argument(
+        "--sample", action="store_true", help="Use sample data (100k rows)"
+    )
     args = parser.parse_args()
-    
+
     run_postgres_loading(raw_only=args.raw_only, sample_loading=args.sample)

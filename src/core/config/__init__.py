@@ -10,12 +10,12 @@ Imports:
     - get_config: Get pipeline configuration (from parent config.py)
 """
 
-from .schema import DataSchema, get_schema, reset_schema_cache
-
 # Re-export from parent config.py (src/core/config.py)
 # This resolves the naming conflict between config.py and config/ directory
 import importlib.util
 from pathlib import Path
+
+from .schema import DataSchema, get_schema, reset_schema_cache
 
 # Load the parent config.py directly
 _parent_config_path = Path(__file__).parent.parent / "config.py"

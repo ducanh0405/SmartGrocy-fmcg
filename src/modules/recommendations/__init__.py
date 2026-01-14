@@ -4,6 +4,6 @@ Product Recommendations Module
 Initialization file for the recommendation engine.
 """
 
-from .recommender import ProductRecommender, HybridRecommender
+from .recommender import HybridRecommender, ProductRecommender
 
-__all__ = ['ProductRecommender', 'HybridRecommender']
+__all__ = ["ProductRecommender", "HybridRecommender"]

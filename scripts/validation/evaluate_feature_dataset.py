@@ -49,8 +49,12 @@ class FeatureDatasetEvalConfig(BaseModel):
         default_factory=lambda: ["date", "store_id", "sku_id"],
         description="Primary key columns used to check duplicates when present.",
     )
-    max_target: int = Field(default=500, description="Upper bound sanity check for target.")
-    min_target: int = Field(default=0, description="Lower bound sanity check for target.")
+    max_target: int = Field(
+        default=500, description="Upper bound sanity check for target."
+    )
+    min_target: int = Field(
+        default=0, description="Lower bound sanity check for target."
+    )
     temporal_validation_fraction: float = Field(
         default=0.2,
         ge=0.05,
@@ -111,7 +115,9 @@ def _memory_mb(df: pd.DataFrame) -> float:
     return float(df.memory_usage(deep=True).sum() / (1024**2))
 
 
-def _duplicate_check(df: pd.DataFrame, key_cols: list[str]) -> Optional[_DuplicateCheckResult]:
+def _duplicate_check(
+    df: pd.DataFrame, key_cols: list[str]
+) -> Optional[_DuplicateCheckResult]:
     """Check duplicate rows on a key if all key columns exist.
 
     Time Complexity: O(N) average-case hash-based duplicate detection.
@@ -123,7 +129,9 @@ def _duplicate_check(df: pd.DataFrame, key_cols: list[str]) -> Optional[_Duplica
     dup_rows = int(dup_mask.sum())
     total = int(len(df))
     ratio = float(dup_rows / total) if total > 0 else 0.0
-    return _DuplicateCheckResult(total_rows=total, duplicate_rows=dup_rows, duplicate_ratio=ratio)
+    return _DuplicateCheckResult(
+        total_rows=total, duplicate_rows=dup_rows, duplicate_ratio=ratio
+    )
 
 
 def _find_infinite_counts(df: pd.DataFrame) -> dict[str, int]:
@@ -180,7 +188,9 @@ def _scaled_feature_sanity(df: pd.DataFrame) -> dict[str, Any]:
     }
 
 
-def _leakage_name_heuristics(columns: Iterable[str], target_col: str) -> dict[str, list[str]]:
+def _leakage_name_heuristics(
+    columns: Iterable[str], target_col: str
+) -> dict[str, list[str]]:
     """Flag suspicious columns by naming heuristics.
 
     This is NOT a proof of leakage, only a triage mechanism.
@@ -189,7 +199,9 @@ def _leakage_name_heuristics(columns: Iterable[str], target_col: str) -> dict[st
     cols = list(columns)
 
     # Any column exactly equal to target but not the target itself is impossible; this is for completeness.
-    suspicious_exact_target = [c for c in cols if c.lower() == target_token and c != target_col]
+    suspicious_exact_target = [
+        c for c in cols if c.lower() == target_token and c != target_col
+    ]
 
     # Columns that mention the target but do not look like lag/rolling/ewm/expanding/diff/pct_change.
     allow_tokens: Final[tuple[str, ...]] = (
@@ -217,7 +229,9 @@ def _leakage_name_heuristics(columns: Iterable[str], target_col: str) -> dict[st
     }
 
 
-def _top_correlations(df: pd.DataFrame, target_col: str, top_k: int = 12) -> list[dict[str, Any]]:
+def _top_correlations(
+    df: pd.DataFrame, target_col: str, top_k: int = 12
+) -> list[dict[str, Any]]:
     """Compute top absolute Pearson correlations with target (numeric-only).
 
     Time Complexity: O(N * C_num).
@@ -236,7 +250,9 @@ def _top_correlations(df: pd.DataFrame, target_col: str, top_k: int = 12) -> lis
     return [{"feature": idx, "abs_corr": float(val)} for idx, val in top.items()]
 
 
-def _multicollinearity(df: pd.DataFrame, target_col: str, threshold: float = 0.95) -> dict[str, Any]:
+def _multicollinearity(
+    df: pd.DataFrame, target_col: str, threshold: float = 0.95
+) -> dict[str, Any]:
     """Scan for highly correlated feature pairs (numeric-only).
 
     Time Complexity: O(N * C_num^2) due to correlation matrix.
@@ -264,7 +280,9 @@ def _multicollinearity(df: pd.DataFrame, target_col: str, threshold: float = 0.9
     }
 
 
-def _encode_categoricals(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, LabelEncoder]]:
+def _encode_categoricals(
+    df: pd.DataFrame,
+) -> tuple[pd.DataFrame, dict[str, LabelEncoder]]:
     """Encode object/category columns using LabelEncoder (train-time approach used in model trainer).
 
     Time Complexity: O(N * C_cat).
@@ -294,7 +312,9 @@ def _encode_datetimes(df: pd.DataFrame) -> pd.DataFrame:
     Time Complexity: O(N * C_dt).
     Space Complexity: O(N * C_dt) for converted columns.
     """
-    dt_cols = df.select_dtypes(include=["datetime64[ns]", "datetime64[ns, UTC]"]).columns.tolist()
+    dt_cols = df.select_dtypes(
+        include=["datetime64[ns]", "datetime64[ns, UTC]"]
+    ).columns.tolist()
     if not dt_cols:
         return df
 
@@ -328,8 +348,15 @@ def _smape(y_true: np.ndarray, y_pred: np.ndarray, epsilon: float) -> float:
     return float(np.mean(2.0 * np.abs(y_true - y_pred) / denom))
 
 
-def _baseline_model_mape(df: pd.DataFrame, target_col: str, validation_fraction: float,
-                         n_estimators: int, max_depth: int, seed: int, mape_epsilon: float) -> dict[str, Any]:
+def _baseline_model_mape(
+    df: pd.DataFrame,
+    target_col: str,
+    validation_fraction: float,
+    n_estimators: int,
+    max_depth: int,
+    seed: int,
+    mape_epsilon: float,
+) -> dict[str, Any]:
     """Train a quick baseline model on temporal split and compute MAPE.
 
     Time Complexity: O(N log N) for sort + O(T) for model training (depends on estimator).
@@ -347,7 +374,10 @@ def _baseline_model_mape(df: pd.DataFrame, target_col: str, validation_fraction:
 
     split_idx = int((1.0 - validation_fraction) * n)
     if split_idx <= 0 or split_idx >= n:
-        return {"status": "skip", "reason": f"Invalid split index: {split_idx} for n={n}"}
+        return {
+            "status": "skip",
+            "reason": f"Invalid split index: {split_idx} for n={n}",
+        }
 
     train_df = df_sorted.iloc[:split_idx].copy()
     val_df = df_sorted.iloc[split_idx:].copy()
@@ -398,7 +428,11 @@ def _baseline_model_mape(df: pd.DataFrame, target_col: str, validation_fraction:
 
     model.fit(X_train_enc, y_train)
     preds = model.predict(X_val_enc)
-    preds = np.clip(preds, 0.0, float(np.nanmax(y_train) if np.isfinite(np.nanmax(y_train)) else 500.0))
+    preds = np.clip(
+        preds,
+        0.0,
+        float(np.nanmax(y_train) if np.isfinite(np.nanmax(y_train)) else 500.0),
+    )
 
     y_val_np = y_val.to_numpy(dtype=np.float64, copy=False)
     preds_np = np.asarray(preds, dtype=np.float64)
@@ -447,7 +481,9 @@ def evaluate(cfg: FeatureDatasetEvalConfig) -> dict[str, Any]:
         "memory_mb": _memory_mb(df),
         "dtypes": df.dtypes.astype(str).to_dict(),
         "dtype_counts": df.dtypes.astype(str).value_counts().to_dict(),
-        "object_cols": df.select_dtypes(include=["object", "category"]).columns.tolist(),
+        "object_cols": df.select_dtypes(
+            include=["object", "category"]
+        ).columns.tolist(),
         "null_pct": _null_pct(df),
         "infinite_counts": _find_infinite_counts(df),
         "constant_columns": _constant_columns(df),
@@ -455,7 +491,9 @@ def evaluate(cfg: FeatureDatasetEvalConfig) -> dict[str, Any]:
         "date_range": None,
         "target_checks": None,
         "scaled_feature_sanity": _scaled_feature_sanity(df),
-        "top_abs_correlations_with_target": _top_correlations(df, cfg.target_col, top_k=12),
+        "top_abs_correlations_with_target": _top_correlations(
+            df, cfg.target_col, top_k=12
+        ),
         "multicollinearity": _multicollinearity(df, cfg.target_col, threshold=0.95),
         "leakage_name_heuristics": _leakage_name_heuristics(df.columns, cfg.target_col),
         "baseline_model": None,
@@ -485,8 +523,13 @@ def evaluate(cfg: FeatureDatasetEvalConfig) -> dict[str, Any]:
             "p99": float(np.nanpercentile(y, 99)),
             "zero_pct": float((y == 0).mean() * 100.0),
             "neg_count": int((y < 0).sum()),
-            "out_of_range_count": int(((y < cfg.min_target) | (y > cfg.max_target)).sum()),
-            "range_expected": {"min_target": cfg.min_target, "max_target": cfg.max_target},
+            "out_of_range_count": int(
+                ((y < cfg.min_target) | (y > cfg.max_target)).sum()
+            ),
+            "range_expected": {
+                "min_target": cfg.min_target,
+                "max_target": cfg.max_target,
+            },
         }
 
     report["baseline_model"] = _baseline_model_mape(
@@ -522,22 +565,30 @@ def _md_summary(report: dict[str, Any]) -> str:
     lines.append(f"- Shape: **{shape.get('rows')} rows × {shape.get('cols')} cols**")
     lines.append(f"- Memory: **{report.get('memory_mb', 0.0):.2f} MB**")
     if date_range:
-        lines.append(f"- Date range: **{date_range.get('min')} → {date_range.get('max')}**")
+        lines.append(
+            f"- Date range: **{date_range.get('min')} → {date_range.get('max')}**"
+        )
     lines.append("")
 
     lines.append("### Data integrity")
     if dup:
         lines.append(
             f"- Duplicate keys ({dup.get('key_cols')}): **{dup.get('duplicate_rows')}** "
-            f"({dup.get('duplicate_ratio')*100:.3f}%)"
+            f"({dup.get('duplicate_ratio') * 100:.3f}%)"
         )
     else:
         lines.append("- Duplicate keys: key columns not present, skipped")
 
-    max_null = max(report.get("null_pct", {}).values()) if report.get("null_pct") else 0.0
+    max_null = (
+        max(report.get("null_pct", {}).values()) if report.get("null_pct") else 0.0
+    )
     lines.append(f"- Max null% across columns: **{max_null:.3f}%**")
-    lines.append(f"- Infinite values: **{sum(inf_counts.values())}** total cells across {len(inf_counts)} columns")
-    lines.append(f"- Constant columns: **{len(constants)}** ({', '.join(constants[:10])}{'...' if len(constants) > 10 else ''})")
+    lines.append(
+        f"- Infinite values: **{sum(inf_counts.values())}** total cells across {len(inf_counts)} columns"
+    )
+    lines.append(
+        f"- Constant columns: **{len(constants)}** ({', '.join(constants[:10])}{'...' if len(constants) > 10 else ''})"
+    )
     lines.append("")
 
     lines.append("### Target sanity")
@@ -547,7 +598,9 @@ def _md_summary(report: dict[str, Any]) -> str:
             f"(out-of-range: {target.get('out_of_range_count')}, negatives: {target.get('neg_count')})"
         )
         lines.append(f"- `units_sold` zero%: **{target.get('zero_pct'):.3f}%**")
-        lines.append(f"- `units_sold` p95/p99: **{target.get('p95'):.1f} / {target.get('p99'):.1f}**")
+        lines.append(
+            f"- `units_sold` p95/p99: **{target.get('p95'):.1f} / {target.get('p99'):.1f}**"
+        )
     else:
         lines.append("- Target column missing; cannot validate target")
     lines.append("")
@@ -564,9 +617,13 @@ def _md_summary(report: dict[str, Any]) -> str:
 
     lines.append("### Leakage heuristics (name-based)")
     suspicious = leakage.get("suspicious_target_derived", [])
-    lines.append(f"- Suspicious target-derived columns (heuristic): **{len(suspicious)}**")
+    lines.append(
+        f"- Suspicious target-derived columns (heuristic): **{len(suspicious)}**"
+    )
     if suspicious:
-        lines.append(f"  - Examples: {', '.join(suspicious[:12])}{'...' if len(suspicious) > 12 else ''}")
+        lines.append(
+            f"  - Examples: {', '.join(suspicious[:12])}{'...' if len(suspicious) > 12 else ''}"
+        )
     lines.append("")
 
     lines.append("### Baseline trainability (temporal split)")
@@ -575,8 +632,12 @@ def _md_summary(report: dict[str, Any]) -> str:
             f"- Safe MAPE (eps={baseline.get('mape_epsilon')}): **{baseline.get('mape_safe_eps'):.4f}** "
             f"(train rows: {baseline.get('rows_train')}, val rows: {baseline.get('rows_val')})"
         )
-        lines.append(f"- SMAPE (eps={baseline.get('mape_epsilon')}): **{baseline.get('smape_eps'):.4f}**")
-        lines.append(f"- Sklearn MAPE (may explode with zeros): **{baseline.get('mape_sklearn'):.4f}**")
+        lines.append(
+            f"- SMAPE (eps={baseline.get('mape_epsilon')}): **{baseline.get('smape_eps'):.4f}**"
+        )
+        lines.append(
+            f"- Sklearn MAPE (may explode with zeros): **{baseline.get('mape_sklearn'):.4f}**"
+        )
     else:
         lines.append(f"- Baseline model skipped: {baseline}")
     lines.append("")
@@ -628,4 +689,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

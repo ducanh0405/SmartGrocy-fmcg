@@ -5,16 +5,17 @@ This module provides production-ready configuration management with
 environment-specific settings, validation, and secure credential handling.
 """
 
-from pathlib import Path
-from typing import Dict, Any, Optional
-from pydantic import BaseSettings, BaseModel, validator
-import os
 import json
 from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from pydantic import BaseModel, BaseSettings, validator
 
 
 class DataPaths(BaseModel):
     """Data path configuration with validation."""
+
     raw_data_dir: Path = Path("data/0_raw")
     processed_dir: Path = Path("data/1_parquet")
     cleaned_dir: Path = Path("data/2_cleaned")
@@ -32,7 +33,7 @@ class DataPaths(BaseModel):
     master_table: str = "final_selected_features.parquet"
     production_table: str = "final_selected_features.parquet"
 
-    @validator('raw_data_dir', 'processed_dir', 'cleaned_dir', 'features_dir')
+    @validator("raw_data_dir", "processed_dir", "cleaned_dir", "features_dir")
     def validate_directories(cls, v):
         """Ensure data directories exist or can be created."""
         if not v.exists():
@@ -42,6 +43,7 @@ class DataPaths(BaseModel):
 
 class PipelineConfig(BaseModel):
     """Pipeline execution configuration."""
+
     environment: str = "production"
     enable_caching: bool = True
     enable_etl: bool = True
@@ -66,6 +68,7 @@ class PipelineConfig(BaseModel):
 
 class ModelConfig(BaseModel):
     """Model training configuration."""
+
     model_type: str = "xgboost_quantile"
     primary_metric: str = "mape"
 
@@ -78,12 +81,13 @@ class ModelConfig(BaseModel):
     competition_targets = {
         "r2_min": 0.85,
         "smape_max": 0.35,  # Changed from mape_max based on data analysis
-        "coverage_min": 85.0
+        "coverage_min": 85.0,
     }
 
 
 class DatabaseConfig(BaseModel):
     """Database connection configuration."""
+
     neo4j_uri: Optional[str] = None
     neo4j_username: Optional[str] = None
     neo4j_password: Optional[str] = None
@@ -94,13 +98,13 @@ class DatabaseConfig(BaseModel):
     postgres_username: Optional[str] = None
     postgres_password: Optional[str] = None
 
-    @validator('neo4j_uri', 'postgres_host', pre=True, always=True)
+    @validator("neo4j_uri", "postgres_host", pre=True, always=True)
     def validate_credentials(cls, v, field):
         """Validate that credentials are provided in production."""
-        if field.name.startswith('neo4j') and not v:
+        if field.name.startswith("neo4j") and not v:
             # Allow None for Neo4j in development
             return v
-        if field.name.startswith('postgres') and not v:
+        if field.name.startswith("postgres") and not v:
             # Allow None for Postgres if not used
             return v
         return v
@@ -108,6 +112,7 @@ class DatabaseConfig(BaseModel):
 
 class MonitoringConfig(BaseModel):
     """Monitoring and logging configuration."""
+
     enable_performance_monitoring: bool = True
     log_level: str = "INFO"
     enable_metrics_collection: bool = True
@@ -144,6 +149,7 @@ class ProductionConfig(BaseSettings):
 
     class Config:
         """Pydantic configuration."""
+
         env_file = ".env.production"
         env_prefix = "FMCG_"
         case_sensitive = False
@@ -163,13 +169,13 @@ class ProductionConfig(BaseSettings):
                     if isinstance(sub_value, Path):
                         config_dict[key][sub_key] = str(sub_value)
 
-        with open(path, 'w') as f:
+        with open(path, "w") as f:
             json.dump(config_dict, f, indent=2, default=str)
 
         print(f"✅ Production config saved to: {path}")
 
     @classmethod
-    def load_config(cls, path: Path = None) -> 'ProductionConfig':
+    def load_config(cls, path: Path = None) -> "ProductionConfig":
         """Load configuration from JSON file."""
         if path is None:
             path = Path("config/production_config.json")
@@ -179,7 +185,7 @@ class ProductionConfig(BaseSettings):
             print("Using default production configuration...")
             return cls()
 
-        with open(path, 'r') as f:
+        with open(path, "r") as f:
             config_dict = json.load(f)
 
         return cls(**config_dict)
@@ -195,7 +201,7 @@ class ProductionConfig(BaseSettings):
             "ready_for_production": True,
             "issues": [],
             "warnings": [],
-            "recommendations": []
+            "recommendations": [],
         }
 
         # Check critical settings
@@ -206,7 +212,9 @@ class ProductionConfig(BaseSettings):
             report["warnings"].append("Strict mode disabled - may allow quality issues")
 
         if not self.pipeline.enable_temporal_validation:
-            report["issues"].append("Temporal validation disabled - risk of data leakage")
+            report["issues"].append(
+                "Temporal validation disabled - risk of data leakage"
+            )
 
         if self.pipeline.enable_neo4j_loading and not self.database.neo4j_uri:
             report["warnings"].append("Neo4j loading enabled but no URI configured")
@@ -227,7 +235,7 @@ class ProductionConfig(BaseSettings):
             "version": self.version,
             "environment": self.pipeline.environment,
             "timestamp": datetime.now().isoformat(),
-            "config_hash": hash(str(self.dict()))  # Simple config fingerprint
+            "config_hash": hash(str(self.dict())),  # Simple config fingerprint
         }
 
 

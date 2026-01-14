@@ -5,19 +5,19 @@ Creates comprehensive markdown report with key insights, recommendations,
 and ROI projections from the 3 core Neo4j analytics use cases.
 """
 
-import pandas as pd
-from pathlib import Path
-from datetime import datetime
-import matplotlib.pyplot as plt
-import seaborn as sns
-import numpy as np
-from typing import Dict, Any
 import logging
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict
+
+import matplotlib.pyplot as plt
+import pandas as pd
+import seaborn as sns
 
 logger = logging.getLogger(__name__)
 
 # Set style for plots
-plt.style.use('default')
+plt.style.use("default")
 sns.set_palette("husl")
 
 
@@ -43,10 +43,18 @@ class Neo4jInsightsReport:
     def _load_analytics_data(self):
         """Load all analytics results"""
         try:
-            self.cross_sell = pd.read_csv(self.input_dir / "cross_sell_recommendations.csv")
-            self.clusters = pd.read_csv(self.input_dir / "store_similarity_clusters.csv")
-            self.transfers = pd.read_csv(self.input_dir / "inventory_transfer_opportunities.csv")
-            self.locations = pd.read_csv(self.input_dir / "location_inventory_summary.csv")
+            self.cross_sell = pd.read_csv(
+                self.input_dir / "cross_sell_recommendations.csv"
+            )
+            self.clusters = pd.read_csv(
+                self.input_dir / "store_similarity_clusters.csv"
+            )
+            self.transfers = pd.read_csv(
+                self.input_dir / "inventory_transfer_opportunities.csv"
+            )
+            self.locations = pd.read_csv(
+                self.input_dir / "location_inventory_summary.csv"
+            )
 
             logger.info("✅ Loaded all analytics data successfully")
         except FileNotFoundError as e:
@@ -59,36 +67,38 @@ class Neo4jInsightsReport:
 
         # Cross-selling ROI
         if len(self.cross_sell) > 0:
-            avg_stores = self.cross_sell['stores_both'].mean()
+            avg_stores = self.cross_sell["stores_both"].mean()
             total_pairs = len(self.cross_sell)
 
             # Conservative estimate: $500 additional revenue per cross-sell pair per month
             monthly_revenue = total_pairs * 500
             annual_revenue = monthly_revenue * 12
 
-            projections['cross_selling'] = {
-                'monthly_revenue': monthly_revenue,
-                'annual_revenue': annual_revenue,
-                'roi_percentage': 25,  # 25% margin on incremental sales
-                'implementation_cost': 10000,  # Low implementation cost
-                'payback_months': 10000 / monthly_revenue if monthly_revenue > 0 else 0
+            projections["cross_selling"] = {
+                "monthly_revenue": monthly_revenue,
+                "annual_revenue": annual_revenue,
+                "roi_percentage": 25,  # 25% margin on incremental sales
+                "implementation_cost": 10000,  # Low implementation cost
+                "payback_months": 10000 / monthly_revenue if monthly_revenue > 0 else 0,
             }
 
         # Inventory transfer ROI
         if len(self.transfers) > 0:
-            total_gap = self.transfers['sales_gap'].sum()
+            total_gap = self.transfers["sales_gap"].sum()
             addressable_gap = total_gap * 0.25  # 25% of gap is addressable
 
             # Cost savings: 30% of holding costs
             annual_savings = addressable_gap * 0.30
 
-            projections['inventory_transfer'] = {
-                'total_gap': total_gap,
-                'addressable_gap': addressable_gap,
-                'annual_savings': annual_savings,
-                'roi_percentage': 40,  # High ROI for cost reduction
-                'implementation_cost': 25000,  # Medium implementation cost
-                'payback_months': 25000 / (annual_savings / 12) if annual_savings > 0 else 0
+            projections["inventory_transfer"] = {
+                "total_gap": total_gap,
+                "addressable_gap": addressable_gap,
+                "annual_savings": annual_savings,
+                "roi_percentage": 40,  # High ROI for cost reduction
+                "implementation_cost": 25000,  # Medium implementation cost
+                "payback_months": 25000 / (annual_savings / 12)
+                if annual_savings > 0
+                else 0,
             }
 
         # Store clustering ROI
@@ -98,28 +108,39 @@ class Neo4jInsightsReport:
             # Marketing efficiency improvement: $2000 per store pair annually
             annual_efficiency_gain = similar_pairs * 2000
 
-            projections['store_clustering'] = {
-                'store_pairs': similar_pairs,
-                'annual_efficiency_gain': annual_efficiency_gain,
-                'roi_percentage': 35,
-                'implementation_cost': 15000,  # Low implementation cost
-                'payback_months': 15000 / (annual_efficiency_gain / 12) if annual_efficiency_gain > 0 else 0
+            projections["store_clustering"] = {
+                "store_pairs": similar_pairs,
+                "annual_efficiency_gain": annual_efficiency_gain,
+                "roi_percentage": 35,
+                "implementation_cost": 15000,  # Low implementation cost
+                "payback_months": 15000 / (annual_efficiency_gain / 12)
+                if annual_efficiency_gain > 0
+                else 0,
             }
 
         # Total projections
-        total_revenue = sum(p.get('annual_revenue', 0) for p in projections.values())
-        total_savings = sum(p.get('annual_savings', 0) for p in projections.values())
-        total_efficiency = sum(p.get('annual_efficiency_gain', 0) for p in projections.values())
-        total_cost = sum(p.get('implementation_cost', 0) for p in projections.values())
+        total_revenue = sum(p.get("annual_revenue", 0) for p in projections.values())
+        total_savings = sum(p.get("annual_savings", 0) for p in projections.values())
+        total_efficiency = sum(
+            p.get("annual_efficiency_gain", 0) for p in projections.values()
+        )
+        total_cost = sum(p.get("implementation_cost", 0) for p in projections.values())
 
-        projections['total'] = {
-            'total_revenue': total_revenue,
-            'total_savings': total_savings,
-            'total_efficiency': total_efficiency,
-            'total_benefit': total_revenue + total_savings + total_efficiency,
-            'total_cost': total_cost,
-            'net_benefit': total_revenue + total_savings + total_efficiency - total_cost,
-            'overall_roi': ((total_revenue + total_savings + total_efficiency) / total_cost * 100) if total_cost > 0 else 0
+        projections["total"] = {
+            "total_revenue": total_revenue,
+            "total_savings": total_savings,
+            "total_efficiency": total_efficiency,
+            "total_benefit": total_revenue + total_savings + total_efficiency,
+            "total_cost": total_cost,
+            "net_benefit": total_revenue
+            + total_savings
+            + total_efficiency
+            - total_cost,
+            "overall_roi": (
+                (total_revenue + total_savings + total_efficiency) / total_cost * 100
+            )
+            if total_cost > 0
+            else 0,
         }
 
         return projections
@@ -130,7 +151,7 @@ class Neo4jInsightsReport:
 
         summary = f"""## 🎯 Executive Summary
 
-**Report Generated:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+**Report Generated:** {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
 
 ### Key Metrics
 - **Cross-Selling Pairs:** {len(self.cross_sell):,} strong product combinations
@@ -139,15 +160,15 @@ class Neo4jInsightsReport:
 - **Locations Analyzed:** {len(self.locations):,} geographic markets
 
 ### Projected Annual Impact
-- **Revenue Increase:** ${projections['total']['total_revenue']:,.0f} from cross-selling
-- **Cost Savings:** ${projections['total']['total_savings']:,.0f} from inventory optimization
-- **Efficiency Gains:** ${projections['total']['total_efficiency']:,.0f} from store clustering
-- **Net Benefit:** ${projections['total']['net_benefit']:,.0f}
-- **Overall ROI:** {projections['total']['overall_roi']:.1f}%
+- **Revenue Increase:** ${projections["total"]["total_revenue"]:,.0f} from cross-selling
+- **Cost Savings:** ${projections["total"]["total_savings"]:,.0f} from inventory optimization
+- **Efficiency Gains:** ${projections["total"]["total_efficiency"]:,.0f} from store clustering
+- **Net Benefit:** ${projections["total"]["net_benefit"]:,.0f}
+- **Overall ROI:** {projections["total"]["overall_roi"]:.1f}%
 
 ### Implementation Investment
-- **Total Cost:** ${projections['total']['total_cost']:,.0f}
-- **Payback Period:** {min([p.get('payback_months', 0) for p in projections.values() if isinstance(p, dict) and 'payback_months' in p]):.1f} months
+- **Total Cost:** ${projections["total"]["total_cost"]:,.0f}
+- **Payback Period:** {min([p.get("payback_months", 0) for p in projections.values() if isinstance(p, dict) and "payback_months" in p]):.1f} months
 
 ### Success Criteria
 ✅ Revenue lift from cross-selling bundles
@@ -170,16 +191,26 @@ Identified product combinations that frequently sell together, enabling bundle p
 """
 
         for _, row in self.cross_sell.head(10).iterrows():
-            strength = "🔴 High" if row['stores_both'] >= 10 else "🟡 Medium" if row['stores_both'] >= 5 else "🟢 Low"
+            strength = (
+                "🔴 High"
+                if row["stores_both"] >= 10
+                else "🟡 Medium"
+                if row["stores_both"] >= 5
+                else "🟢 Low"
+            )
             section += f"| {str(row['product1_name'])[:25]:25} | {str(row['product2_name'])[:25]:25} | {row['stores_both']:17} | {strength} |\n"
 
         # Business impact
-        avg_stores = self.cross_sell['stores_both'].mean()
-        high_value_pairs = len(self.cross_sell[self.cross_sell['stores_both'] >= 8])
+        avg_stores = self.cross_sell["stores_both"].mean()
+        high_value_pairs = len(self.cross_sell[self.cross_sell["stores_both"] >= 8])
 
         section += f"- **Average Stores:** {avg_stores:.1f} stores per pair\n"
-        section += f"- **High-Value Pairs:** {high_value_pairs} pairs sold in 8+ stores\n"
-        section += f"- **Total Opportunities:** {len(self.cross_sell)} product combinations\n"
+        section += (
+            f"- **High-Value Pairs:** {high_value_pairs} pairs sold in 8+ stores\n"
+        )
+        section += (
+            f"- **Total Opportunities:** {len(self.cross_sell)} product combinations\n"
+        )
 
         section += """
 ### Recommended Actions
@@ -211,8 +242,8 @@ Identified stores with similar product portfolios for strategy replication and b
             section += f"| {str(row['store1_city'])[:15]:15} | {str(row['store2_city'])[:15]:15} | {similarity_pct:10} | {row['common_products']:15} |\n"
 
         # Statistics
-        avg_similarity = self.clusters['similarity'].mean()
-        high_similarity_pairs = len(self.clusters[self.clusters['similarity'] >= 0.5])
+        avg_similarity = self.clusters["similarity"].mean()
+        high_similarity_pairs = len(self.clusters[self.clusters["similarity"] >= 0.5])
 
         section += f"- **Average Similarity:** {avg_similarity:.1f}%\n"
         section += f"- **High Similarity Pairs:** {high_similarity_pairs} pairs (≥50% similarity)\n"
@@ -244,13 +275,19 @@ Identified products with significant sales imbalances between nearby stores, ena
 """
 
         for _, row in self.transfers.head(10).iterrows():
-            priority = "🔴 High" if row['sales_gap'] > 20000 else "🟡 Medium" if row['sales_gap'] > 10000 else "🟢 Low"
+            priority = (
+                "🔴 High"
+                if row["sales_gap"] > 20000
+                else "🟡 Medium"
+                if row["sales_gap"] > 10000
+                else "🟢 Low"
+            )
             section += f"| {str(row['location'])[:15]:15} | {str(row['product_name'])[:20]:20} | ${row['sales_gap']:9,.0f} | {priority} |\n"
 
         # Statistics
-        total_gap = self.transfers['sales_gap'].sum()
-        avg_gap = self.transfers['sales_gap'].mean()
-        high_priority = len(self.transfers[self.transfers['sales_gap'] > 20000])
+        total_gap = self.transfers["sales_gap"].sum()
+        avg_gap = self.transfers["sales_gap"].mean()
+        high_priority = len(self.transfers[self.transfers["sales_gap"] > 20000])
 
         section += f"- **Total Addressable Gap:** ${total_gap:,.0f}\n"
         section += f"- **Average Gap:** ${avg_gap:,.0f}\n"
@@ -283,8 +320,8 @@ Identified products with significant sales imbalances between nearby stores, ena
             section += f"| {str(row['country'])[:10]:10} | {str(row['city'])[:15]:15} | {row['store_count']:6} | {row['product_variety']:8} | ${row['total_sales']:11,.0f} | ${row['avg_sales_per_relationship']:18,.0f} |\n"
 
         # Market concentration analysis
-        total_sales = self.locations['total_sales'].sum()
-        top5_sales = self.locations.head(5)['total_sales'].sum()
+        total_sales = self.locations["total_sales"].sum()
+        top5_sales = self.locations.head(5)["total_sales"].sum()
         concentration_ratio = top5_sales / total_sales
 
         section += f"- **Top 5 Concentration:** {concentration_ratio:.1f}%\n"
@@ -425,7 +462,7 @@ Identified products with significant sales imbalances between nearby stores, ena
 
         # Save report
         report_path = self.output_dir / "neo4j_insights_report.md"
-        with open(report_path, 'w', encoding='utf-8') as f:
+        with open(report_path, "w", encoding="utf-8") as f:
             f.write(report)
 
         logger.info(f"✅ Comprehensive insights report saved to: {report_path}")
@@ -433,10 +470,18 @@ Identified products with significant sales imbalances between nearby stores, ena
         # Generate summary statistics
         projections = self.calculate_roi_projections()
         logger.info("\n📊 REPORT SUMMARY:")
-        logger.info(f"  Total Revenue Impact: ${projections['total']['total_revenue']:,.0f}")
-        logger.info(f"  Total Cost Savings: ${projections['total']['total_savings']:,.0f}")
-        logger.info(f"  Total Efficiency Gains: ${projections['total']['total_efficiency']:,.0f}")
-        logger.info(f"  Net Annual Benefit: ${projections['total']['net_benefit']:,.0f}")
+        logger.info(
+            f"  Total Revenue Impact: ${projections['total']['total_revenue']:,.0f}"
+        )
+        logger.info(
+            f"  Total Cost Savings: ${projections['total']['total_savings']:,.0f}"
+        )
+        logger.info(
+            f"  Total Efficiency Gains: ${projections['total']['total_efficiency']:,.0f}"
+        )
+        logger.info(
+            f"  Net Annual Benefit: ${projections['total']['net_benefit']:,.0f}"
+        )
         logger.info(f"  Overall ROI: {projections['total']['overall_roi']:.1f}%")
 
         return report_path

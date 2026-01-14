@@ -2,15 +2,15 @@
 Test category registry for dynamic test registration.
 """
 
-import sys
 import os
+import sys
 
 # Support running from different contexts
 script_dir = os.path.dirname(os.path.abspath(__file__))
 if script_dir not in sys.path:
     sys.path.insert(0, script_dir)
 
-from typing import Dict, Type, List
+from typing import Dict, List, Type
 
 try:
     from base import BaseTestCategory
@@ -24,25 +24,27 @@ _TEST_CATEGORIES: Dict[str, Type[BaseTestCategory]] = {}
 def register_test_category(name: str):
     """
     Decorator to register a test category.
-    
+
     Args:
         name: Display name for the test category
-        
+
     Example:
         @register_test_category("🔥 SMOKE TESTS")
         class SmokeTests(BaseTestCategory):
             ...
     """
+
     def decorator(cls: Type[BaseTestCategory]):
         _TEST_CATEGORIES[name] = cls
         return cls
+
     return decorator
 
 
 def get_all_categories() -> Dict[str, Type[BaseTestCategory]]:
     """
     Get all registered test categories.
-    
+
     Returns:
         Dictionary mapping category names to category classes
     """
@@ -52,7 +54,7 @@ def get_all_categories() -> Dict[str, Type[BaseTestCategory]]:
 def get_category_names() -> List[str]:
     """
     Get list of registered category names.
-    
+
     Returns:
         List of category names in registration order
     """

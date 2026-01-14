@@ -22,21 +22,22 @@ Usage:
     df_result = pipeline.run_complete_pipeline(df_input)
 """
 
-import pandas as pd
-import numpy as np
-from pathlib import Path
-from typing import Dict, List, Any, Optional, Tuple
-from datetime import datetime
-import time
-import json
 import gc
-import warnings
+import json
 import sys
+import time
+import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import pandas as pd
+
 # Temporarily disable advanced parallel processor due to pickling issues
 # from src.core.advanced_parallel import AdvancedParallelProcessor, ParallelConfig, ParallelMode
 
-warnings.filterwarnings('ignore')
+warnings.filterwarnings("ignore")
 
 # Add current directory to path for imports
 current_dir = Path(__file__).parent
@@ -49,101 +50,117 @@ workstream_modules = {}
 # Try relative imports first
 try:
     from .WS1 import TemporalWorkstream
-    workstream_modules['WS1'] = TemporalWorkstream
+
+    workstream_modules["WS1"] = TemporalWorkstream
 except ImportError:
     try:
         # Fallback to direct import
         import WS1
-        workstream_modules['WS1'] = WS1.TemporalWorkstream
+
+        workstream_modules["WS1"] = WS1.TemporalWorkstream
     except ImportError as e:
         print(f"Warning: WS1 not available: {e}")
-        workstream_modules['WS1'] = None
+        workstream_modules["WS1"] = None
 
 try:
     from .WS7_Graph import WS7GraphAnalytics
-    workstream_modules['WS7'] = WS7GraphAnalytics
+
+    workstream_modules["WS7"] = WS7GraphAnalytics
 except ImportError:
     try:
         import WS7_Graph
-        workstream_modules['WS7'] = WS7_Graph.WS7GraphAnalytics
+
+        workstream_modules["WS7"] = WS7_Graph.WS7GraphAnalytics
     except ImportError as e:
         # WS7 is optional - only runs if graph features exist
         print(f"Note: WS7 not available (optional): {e}")
-        workstream_modules['WS7'] = None
+        workstream_modules["WS7"] = None
 
 try:
     from .WS8_advanced_features import WS8AdvancedFeatures
-    workstream_modules['WS8'] = WS8AdvancedFeatures
+
+    workstream_modules["WS8"] = WS8AdvancedFeatures
 except ImportError:
     try:
         import WS8_advanced_features
-        workstream_modules['WS8'] = WS8_advanced_features.WS8AdvancedFeatures
+
+        workstream_modules["WS8"] = WS8_advanced_features.WS8AdvancedFeatures
     except ImportError as e:
         print(f"Warning: WS8 not available - skipping advanced features: {e}")
-        workstream_modules['WS8'] = None
+        workstream_modules["WS8"] = None
 
 try:
     from .WS2 import AggregatedWorkstream as WS2AggregatedFeatures
-    workstream_modules['WS2'] = WS2AggregatedFeatures
+
+    workstream_modules["WS2"] = WS2AggregatedFeatures
 except ImportError:
     try:
         import WS2
-        workstream_modules['WS2'] = WS2.AggregatedWorkstream
+
+        workstream_modules["WS2"] = WS2.AggregatedWorkstream
     except ImportError as e:
         print(f"Warning: WS2 not available: {e}")
-        workstream_modules['WS2'] = None
+        workstream_modules["WS2"] = None
 
 try:
     from .WS3 import WS3_TimeSeriesFeatures
-    workstream_modules['WS3'] = WS3_TimeSeriesFeatures
+
+    workstream_modules["WS3"] = WS3_TimeSeriesFeatures
 except ImportError:
     try:
         import WS3
-        workstream_modules['WS3'] = WS3.WS3_TimeSeriesFeatures
+
+        workstream_modules["WS3"] = WS3.WS3_TimeSeriesFeatures
     except ImportError as e:
         print(f"Warning: WS3 not available: {e}")
-        workstream_modules['WS3'] = None
+        workstream_modules["WS3"] = None
 
 try:
     from .WS4_UncertaintyAware import WS4_UncertaintyAware
-    workstream_modules['WS4'] = WS4_UncertaintyAware
+
+    workstream_modules["WS4"] = WS4_UncertaintyAware
 except ImportError:
     try:
         import WS4_UncertaintyAware
-        workstream_modules['WS4'] = WS4_UncertaintyAware.WS4_UncertaintyAware
+
+        workstream_modules["WS4"] = WS4_UncertaintyAware.WS4_UncertaintyAware
     except ImportError as e:
         print(f"Warning: WS4 not available: {e}")
-        workstream_modules['WS4'] = None
+        workstream_modules["WS4"] = None
 
 try:
     from .WS5 import InteractionWorkstream as WS5InteractionFeatures
-    workstream_modules['WS5'] = WS5InteractionFeatures
+
+    workstream_modules["WS5"] = WS5InteractionFeatures
 except ImportError:
     try:
         import WS5
-        workstream_modules['WS5'] = WS5.InteractionWorkstream
+
+        workstream_modules["WS5"] = WS5.InteractionWorkstream
     except ImportError as e:
         print(f"Warning: WS5 not available: {e}")
-        workstream_modules['WS5'] = None
+        workstream_modules["WS5"] = None
 
 try:
     from .WS6_selection import SelectionWorkstream as WS8FeatureSelection
-    workstream_modules['WS6'] = WS8FeatureSelection
+
+    workstream_modules["WS6"] = WS8FeatureSelection
 except ImportError:
     try:
         import WS6_selection
-        workstream_modules['WS6'] = WS6_selection.SelectionWorkstream
+
+        workstream_modules["WS6"] = WS6_selection.SelectionWorkstream
     except ImportError as e:
         print(f"Warning: WS6 not available: {e}")
-        workstream_modules['WS6'] = None
+        workstream_modules["WS6"] = None
 
 # Assign to global variables for backward compatibility
-TemporalWorkstream = workstream_modules['WS1']
-WS2AggregatedFeatures = workstream_modules['WS2']
-WS3TimeSeriesFeatures = workstream_modules['WS3']
-WS4PromotionalFeatures = workstream_modules['WS4']
-WS5InteractionFeatures = workstream_modules['WS5']
-WS6FeatureSelection = workstream_modules['WS6']
+TemporalWorkstream = workstream_modules["WS1"]
+WS2AggregatedFeatures = workstream_modules["WS2"]
+WS3TimeSeriesFeatures = workstream_modules["WS3"]
+WS4PromotionalFeatures = workstream_modules["WS4"]
+WS5InteractionFeatures = workstream_modules["WS5"]
+WS6FeatureSelection = workstream_modules["WS6"]
 
 # Import core components
 try:
@@ -158,6 +175,7 @@ except ImportError:
         from core.validators import FeatureValidator
     except ImportError:
         print("Warning: Core modules not available, using basic implementations")
+
         class BaseWorkstream:
             def __init__(self, name, priority, description):
                 self.name = name
@@ -168,9 +186,15 @@ except ImportError:
         class PipelineLogger:
             def __init__(self, name="FeaturePipeline", **kwargs):
                 self.name = name
-            def info(self, msg): print(f"[INFO] {msg}")
-            def warning(self, msg): print(f"[WARNING] {msg}")
-            def error(self, msg): print(f"[ERROR] {msg}")
+
+            def info(self, msg):
+                print(f"[INFO] {msg}")
+
+            def warning(self, msg):
+                print(f"[WARNING] {msg}")
+
+            def error(self, msg):
+                print(f"[ERROR] {msg}")
 
         class FeatureValidator:
             pass
@@ -194,38 +218,38 @@ class FeatureEngineeringPipeline:
         self.config = config or self._get_default_config()
         self.logger = PipelineLogger(name="FeatureEngineeringPipeline")
         self.execution_summary = {
-            'start_time': None,
-            'end_time': None,
-            'total_time': 0.0,
-            'workstreams_executed': [],
-            'successful_workstreams': 0,
-            'failed_workstreams': 0,
-            'total_workstreams': 0,
-            'features_created': 0,
-            'features_selected': 0,
-            'final_dataset_shape': None,
-            'errors': [],
-            'warnings': []
+            "start_time": None,
+            "end_time": None,
+            "total_time": 0.0,
+            "workstreams_executed": [],
+            "successful_workstreams": 0,
+            "failed_workstreams": 0,
+            "total_workstreams": 0,
+            "features_created": 0,
+            "features_selected": 0,
+            "final_dataset_shape": None,
+            "errors": [],
+            "warnings": [],
         }
 
         # Initialize workstreams
         self.workstreams = self._initialize_workstreams()
-        self.execution_summary['total_workstreams'] = len(self.workstreams)
+        self.execution_summary["total_workstreams"] = len(self.workstreams)
 
     def _get_default_config(self) -> Dict[str, Any]:
         """Get default pipeline configuration."""
         return {
-            'save_intermediates': True,
-            'validate_each_step': True,
-            'error_recovery': True,
-            'memory_efficient': True,
-            'parallel_execution': True,  # Enable parallel execution
-            'max_parallel_workers': 18,  # Maximum CPU cores for i5 14600K (18/20 threads)
-            'chunk_size': 1000000,  # Larger chunks for speed (was 500000, now 1M)
-            'feature_selection_target': 70,
-            'output_dir': Path('data/3_features'),
-            'intermediate_dir': Path('data/3_features/intermediates'),
-            'target_column': 'units_sold'
+            "save_intermediates": True,
+            "validate_each_step": True,
+            "error_recovery": True,
+            "memory_efficient": True,
+            "parallel_execution": True,  # Enable parallel execution
+            "max_parallel_workers": 18,  # Maximum CPU cores for i5 14600K (18/20 threads)
+            "chunk_size": 1000000,  # Larger chunks for speed (was 500000, now 1M)
+            "feature_selection_target": 70,
+            "output_dir": Path("data/3_features"),
+            "intermediate_dir": Path("data/3_features/intermediates"),
+            "target_column": "units_sold",
         }
 
     def _initialize_workstreams(self) -> List[BaseWorkstream]:
@@ -233,47 +257,49 @@ class FeatureEngineeringPipeline:
         workstreams = []
 
         # WS1: Temporal Features (Foundation - must run first)
-        if workstream_modules.get('WS1'):
-            workstreams.append(workstream_modules['WS1']())
+        if workstream_modules.get("WS1"):
+            workstreams.append(workstream_modules["WS1"]())
 
         # WS2: Aggregated Features
-        if workstream_modules.get('WS2'):
-            workstreams.append(workstream_modules['WS2']())
+        if workstream_modules.get("WS2"):
+            workstreams.append(workstream_modules["WS2"]())
 
         # WS3: Exogenous Features
-        if workstream_modules.get('WS3'):
-            workstreams.append(workstream_modules['WS3']())
+        if workstream_modules.get("WS3"):
+            workstreams.append(workstream_modules["WS3"]())
 
         # WS4: Promotional Features
-        if workstream_modules.get('WS4'):
-            workstreams.append(workstream_modules['WS4']())
+        if workstream_modules.get("WS4"):
+            workstreams.append(workstream_modules["WS4"]())
 
         # WS5: Interaction Features
-        if workstream_modules.get('WS5'):
-            workstreams.append(workstream_modules['WS5']())
+        if workstream_modules.get("WS5"):
+            workstreams.append(workstream_modules["WS5"]())
 
         # WS7: Graph Features (Optional - depends on graph data)
-        if workstream_modules.get('WS7'):
+        if workstream_modules.get("WS7"):
             try:
-                workstreams.append(workstream_modules['WS7']())
+                workstreams.append(workstream_modules["WS7"]())
             except Exception as e:
                 self.logger.warning(f"Failed to initialize WS7: {e}")
 
         # WS8: Advanced Features (Optional - external data + ensemble modeling)
         # NOTE: must run BEFORE WS6 so WS6 can select/prune advanced features and avoid collinearity/NaNs in final output
-        if workstream_modules.get('WS8'):
+        if workstream_modules.get("WS8"):
             try:
-                workstreams.append(workstream_modules['WS8']())
+                workstreams.append(workstream_modules["WS8"]())
             except Exception as e:
                 self.logger.warning(f"Failed to initialize WS8: {e}")
 
         # WS6: Feature Selection
-        if workstream_modules.get('WS6'):
-            workstreams.append(workstream_modules['WS6']())
+        if workstream_modules.get("WS6"):
+            workstreams.append(workstream_modules["WS6"]())
 
         return workstreams
 
-    def _execute_parallel_stage(self, workstreams: List[BaseWorkstream], df: pd.DataFrame) -> pd.DataFrame:
+    def _execute_parallel_stage(
+        self, workstreams: List[BaseWorkstream], df: pd.DataFrame
+    ) -> pd.DataFrame:
         """
         Execute multiple workstreams in parallel using ThreadPoolExecutor to avoid pickling issues.
 
@@ -287,8 +313,10 @@ class FeatureEngineeringPipeline:
         if not workstreams:
             return df
 
-        max_workers = min(len(workstreams), self.config.get('max_parallel_workers', 4))
-        self.logger.info(f" Executing {len(workstreams)} workstreams with ThreadPoolExecutor")
+        max_workers = min(len(workstreams), self.config.get("max_parallel_workers", 4))
+        self.logger.info(
+            f" Executing {len(workstreams)} workstreams with ThreadPoolExecutor"
+        )
         self.logger.info(f"Using {max_workers} threads")
 
         # Create execution function
@@ -306,23 +334,24 @@ class FeatureEngineeringPipeline:
 
                 self.logger.info(f" {ws.name} completed in {execution_time:.2f}s")
                 return {
-                    'ws_name': ws.name,
-                    'result_df': result_df,
-                    'features': ws.created_features,
-                    'execution_time': execution_time,
-                    'error': None
+                    "ws_name": ws.name,
+                    "result_df": result_df,
+                    "features": ws.created_features,
+                    "execution_time": execution_time,
+                    "error": None,
                 }
 
             except Exception as e:
                 self.logger.error(f" {ws.name} failed: {e}")
                 import traceback
+
                 traceback.print_exc()
                 return {
-                    'ws_name': ws.name,
-                    'result_df': None,
-                    'features': [],
-                    'execution_time': 0.0,
-                    'error': str(e)
+                    "ws_name": ws.name,
+                    "result_df": None,
+                    "features": [],
+                    "execution_time": 0.0,
+                    "error": str(e),
                 }
 
         # Execute in parallel using ThreadPoolExecutor with timeout protection
@@ -333,81 +362,101 @@ class FeatureEngineeringPipeline:
         if dataset_size > 500000:
             timeout_seconds = 1800  # 30 minutes for large datasets
         elif dataset_size > 100000:
-            timeout_seconds = 900   # 15 minutes for medium datasets
+            timeout_seconds = 900  # 15 minutes for medium datasets
         else:
-            timeout_seconds = 600   # 10 minutes for small datasets
-        self.logger.info(f"Timeout set to {timeout_seconds}s ({timeout_seconds/60:.1f} minutes) for dataset size {dataset_size:,}")
+            timeout_seconds = 600  # 10 minutes for small datasets
+        self.logger.info(
+            f"Timeout set to {timeout_seconds}s ({timeout_seconds / 60:.1f} minutes) for dataset size {dataset_size:,}"
+        )
 
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             # Submit all tasks
-            future_to_ws = {executor.submit(execute_workstream, ws): ws for ws in workstreams}
+            future_to_ws = {
+                executor.submit(execute_workstream, ws): ws for ws in workstreams
+            }
 
             # Collect results with timeout handling
             results = []
             completed_futures = set()
-            
+
             try:
                 for future in as_completed(future_to_ws, timeout=timeout_seconds):
                     try:
-                        result = future.result(timeout=300)  # 5 minute result timeout per workstream
+                        result = future.result(
+                            timeout=300
+                        )  # 5 minute result timeout per workstream
                         results.append(result)
                         completed_futures.add(future)
                     except TimeoutError:
                         ws = future_to_ws[future]
-                        self.logger.error(f"Timeout in {ws.name} - cancelling execution")
+                        self.logger.error(
+                            f"Timeout in {ws.name} - cancelling execution"
+                        )
                         future.cancel()
-                        results.append({
-                            'ws_name': ws.name,
-                            'result_df': None,
-                            'features': [],
-                            'execution_time': 0.0,
-                            'error': f'Timeout after {timeout_seconds}s'
-                        })
+                        results.append(
+                            {
+                                "ws_name": ws.name,
+                                "result_df": None,
+                                "features": [],
+                                "execution_time": 0.0,
+                                "error": f"Timeout after {timeout_seconds}s",
+                            }
+                        )
                         completed_futures.add(future)
             except Exception as e:
                 ws = future_to_ws[future]
                 self.logger.error(f"Exception in {ws.name}: {e}")
-                results.append({
-                    'ws_name': ws.name,
-                    'result_df': None,
-                    'features': [],
-                    'execution_time': 0.0,
-                    'error': str(e)
-                })
+                results.append(
+                    {
+                        "ws_name": ws.name,
+                        "result_df": None,
+                        "features": [],
+                        "execution_time": 0.0,
+                        "error": str(e),
+                    }
+                )
                 completed_futures.add(future)
             except TimeoutError:
                 # Handle overall timeout - check which futures are still running
-                self.logger.warning(f"Overall timeout ({timeout_seconds}s) reached - checking remaining workstreams...")
+                self.logger.warning(
+                    f"Overall timeout ({timeout_seconds}s) reached - checking remaining workstreams..."
+                )
                 for future, ws in future_to_ws.items():
                     if future not in completed_futures:
                         if future.running():
-                            self.logger.warning(f"{ws.name} still running - will wait for completion or cancel")
+                            self.logger.warning(
+                                f"{ws.name} still running - will wait for completion or cancel"
+                            )
                             try:
                                 result = future.result(timeout=60)  # Give 1 more minute
                                 results.append(result)
                                 completed_futures.add(future)
                             except:
                                 future.cancel()
-                                results.append({
-                                    'ws_name': ws.name,
-                                    'result_df': None,
-                                    'features': [],
-                                    'execution_time': 0.0,
-                                    'error': f'Timeout after {timeout_seconds}s'
-                                })
+                                results.append(
+                                    {
+                                        "ws_name": ws.name,
+                                        "result_df": None,
+                                        "features": [],
+                                        "execution_time": 0.0,
+                                        "error": f"Timeout after {timeout_seconds}s",
+                                    }
+                                )
                         elif future.done():
                             try:
                                 result = future.result(timeout=10)
                                 results.append(result)
                                 completed_futures.add(future)
                             except Exception as e:
-                                results.append({
-                                    'ws_name': ws.name,
-                                    'result_df': None,
-                                    'features': [],
-                                    'execution_time': 0.0,
-                                    'error': str(e)
-                                })
+                                results.append(
+                                    {
+                                        "ws_name": ws.name,
+                                        "result_df": None,
+                                        "features": [],
+                                        "execution_time": 0.0,
+                                        "error": str(e),
+                                    }
+                                )
 
         total_parallel_time = time.time() - start_time
         self.logger.info(f" Parallel execution completed in {total_parallel_time:.2f}s")
@@ -421,15 +470,17 @@ class FeatureEngineeringPipeline:
         failed_workstreams = []
 
         for result in results:
-            ws_name = result['ws_name']
-            result_df = result['result_df']
-            features = result['features']
-            execution_time = result['execution_time']
-            error = result['error']
+            ws_name = result["ws_name"]
+            result_df = result["result_df"]
+            features = result["features"]
+            execution_time = result["execution_time"]
+            error = result["error"]
 
             if error:
-                if self.config.get('error_recovery', True):
-                    self.logger.warning(f"Workstream {ws_name} failed, continuing with others: {error}")
+                if self.config.get("error_recovery", True):
+                    self.logger.warning(
+                        f"Workstream {ws_name} failed, continuing with others: {error}"
+                    )
                     failed_workstreams.append(ws_name)
                     continue
                 else:
@@ -444,21 +495,33 @@ class FeatureEngineeringPipeline:
 
                 total_features_created += len(new_features)
                 # Update execution summary for successful workstreams
-                self.execution_summary['workstreams_executed'].append(ws_name)
-                self.execution_summary['successful_workstreams'] += 1
-                self.execution_summary['features_created'] += len(new_features)
-                self.logger.info(f" Merged {len(new_features)} features from {ws_name} ({execution_time:.2f}s)")
+                self.execution_summary["workstreams_executed"].append(ws_name)
+                self.execution_summary["successful_workstreams"] += 1
+                self.execution_summary["features_created"] += len(new_features)
+                self.logger.info(
+                    f" Merged {len(new_features)} features from {ws_name} ({execution_time:.2f}s)"
+                )
 
         if failed_workstreams:
-            self.logger.warning(f" {len(failed_workstreams)} workstreams failed: {failed_workstreams}")
-            self.logger.warning(f" Continuing with {len(workstreams) - len(failed_workstreams)} successful workstreams")
+            self.logger.warning(
+                f" {len(failed_workstreams)} workstreams failed: {failed_workstreams}"
+            )
+            self.logger.warning(
+                f" Continuing with {len(workstreams) - len(failed_workstreams)} successful workstreams"
+            )
 
-        self.logger.info(f" Parallel stage completed: {total_features_created} total features created")
-        self.logger.info(f" Final dataframe shape: {final_df.shape[0]:,} rows × {final_df.shape[1]} columns")
+        self.logger.info(
+            f" Parallel stage completed: {total_features_created} total features created"
+        )
+        self.logger.info(
+            f" Final dataframe shape: {final_df.shape[0]:,} rows × {final_df.shape[1]} columns"
+        )
 
         # Ensure we have at least the original dataframe even if all workstreams failed
         if final_df.shape[1] == df.shape[1] and total_features_created == 0:
-            self.logger.warning(" No features were created - returning original dataframe")
+            self.logger.warning(
+                " No features were created - returning original dataframe"
+            )
 
         return final_df
 
@@ -472,12 +535,14 @@ class FeatureEngineeringPipeline:
         Returns:
             DataFrame with all engineered features
         """
-        parallel_enabled = self.config.get('parallel_execution', False)
+        parallel_enabled = self.config.get("parallel_execution", False)
         mode = "PARALLEL" if parallel_enabled else "SEQUENTIAL"
 
-        self.logger.info(f" Starting Complete Feature Engineering Pipeline ({mode} MODE)")
+        self.logger.info(
+            f" Starting Complete Feature Engineering Pipeline ({mode} MODE)"
+        )
         self.logger.info(f"Input shape: {df.shape[0]:,} rows × {df.shape[1]} columns")
-        self.execution_summary['start_time'] = datetime.now()
+        self.execution_summary["start_time"] = datetime.now()
 
         try:
             # Pre-pipeline validation
@@ -486,14 +551,26 @@ class FeatureEngineeringPipeline:
 
             # Ensure essential columns are preserved for workstreams
             essential_columns = [
-                'date', 'store_id', 'sku_id', 'units_sold',  # Core
-                'category', 'stock_on_hand', 'list_price',   # Workstream requirements
-                'brand', 'subcategory', 'supplier_id',       # Additional context
-                'gross_sales', 'net_sales', 'discount_pct',  # Financial
-                'promo_flag', 'stock_out_flag'               # Operational
+                "date",
+                "store_id",
+                "sku_id",
+                "units_sold",  # Core
+                "category",
+                "stock_on_hand",
+                "list_price",  # Workstream requirements
+                "brand",
+                "subcategory",
+                "supplier_id",  # Additional context
+                "gross_sales",
+                "net_sales",
+                "discount_pct",  # Financial
+                "promo_flag",
+                "stock_out_flag",  # Operational
             ]
 
-            missing_essential = [col for col in essential_columns if col not in df.columns]
+            missing_essential = [
+                col for col in essential_columns if col not in df.columns
+            ]
             if missing_essential:
                 self.logger.warning(f"Missing essential columns: {missing_essential}")
                 self.logger.info("Attempting to continue with available columns...")
@@ -507,7 +584,9 @@ class FeatureEngineeringPipeline:
                 current_df = self._execute_parallel_pipeline(current_df)
             else:
                 # Execute sequentially
-                current_df = self._execute_sequential_workstreams(self.workstreams, current_df)
+                current_df = self._execute_sequential_workstreams(
+                    self.workstreams, current_df
+                )
 
             # Final validation and summary
             self._finalize_pipeline(current_df, initial_feature_count)
@@ -524,13 +603,13 @@ class FeatureEngineeringPipeline:
                 self.logger.info(" Partial results saved successfully")
             except Exception as save_error:
                 self.logger.error(f" Failed to save partial results: {save_error}")
-            
+
             # Re-raise original error
             raise
 
     def _validate_input_data(self, df: pd.DataFrame) -> bool:
         """Validate input data requirements."""
-        required_columns = ['date', 'store_id', 'sku_id', self.config['target_column']]
+        required_columns = ["date", "store_id", "sku_id", self.config["target_column"]]
 
         missing_columns = [col for col in required_columns if col not in df.columns]
         if missing_columns:
@@ -539,9 +618,9 @@ class FeatureEngineeringPipeline:
 
         # Check for workstream-specific required columns
         workstream_requirements = {
-            'category': 'WS2_Aggregated',
-            'stock_on_hand': 'WS3_Exogenous',
-            'list_price': 'WS4_Promotional'
+            "category": "WS2_Aggregated",
+            "stock_on_hand": "WS3_Exogenous",
+            "list_price": "WS4_Promotional",
         }
 
         missing_ws_columns = []
@@ -563,7 +642,7 @@ class FeatureEngineeringPipeline:
     def _save_intermediate_results(self, df: pd.DataFrame, workstream_name: str):
         """Save intermediate results for debugging and recovery."""
         try:
-            intermediate_dir = self.config['intermediate_dir']
+            intermediate_dir = self.config["intermediate_dir"]
             intermediate_dir.mkdir(parents=True, exist_ok=True)
 
             output_path = intermediate_dir / f"{workstream_name.lower()}_result.parquet"
@@ -576,26 +655,35 @@ class FeatureEngineeringPipeline:
     def _finalize_pipeline(self, df: pd.DataFrame, initial_feature_count: int):
         """Finalize pipeline execution and create summary."""
         # Update final statistics
-        if self.execution_summary['end_time'] is None:
-            self.execution_summary['end_time'] = datetime.now()
+        if self.execution_summary["end_time"] is None:
+            self.execution_summary["end_time"] = datetime.now()
 
-        if self.execution_summary['start_time']:
-            self.execution_summary['total_time'] = (
-                self.execution_summary['end_time'] - self.execution_summary['start_time']
+        if self.execution_summary["start_time"]:
+            self.execution_summary["total_time"] = (
+                self.execution_summary["end_time"]
+                - self.execution_summary["start_time"]
             ).total_seconds()
 
-        self.execution_summary['final_dataset_shape'] = df.shape
-        self.execution_summary['features_created'] = df.shape[1] - initial_feature_count
-        
+        self.execution_summary["final_dataset_shape"] = df.shape
+        self.execution_summary["features_created"] = df.shape[1] - initial_feature_count
+
         # Count actual selected features (excluding ID columns)
-        id_columns = ['date', 'store_id', 'sku_id', 'category', 'brand', 'subcategory', 'supplier_id']
-        self.execution_summary['features_selected'] = len([
-            col for col in df.columns if col not in id_columns and col != 'units_sold'
-        ])
+        id_columns = [
+            "date",
+            "store_id",
+            "sku_id",
+            "category",
+            "brand",
+            "subcategory",
+            "supplier_id",
+        ]
+        self.execution_summary["features_selected"] = len(
+            [col for col in df.columns if col not in id_columns and col != "units_sold"]
+        )
 
         # Save final results - ensure directory exists
-        final_output = self.config['output_dir'] / "final_selected_features.parquet"
-        self.config['output_dir'].mkdir(parents=True, exist_ok=True)
+        final_output = self.config["output_dir"] / "final_selected_features.parquet"
+        self.config["output_dir"].mkdir(parents=True, exist_ok=True)
 
         try:
             df.to_parquet(final_output, index=False)
@@ -603,7 +691,10 @@ class FeatureEngineeringPipeline:
         except Exception as e:
             self.logger.error(f" Failed to save final features: {e}")
             # Try saving to alternative location
-            alt_output = self.config['output_dir'] / f"final_selected_features_backup_{int(time.time())}.parquet"
+            alt_output = (
+                self.config["output_dir"]
+                / f"final_selected_features_backup_{int(time.time())}.parquet"
+            )
             try:
                 df.to_parquet(alt_output, index=False)
                 self.logger.warning(f" Saved to backup location: {alt_output}")
@@ -612,15 +703,21 @@ class FeatureEngineeringPipeline:
                 raise
 
         # Save execution summary
-        summary_path = self.config['output_dir'] / "pipeline_execution_summary.json"
-        with open(summary_path, 'w', encoding='utf-8') as f:
+        summary_path = self.config["output_dir"] / "pipeline_execution_summary.json"
+        with open(summary_path, "w", encoding="utf-8") as f:
             json.dump(self.execution_summary, f, indent=2, default=str)
 
         # Log final summary
         self.logger.info(" PIPELINE EXECUTION SUMMARY:")
-        self.logger.info(f"   Total time: {self.execution_summary['total_time']:.2f} seconds")
-        self.logger.info(f"   Workstreams: {self.execution_summary['successful_workstreams']}/{self.execution_summary['total_workstreams']} successful")
-        self.logger.info(f"   Features created: {self.execution_summary['features_created']}")
+        self.logger.info(
+            f"   Total time: {self.execution_summary['total_time']:.2f} seconds"
+        )
+        self.logger.info(
+            f"   Workstreams: {self.execution_summary['successful_workstreams']}/{self.execution_summary['total_workstreams']} successful"
+        )
+        self.logger.info(
+            f"   Features created: {self.execution_summary['features_created']}"
+        )
         self.logger.info(f"   Final shape: {df.shape[0]:,} × {df.shape[1]}")
         self.logger.info(f"   Results saved to: {final_output}")
 
@@ -645,20 +742,38 @@ class FeatureEngineeringPipeline:
 
         for ws in self.workstreams:
             ws_class_name = ws.__class__.__name__
-            ws_name = ws.name if hasattr(ws, 'name') else ws_class_name
+            ws_name = ws.name if hasattr(ws, "name") else ws_class_name
 
             # Group by workstream name or class name
-            if 'WS1' in ws_name or 'Temporal' in ws_class_name:
+            if "WS1" in ws_name or "Temporal" in ws_class_name:
                 stage1_workstreams.append(ws)
-            elif any(x in ws_name or x in ws_class_name for x in ['WS2', 'WS3', 'WS4', 'WS5', 'WS7', 'WS8', 'Aggregated', 'Exogenous', 'Promotional', 'Interaction', 'Uncertainty', 'Advanced']):
+            elif any(
+                x in ws_name or x in ws_class_name
+                for x in [
+                    "WS2",
+                    "WS3",
+                    "WS4",
+                    "WS5",
+                    "WS7",
+                    "WS8",
+                    "Aggregated",
+                    "Exogenous",
+                    "Promotional",
+                    "Interaction",
+                    "Uncertainty",
+                    "Advanced",
+                ]
+            ):
                 stage2_workstreams.append(ws)
-            elif 'WS6' in ws_name or 'Selection' in ws_class_name:
+            elif "WS6" in ws_name or "Selection" in ws_class_name:
                 stage3_workstreams.append(ws)
 
         # Stage 1: Sequential execution (WS1 Temporal)
         if stage1_workstreams:
             self.logger.info(" Stage 1: Sequential Execution (Foundation)")
-            current_df = self._execute_sequential_workstreams(stage1_workstreams, current_df)
+            current_df = self._execute_sequential_workstreams(
+                stage1_workstreams, current_df
+            )
             gc.collect()  # Free memory after Stage 1
 
         # Stage 2: Parallel execution (WS2, WS3, WS4, WS5)
@@ -670,12 +785,16 @@ class FeatureEngineeringPipeline:
         # Stage 3: Sequential execution (WS6 Feature Selection)
         if stage3_workstreams:
             self.logger.info(" Stage 3: Sequential Execution (Final Selection)")
-            current_df = self._execute_sequential_workstreams(stage3_workstreams, current_df)
+            current_df = self._execute_sequential_workstreams(
+                stage3_workstreams, current_df
+            )
             gc.collect()  # Free memory after Stage 3
 
         return current_df
 
-    def _execute_sequential_workstreams(self, workstreams: List[BaseWorkstream], df: pd.DataFrame) -> pd.DataFrame:
+    def _execute_sequential_workstreams(
+        self, workstreams: List[BaseWorkstream], df: pd.DataFrame
+    ) -> pd.DataFrame:
         """Execute workstreams sequentially."""
         current_df = df.copy()
 
@@ -692,22 +811,28 @@ class FeatureEngineeringPipeline:
                 workstream.execution_time = execution_time
 
                 # Validate if configured
-                if self.config['validate_each_step']:
+                if self.config["validate_each_step"]:
                     validation_result = workstream.validate(current_df)
-                    if not validation_result.get('passed', True):
+                    if not validation_result.get("passed", True):
                         self.logger.warning(f"Validation warnings in {workstream.name}")
 
                 # Update summary
-                self.execution_summary['workstreams_executed'].append(workstream.name)
-                self.execution_summary['successful_workstreams'] += 1
-                self.execution_summary['features_created'] += len(workstream.created_features)
+                self.execution_summary["workstreams_executed"].append(workstream.name)
+                self.execution_summary["successful_workstreams"] += 1
+                self.execution_summary["features_created"] += len(
+                    workstream.created_features
+                )
 
-                self.logger.info(f" {workstream.name} completed in {execution_time:.2f}s")
-                self.logger.info(f"   Created {len(workstream.created_features)} features")
+                self.logger.info(
+                    f" {workstream.name} completed in {execution_time:.2f}s"
+                )
+                self.logger.info(
+                    f"   Created {len(workstream.created_features)} features"
+                )
 
             except Exception as e:
                 self.logger.error(f" {workstream.name} failed: {e}")
-                if not self.config.get('error_recovery', True):
+                if not self.config.get("error_recovery", True):
                     raise
                 self.logger.warning("Continuing with error recovery enabled")
 
@@ -719,19 +844,37 @@ def main():
     """Command line interface for the feature engineering pipeline."""
     import argparse
 
-    parser = argparse.ArgumentParser(description="Feature Engineering Pipeline Orchestrator")
-    parser.add_argument('--input', '-i', default='data/2_cleaned/fmcg_sales_3years_1M_cleaned.parquet',
-                       help='Input data path')
-    parser.add_argument('--output', '-o', default='data/3_features',
-                       help='Output directory')
-    parser.add_argument('--target-features', '-n', type=int, default=50,
-                       help='Target number of features for selection')
-    parser.add_argument('--target-column', '-t', default='units_sold',
-                       help='Target column name')
-    parser.add_argument('--save-intermediates', action='store_true', default=True,
-                       help='Save intermediate results')
-    parser.add_argument('--no-validation', action='store_true',
-                       help='Skip validation steps')
+    parser = argparse.ArgumentParser(
+        description="Feature Engineering Pipeline Orchestrator"
+    )
+    parser.add_argument(
+        "--input",
+        "-i",
+        default="data/2_cleaned/fmcg_sales_3years_1M_cleaned.parquet",
+        help="Input data path",
+    )
+    parser.add_argument(
+        "--output", "-o", default="data/3_features", help="Output directory"
+    )
+    parser.add_argument(
+        "--target-features",
+        "-n",
+        type=int,
+        default=50,
+        help="Target number of features for selection",
+    )
+    parser.add_argument(
+        "--target-column", "-t", default="units_sold", help="Target column name"
+    )
+    parser.add_argument(
+        "--save-intermediates",
+        action="store_true",
+        default=True,
+        help="Save intermediate results",
+    )
+    parser.add_argument(
+        "--no-validation", action="store_true", help="Skip validation steps"
+    )
 
     args = parser.parse_args()
 
@@ -747,12 +890,12 @@ def main():
 
     # Configure pipeline
     config = {
-        'save_intermediates': args.save_intermediates,
-        'validate_each_step': not args.no_validation,
-        'error_recovery': True,
-        'feature_selection_target': args.target_features,
-        'output_dir': Path(args.output),
-        'target_column': args.target_column
+        "save_intermediates": args.save_intermediates,
+        "validate_each_step": not args.no_validation,
+        "error_recovery": True,
+        "feature_selection_target": args.target_features,
+        "output_dir": Path(args.output),
+        "target_column": args.target_column,
     }
 
     # Run pipeline
@@ -761,14 +904,18 @@ def main():
         result_df = pipeline.run_complete_pipeline(df)
 
         print("\n Pipeline completed successfully!")
-        print(f"Final shape: {result_df.shape[0]:,} rows × {result_df.shape[1]} columns")
+        print(
+            f"Final shape: {result_df.shape[0]:,} rows × {result_df.shape[1]} columns"
+        )
         return 0
 
     except Exception as e:
         print(f" Pipeline failed: {e}")
         import traceback
+
         traceback.print_exc()
         return 1
+
 
 if __name__ == "__main__":
     exit(main())

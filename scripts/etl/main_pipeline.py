@@ -5,20 +5,21 @@ This pipeline loads FMCG sales data directly into Neo4j graph database,
 bypassing traditional relational database staging.
 """
 
+import os
+import sys
+
 import pandas as pd
 from neo4j import GraphDatabase
-import sys
-import os
-from datetime import datetime
 
 # Import centralized configuration
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 from utils.config import get_neo4j_connection_params
 
 # Main sample data file path
 SAMPLE_DATA_PATH = "data/sample/sample_fmcg_sales_1percent_timebased.parquet"
 
 NEO4J_URI, NEO4J_AUTH = get_neo4j_connection_params()
+
 
 class Neo4jDataPipeline:
     def __init__(self):
@@ -37,12 +38,20 @@ class Neo4jDataPipeline:
 
         with self.neo4j_driver.session() as session:
             # Create constraints
-            session.run("CREATE CONSTRAINT store_id_unique IF NOT EXISTS FOR (s:Store) REQUIRE s.id IS UNIQUE")
-            session.run("CREATE CONSTRAINT product_sku_unique IF NOT EXISTS FOR (p:Product) REQUIRE p.sku IS UNIQUE")
+            session.run(
+                "CREATE CONSTRAINT store_id_unique IF NOT EXISTS FOR (s:Store) REQUIRE s.id IS UNIQUE"
+            )
+            session.run(
+                "CREATE CONSTRAINT product_sku_unique IF NOT EXISTS FOR (p:Product) REQUIRE p.sku IS UNIQUE"
+            )
 
             # Create indexes
-            session.run("CREATE INDEX store_name_idx IF NOT EXISTS FOR (s:Store) ON (s.name)")
-            session.run("CREATE INDEX product_name_idx IF NOT EXISTS FOR (p:Product) ON (p.name)")
+            session.run(
+                "CREATE INDEX store_name_idx IF NOT EXISTS FOR (s:Store) ON (s.name)"
+            )
+            session.run(
+                "CREATE INDEX product_name_idx IF NOT EXISTS FOR (p:Product) ON (p.name)"
+            )
 
         print("Schema created successfully!")
 
@@ -60,7 +69,7 @@ class Neo4jDataPipeline:
 
         # 1. Read data
         try:
-            if file_path.endswith('.parquet'):
+            if file_path.endswith(".parquet"):
                 print("Detected Parquet file...")
                 df = pd.read_parquet(file_path)
             else:
@@ -79,7 +88,9 @@ class Neo4jDataPipeline:
             if sample_size < 1:
                 sample_size = 1
 
-            print(f"Sampling {sample_percentage}%: selecting {sample_size:,} rows out of {original_rows:,}")
+            print(
+                f"Sampling {sample_percentage}%: selecting {sample_size:,} rows out of {original_rows:,}"
+            )
             df = df.sample(n=sample_size, random_state=42).reset_index(drop=True)
             print(f"Sampled data has {len(df):,} rows")
         else:
@@ -100,7 +111,7 @@ class Neo4jDataPipeline:
         print(f"Loading data in batches of {batch_size}...")
 
         for i in range(0, len(df), batch_size):
-            batch = df.iloc[i:i+batch_size]
+            batch = df.iloc[i : i + batch_size]
             self._load_batch(batch)
             total_processed += len(batch)
             progress = (total_processed / len(df)) * 100
@@ -114,47 +125,62 @@ class Neo4jDataPipeline:
         with self.neo4j_driver.session() as session:
             for _, row in batch_df.iterrows():
                 # Check data structure - handle both formats
-                if 'store_id' in batch_df.columns and 'sku_id' in batch_df.columns:
+                if "store_id" in batch_df.columns and "sku_id" in batch_df.columns:
                     # Original format (CSV)
-                    store_id = row['store_id']
+                    store_id = row["store_id"]
                     store_name = f"Store {store_id.replace('STORE', '')}"
-                    product_id = row['sku_id']
+                    product_id = row["sku_id"]
                     product_name = f"Product {product_id.replace('SKU', '')}"
-                    units_sold = int(row['units_sold'])
-                    gross_sales = float(row['gross_sales'])
-                    net_sales = float(row['net_sales'])
-                elif 'city' in batch_df.columns and 'product' in batch_df.columns:
+                    units_sold = int(row["units_sold"])
+                    gross_sales = float(row["gross_sales"])
+                    net_sales = float(row["net_sales"])
+                elif "city" in batch_df.columns and "product" in batch_df.columns:
                     # Parquet format (full dataset)
-                    store_id = row['city']  # Use city as store
+                    store_id = row["city"]  # Use city as store
                     store_name = f"Store {store_id}"
                     product_id = f"{row['category']}_{row['product']}"  # Combine category + product
                     product_name = f"{row['category']} - {row['product']}"
-                    units_sold = int(row['quantity'])
-                    gross_sales = float(row['total_sales'])
-                    net_sales = float(row['total_sales'])  # No separate net_sales in this format
+                    units_sold = int(row["quantity"])
+                    gross_sales = float(row["total_sales"])
+                    net_sales = float(
+                        row["total_sales"]
+                    )  # No separate net_sales in this format
                 else:
                     print(f"Unknown data format. Columns: {list(batch_df.columns)}")
                     continue
 
                 # Create Store node
-                session.run("""
+                session.run(
+                    """
                 MERGE (s:Store {id: $store_id})
                 ON CREATE SET s.name = $store_name,
                               s.created_at = datetime()
-                """, store_id=store_id, store_name=store_name)
+                """,
+                    store_id=store_id,
+                    store_name=store_name,
+                )
 
                 # Create Product node
-                session.run("""
+                session.run(
+                    """
                 MERGE (p:Product {id: $product_id})
                 ON CREATE SET p.name = $product_name,
                               p.created_at = datetime()
-                """, product_id=product_id, product_name=product_name)
+                """,
+                    product_id=product_id,
+                    product_name=product_name,
+                )
 
                 # Create SALES relationship
                 # Handle date format - extract date part only
-                date_str = str(row['date']).split(' ')[0] if ' ' in str(row['date']) else str(row['date'])
+                date_str = (
+                    str(row["date"]).split(" ")[0]
+                    if " " in str(row["date"])
+                    else str(row["date"])
+                )
 
-                session.run("""
+                session.run(
+                    """
                 MATCH (s:Store {id: $store_id})
                 MATCH (p:Product {id: $product_id})
                 CREATE (s)-[:SOLD {
@@ -163,15 +189,21 @@ class Neo4jDataPipeline:
                     gross_sales: $gross_sales,
                     net_sales: $net_sales
                 }]->(p)
-                """, store_id=store_id, product_id=product_id,
-                    date=date_str, units_sold=units_sold,
-                    gross_sales=gross_sales, net_sales=net_sales)
+                """,
+                    store_id=store_id,
+                    product_id=product_id,
+                    date=date_str,
+                    units_sold=units_sold,
+                    gross_sales=gross_sales,
+                    net_sales=net_sales,
+                )
 
     def close(self):
         """Close database connections."""
         if self.neo4j_driver:
             self.neo4j_driver.close()
             print("Neo4j connection closed.")
+
 
 if __name__ == "__main__":
     print("FMCG Data Pipeline - Direct to Neo4j")
@@ -205,4 +237,3 @@ if __name__ == "__main__":
         print(f"Pipeline error: {e}")
     finally:
         pipeline.close()
-    

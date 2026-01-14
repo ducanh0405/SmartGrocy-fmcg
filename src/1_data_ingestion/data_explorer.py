@@ -5,15 +5,16 @@ This module provides comprehensive data exploration and analysis capabilities
 for FMCG sales data stored in Neo4j graph database.
 """
 
-import pandas as pd
-from neo4j import GraphDatabase
+import os
 
 # Import centralized configuration
 import sys
-import os
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
+
+from neo4j import GraphDatabase
+
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 from utils.config import get_neo4j_connection_params
-from data_processing.sample_config import get_sample_data_info
+
 
 def check_neo4j_schema() -> None:
     """Check and display Neo4j graph schema."""
@@ -26,12 +27,16 @@ def check_neo4j_schema() -> None:
     try:
         with driver.session() as session:
             # Count nodes by label
-            result = session.run("CALL db.labels() YIELD label RETURN label ORDER BY label")
+            result = session.run(
+                "CALL db.labels() YIELD label RETURN label ORDER BY label"
+            )
             labels = [record["label"] for record in result]
             print(f"Node labels: {labels}")
 
             # Count relationships by type
-            result = session.run("CALL db.relationshipTypes() YIELD relationshipType RETURN relationshipType ORDER BY relationshipType")
+            result = session.run(
+                "CALL db.relationshipTypes() YIELD relationshipType RETURN relationshipType ORDER BY relationshipType"
+            )
             rel_types = [record["relationshipType"] for record in result]
             print(f"Relationship types: {rel_types}")
 
@@ -48,6 +53,7 @@ def check_neo4j_schema() -> None:
         print(f"Error checking Neo4j schema: {e}")
     finally:
         driver.close()
+
 
 def get_graph_summary() -> dict:
     """
@@ -66,7 +72,9 @@ def get_graph_summary() -> dict:
 
         with driver.session() as session:
             # Node counts by label
-            result = session.run("MATCH (n) RETURN labels(n) as labels, count(*) as count")
+            result = session.run(
+                "MATCH (n) RETURN labels(n) as labels, count(*) as count"
+            )
             node_stats = {}
             for record in result:
                 labels = record["labels"]
@@ -76,7 +84,9 @@ def get_graph_summary() -> dict:
             summary["node_stats"] = node_stats
 
             # Relationship counts by type
-            result = session.run("MATCH ()-[r]->() RETURN type(r) as type, count(*) as count")
+            result = session.run(
+                "MATCH ()-[r]->() RETURN type(r) as type, count(*) as count"
+            )
             rel_stats = {}
             for record in result:
                 rel_stats[record["type"]] = record["count"]
@@ -86,10 +96,14 @@ def get_graph_summary() -> dict:
             result = session.run("MATCH (n) RETURN count(n) as total_nodes")
             summary["total_nodes"] = result.single()["total_nodes"]
 
-            result = session.run("MATCH ()-[r]->() RETURN count(r) as total_relationships")
+            result = session.run(
+                "MATCH ()-[r]->() RETURN count(r) as total_relationships"
+            )
             summary["total_relationships"] = result.single()["total_relationships"]
 
-        print(f"Graph has {summary['total_nodes']:,} nodes and {summary['total_relationships']:,} relationships")
+        print(
+            f"Graph has {summary['total_nodes']:,} nodes and {summary['total_relationships']:,} relationships"
+        )
         return summary
 
     except Exception as e:
@@ -98,30 +112,32 @@ def get_graph_summary() -> dict:
     finally:
         driver.close()
 
+
 def analyze_graph_structure(summary: dict) -> None:
     """Analyze the basic structure of the Neo4j graph."""
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("GRAPH STRUCTURE ANALYSIS")
-    print("="*60)
+    print("=" * 60)
 
     print(f"Total Nodes: {summary.get('total_nodes', 0):,}")
     print(f"Total Relationships: {summary.get('total_relationships', 0):,}")
 
     print(f"\nNode Types ({len(summary.get('node_stats', {}))} types):")
-    node_stats = summary.get('node_stats', {})
+    node_stats = summary.get("node_stats", {})
     for node_type, count in node_stats.items():
         print(f"  {node_type}: {count:,} nodes")
 
     print(f"\nRelationship Types ({len(summary.get('relationship_stats', {}))} types):")
-    rel_stats = summary.get('relationship_stats', {})
+    rel_stats = summary.get("relationship_stats", {})
     for rel_type, count in rel_stats.items():
         print(f"  {rel_type}: {count:,} relationships")
 
+
 def analyze_node_properties() -> None:
     """Analyze properties of nodes in the graph."""
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("NODE PROPERTIES ANALYSIS")
-    print("="*60)
+    print("=" * 60)
 
     neo4j_uri, neo4j_auth = get_neo4j_connection_params()
     driver = GraphDatabase.driver(neo4j_uri, auth=neo4j_auth)
@@ -138,7 +154,7 @@ def analyze_node_properties() -> None:
                    min(s.total_net_sales) as min_sales
             """)
             record = result.single()
-            if record and record['store_count'] > 0:
+            if record and record["store_count"] > 0:
                 print(f"  Count: {record['store_count']}")
                 print(",.2f")
                 print(",.2f")
@@ -154,7 +170,7 @@ def analyze_node_properties() -> None:
                    min(p.total_net_sales) as min_sales
             """)
             record = result.single()
-            if record and record['product_count'] > 0:
+            if record and record["product_count"] > 0:
                 print(f"  Count: {record['product_count']}")
                 print(",.2f")
                 print(",.2f")
@@ -165,11 +181,12 @@ def analyze_node_properties() -> None:
     finally:
         driver.close()
 
+
 def analyze_sales_patterns() -> None:
     """Analyze sales patterns and business metrics from Neo4j."""
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("SALES PATTERNS ANALYSIS")
-    print("="*60)
+    print("=" * 60)
 
     neo4j_uri, neo4j_auth = get_neo4j_connection_params()
     driver = GraphDatabase.driver(neo4j_uri, auth=neo4j_auth)
@@ -222,6 +239,7 @@ def analyze_sales_patterns() -> None:
     finally:
         driver.close()
 
+
 def run_complete_data_exploration() -> None:
     """
     Run complete Neo4j graph data exploration analysis.
@@ -251,6 +269,7 @@ def run_complete_data_exploration() -> None:
     print("=" * 60)
     print("Neo4j Browser: http://localhost:7474")
     print("Username: neo4j, Password: password123")
+
 
 if __name__ == "__main__":
     print("Neo4j Graph Data Explorer")

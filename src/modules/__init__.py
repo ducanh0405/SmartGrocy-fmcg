@@ -21,11 +21,11 @@ comprehensive docstrings, and unit test coverage.
 # Example: from src.modules.demand_forecasting.forecaster import DemandForecaster
 
 __all__ = [
-    'demand_forecasting',
-    'inventory_management',
-    'dynamic_pricing',
-    'llm_insights',
-    'market_basket',
-    'recommendations',
-    'customer_segmentation'
+    "demand_forecasting",
+    "inventory_management",
+    "dynamic_pricing",
+    "llm_insights",
+    "market_basket",
+    "recommendations",
+    "customer_segmentation",
 ]

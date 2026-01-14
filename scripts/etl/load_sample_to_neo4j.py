@@ -6,18 +6,18 @@ This script loads the 1% time-based sample data into Neo4j graph database,
 creating Store and Product nodes with SALES relationships.
 """
 
-import pandas as pd
-import polars as pl
-from neo4j import GraphDatabase
-import sys
 import os
-from datetime import datetime
+import sys
 from pathlib import Path
 
+import polars as pl
+from neo4j import GraphDatabase
+
 # Import centralized configuration
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / 'src'))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "src"))
 try:
     from config import load_development_config
+
     config = load_development_config()
     NEO4J_URI = f"bolt://{config.database.neo4j_host}:{config.database.neo4j_port}"
     NEO4J_AUTH = (config.database.neo4j_user, config.database.neo4j_password)
@@ -28,6 +28,7 @@ except Exception as e:
     NEO4J_URI = "bolt://localhost:7687"
     NEO4J_AUTH = ("neo4j", "password123")
     print(f"✅ Using fallback: {NEO4J_URI}")
+
 
 class FMCGSampleNeo4jLoader:
     def __init__(self):
@@ -47,15 +48,29 @@ class FMCGSampleNeo4jLoader:
 
         with self.neo4j_driver.session() as session:
             # Create constraints
-            session.run("CREATE CONSTRAINT store_id_unique IF NOT EXISTS FOR (s:Store) REQUIRE s.id IS UNIQUE")
-            session.run("CREATE CONSTRAINT product_sku_unique IF NOT EXISTS FOR (p:Product) REQUIRE p.sku IS UNIQUE")
-            session.run("CREATE CONSTRAINT supplier_id_unique IF NOT EXISTS FOR (sup:Supplier) REQUIRE sup.id IS UNIQUE")
+            session.run(
+                "CREATE CONSTRAINT store_id_unique IF NOT EXISTS FOR (s:Store) REQUIRE s.id IS UNIQUE"
+            )
+            session.run(
+                "CREATE CONSTRAINT product_sku_unique IF NOT EXISTS FOR (p:Product) REQUIRE p.sku IS UNIQUE"
+            )
+            session.run(
+                "CREATE CONSTRAINT supplier_id_unique IF NOT EXISTS FOR (sup:Supplier) REQUIRE sup.id IS UNIQUE"
+            )
 
             # Create indexes
-            session.run("CREATE INDEX store_country_idx IF NOT EXISTS FOR (s:Store) ON (s.country)")
-            session.run("CREATE INDEX store_city_idx IF NOT EXISTS FOR (s:Store) ON (s.city)")
-            session.run("CREATE INDEX product_category_idx IF NOT EXISTS FOR (p:Product) ON (p.category)")
-            session.run("CREATE INDEX product_brand_idx IF NOT EXISTS FOR (p:Product) ON (p.brand)")
+            session.run(
+                "CREATE INDEX store_country_idx IF NOT EXISTS FOR (s:Store) ON (s.country)"
+            )
+            session.run(
+                "CREATE INDEX store_city_idx IF NOT EXISTS FOR (s:Store) ON (s.city)"
+            )
+            session.run(
+                "CREATE INDEX product_category_idx IF NOT EXISTS FOR (p:Product) ON (p.category)"
+            )
+            session.run(
+                "CREATE INDEX product_brand_idx IF NOT EXISTS FOR (p:Product) ON (p.brand)"
+            )
 
         print("✅ Schema created successfully!")
 
@@ -81,7 +96,9 @@ class FMCGSampleNeo4jLoader:
         if len(df) > 10000:
             # Sample 10K rows for development
             df = df.sample(n=10000, random_state=42).reset_index(drop=True)
-            print(f"📊 Sampled down to {len(df):,} rows for development (from {original_size:,})")
+            print(
+                f"📊 Sampled down to {len(df):,} rows for development (from {original_size:,})"
+            )
 
         # Show data info
         print(f"📅 Date range: {df['date'].min()} to {df['date'].max()}")
@@ -104,11 +121,13 @@ class FMCGSampleNeo4jLoader:
         print(f"📤 Loading data in batches of {batch_size}...")
 
         for i in range(0, len(df), batch_size):
-            batch = df.iloc[i:i+batch_size]
+            batch = df.iloc[i : i + batch_size]
             self._load_batch(batch)
             total_processed += len(batch)
             progress = (total_processed / len(df)) * 100
-            print(f"📊 Progress: {total_processed:,}/{len(df):,} rows ({progress:.1f}%)")
+            print(
+                f"📊 Progress: {total_processed:,}/{len(df):,} rows ({progress:.1f}%)"
+            )
 
         print("✅ Data loading completed!")
         return True
@@ -120,51 +139,54 @@ class FMCGSampleNeo4jLoader:
                 try:
                     # Extract data
                     store_data = {
-                        'id': row['store_id'],
-                        'country': row['country'],
-                        'city': row['city'],
-                        'channel': row['channel'],
-                        'latitude': float(row['latitude']),
-                        'longitude': float(row['longitude'])
+                        "id": row["store_id"],
+                        "country": row["country"],
+                        "city": row["city"],
+                        "channel": row["channel"],
+                        "latitude": float(row["latitude"]),
+                        "longitude": float(row["longitude"]),
                     }
 
                     product_data = {
-                        'sku': row['sku_id'],
-                        'name': row['sku_name'],
-                        'category': row['category'],
-                        'subcategory': row['subcategory'],
-                        'brand': row['brand']
+                        "sku": row["sku_id"],
+                        "name": row["sku_name"],
+                        "category": row["category"],
+                        "subcategory": row["subcategory"],
+                        "brand": row["brand"],
                     }
 
                     supplier_data = {
-                        'id': row['supplier_id'],
-                        'lead_time_days': int(row['lead_time_days'])
+                        "id": row["supplier_id"],
+                        "lead_time_days": int(row["lead_time_days"]),
                     }
 
                     sales_data = {
-                        'date': str(row['date']).split(' ')[0],  # Handle datetime format
-                        'year': int(row['year']),
-                        'month': int(row['month']),
-                        'day': int(row['day']),
-                        'weekday': int(row['weekday']),
-                        'is_weekend': bool(row['is_weekend']),
-                        'is_holiday': bool(row['is_holiday']),
-                        'temperature': float(row['temperature']),
-                        'rain_mm': float(row['rain_mm']),
-                        'units_sold': int(row['units_sold']),
-                        'list_price': float(row['list_price']),
-                        'discount_pct': float(row['discount_pct']),
-                        'promo_flag': bool(row['promo_flag']),
-                        'gross_sales': float(row['gross_sales']),
-                        'net_sales': float(row['net_sales']),
-                        'stock_on_hand': int(row['stock_on_hand']),
-                        'stock_out_flag': bool(row['stock_out_flag']),
-                        'purchase_cost': float(row['purchase_cost']),
-                        'margin_pct': float(row['margin_pct'])
+                        "date": str(row["date"]).split(" ")[
+                            0
+                        ],  # Handle datetime format
+                        "year": int(row["year"]),
+                        "month": int(row["month"]),
+                        "day": int(row["day"]),
+                        "weekday": int(row["weekday"]),
+                        "is_weekend": bool(row["is_weekend"]),
+                        "is_holiday": bool(row["is_holiday"]),
+                        "temperature": float(row["temperature"]),
+                        "rain_mm": float(row["rain_mm"]),
+                        "units_sold": int(row["units_sold"]),
+                        "list_price": float(row["list_price"]),
+                        "discount_pct": float(row["discount_pct"]),
+                        "promo_flag": bool(row["promo_flag"]),
+                        "gross_sales": float(row["gross_sales"]),
+                        "net_sales": float(row["net_sales"]),
+                        "stock_on_hand": int(row["stock_on_hand"]),
+                        "stock_out_flag": bool(row["stock_out_flag"]),
+                        "purchase_cost": float(row["purchase_cost"]),
+                        "margin_pct": float(row["margin_pct"]),
                     }
 
                     # Create Store node
-                    session.run("""
+                    session.run(
+                        """
                     MERGE (s:Store {id: $id})
                     ON CREATE SET s.country = $country,
                                   s.city = $city,
@@ -172,27 +194,36 @@ class FMCGSampleNeo4jLoader:
                                   s.latitude = $latitude,
                                   s.longitude = $longitude,
                                   s.created_at = datetime()
-                    """, **store_data)
+                    """,
+                        **store_data,
+                    )
 
                     # Create Product node
-                    session.run("""
+                    session.run(
+                        """
                     MERGE (p:Product {sku: $sku})
                     ON CREATE SET p.name = $name,
                                   p.category = $category,
                                   p.subcategory = $subcategory,
                                   p.brand = $brand,
                                   p.created_at = datetime()
-                    """, **product_data)
+                    """,
+                        **product_data,
+                    )
 
                     # Create Supplier node
-                    session.run("""
+                    session.run(
+                        """
                     MERGE (sup:Supplier {id: $id})
                     ON CREATE SET sup.lead_time_days = $lead_time_days,
                                   sup.created_at = datetime()
-                    """, **supplier_data)
+                    """,
+                        **supplier_data,
+                    )
 
                     # Create SALES relationship with rich properties
-                    session.run("""
+                    session.run(
+                        """
                     MATCH (s:Store {id: $store_id_param})
                     MATCH (p:Product {sku: $product_sku_param})
                     CREATE (s)-[:SOLD {
@@ -217,39 +248,42 @@ class FMCGSampleNeo4jLoader:
                         margin_pct: $margin_pct_param
                     }]->(p)
                     """,
-                    store_id_param=str(store_data['id']),
-                    product_sku_param=str(product_data['sku']),
-                    date_param=str(sales_data['date']),
-                    year_param=int(sales_data['year']),
-                    month_param=int(sales_data['month']),
-                    day_param=int(sales_data['day']),
-                    weekday_param=int(sales_data['weekday']),
-                    is_weekend_param=bool(sales_data['is_weekend']),
-                    is_holiday_param=bool(sales_data['is_holiday']),
-                    temperature_param=float(sales_data['temperature']),
-                    rain_mm_param=float(sales_data['rain_mm']),
-                    units_sold_param=int(sales_data['units_sold']),
-                    list_price_param=float(sales_data['list_price']),
-                    discount_pct_param=float(sales_data['discount_pct']),
-                    promo_flag_param=bool(sales_data['promo_flag']),
-                    gross_sales_param=float(sales_data['gross_sales']),
-                    net_sales_param=float(sales_data['net_sales']),
-                    stock_on_hand_param=int(sales_data['stock_on_hand']),
-                    stock_out_flag_param=bool(sales_data['stock_out_flag']),
-                    purchase_cost_param=float(sales_data['purchase_cost']),
-                    margin_pct_param=float(sales_data['margin_pct']))
+                        store_id_param=str(store_data["id"]),
+                        product_sku_param=str(product_data["sku"]),
+                        date_param=str(sales_data["date"]),
+                        year_param=int(sales_data["year"]),
+                        month_param=int(sales_data["month"]),
+                        day_param=int(sales_data["day"]),
+                        weekday_param=int(sales_data["weekday"]),
+                        is_weekend_param=bool(sales_data["is_weekend"]),
+                        is_holiday_param=bool(sales_data["is_holiday"]),
+                        temperature_param=float(sales_data["temperature"]),
+                        rain_mm_param=float(sales_data["rain_mm"]),
+                        units_sold_param=int(sales_data["units_sold"]),
+                        list_price_param=float(sales_data["list_price"]),
+                        discount_pct_param=float(sales_data["discount_pct"]),
+                        promo_flag_param=bool(sales_data["promo_flag"]),
+                        gross_sales_param=float(sales_data["gross_sales"]),
+                        net_sales_param=float(sales_data["net_sales"]),
+                        stock_on_hand_param=int(sales_data["stock_on_hand"]),
+                        stock_out_flag_param=bool(sales_data["stock_out_flag"]),
+                        purchase_cost_param=float(sales_data["purchase_cost"]),
+                        margin_pct_param=float(sales_data["margin_pct"]),
+                    )
 
                     # Create SUPPLIED_BY relationship
-                    session.run("""
+                    session.run(
+                        """
                     MATCH (p:Product {sku: $product_sku})
                     MATCH (sup:Supplier {id: $supplier_id})
                     MERGE (p)-[:SUPPLIED_BY {
                         lead_time_days: $lead_time_days
                     }]->(sup)
                     """,
-                    product_sku=product_data['sku'],
-                    supplier_id=supplier_data['id'],
-                    lead_time_days=supplier_data['lead_time_days'])
+                        product_sku=product_data["sku"],
+                        supplier_id=supplier_data["id"],
+                        lead_time_days=supplier_data["lead_time_days"],
+                    )
 
                 except Exception as e:
                     print(f"⚠️ Error processing row: {e}")
@@ -274,28 +308,37 @@ class FMCGSampleNeo4jLoader:
             print(f"🔗 Total relationships: {rel_count:,}")
 
             # Get node labels and counts
-            result = session.run("CALL db.labels() YIELD label CALL { WITH label MATCH (n:`\"+label+\"`) RETURN count(n) as count } RETURN label, count ORDER BY count DESC")
+            result = session.run(
+                'CALL db.labels() YIELD label CALL { WITH label MATCH (n:`"+label+"`) RETURN count(n) as count } RETURN label, count ORDER BY count DESC'
+            )
             print("🏷️ Node types:")
             for record in result:
                 print(f"  {record['label']}: {record['count']:,}")
 
             # Get relationship types and counts
-            result = session.run("CALL db.relationshipTypes() YIELD relationshipType CALL { WITH relationshipType MATCH ()-[r:`\"+relationshipType+\"`]->() RETURN count(r) as count } RETURN relationshipType, count ORDER BY count DESC")
+            result = session.run(
+                'CALL db.relationshipTypes() YIELD relationshipType CALL { WITH relationshipType MATCH ()-[r:`"+relationshipType+"`]->() RETURN count(r) as count } RETURN relationshipType, count ORDER BY count DESC'
+            )
             print("🔗 Relationship types:")
             for record in result:
                 print(f"  {record['relationshipType']}: {record['count']:,}")
 
             # Sample data verification
             print("\n📋 Sample verification:")
-            result = session.run("MATCH (s:Store)-[r:SOLD]->(p:Product) RETURN s.id, p.name, r.units_sold, r.net_sales LIMIT 5")
+            result = session.run(
+                "MATCH (s:Store)-[r:SOLD]->(p:Product) RETURN s.id, p.name, r.units_sold, r.net_sales LIMIT 5"
+            )
             for record in result:
-                print(f"  Store {record['s.id']} sold {record['r.units_sold']} units of {record['p.name']} for ${record['r.net_sales']:.2f}")
+                print(
+                    f"  Store {record['s.id']} sold {record['r.units_sold']} units of {record['p.name']} for ${record['r.net_sales']:.2f}"
+                )
 
     def close(self):
         """Close database connections."""
         if self.neo4j_driver:
             self.neo4j_driver.close()
             print("🔌 Neo4j connection closed.")
+
 
 def main():
     print("🚀 FMCG Sample Data Loader - Neo4j")
@@ -307,7 +350,12 @@ def main():
         print(f"📂 Using data path from arguments: {sample_path}")
     else:
         # Default: use cleaned data with sample for development
-        sample_path = str(Path(__file__).resolve().parent.parent.parent / "data" / "2_cleaned" / "fmcg_sales_3years_1M_cleaned.parquet")
+        sample_path = str(
+            Path(__file__).resolve().parent.parent.parent
+            / "data"
+            / "2_cleaned"
+            / "fmcg_sales_3years_1M_cleaned.parquet"
+        )
         print(f"📂 Using default cleaned data: {sample_path}")
 
     # Check if file exists
@@ -335,15 +383,22 @@ def main():
             print("👤 Username: neo4j")
             print("🔑 Password: password123")
             print("\n📊 Try these sample queries:")
-            print("  MATCH (s:Store)-[r:SOLD]->(p:Product) RETURN s.city, p.category, sum(r.net_sales) as total_sales ORDER BY total_sales DESC LIMIT 10")
-            print("  MATCH (p:Product) RETURN p.category, count(p) as products ORDER BY products DESC")
-            print("  MATCH (s:Store) RETURN s.country, count(s) as stores ORDER BY stores DESC")
+            print(
+                "  MATCH (s:Store)-[r:SOLD]->(p:Product) RETURN s.city, p.category, sum(r.net_sales) as total_sales ORDER BY total_sales DESC LIMIT 10"
+            )
+            print(
+                "  MATCH (p:Product) RETURN p.category, count(p) as products ORDER BY products DESC"
+            )
+            print(
+                "  MATCH (s:Store) RETURN s.country, count(s) as stores ORDER BY stores DESC"
+            )
             print("=" * 50)
 
     except Exception as e:
         print(f"❌ Pipeline error: {e}")
     finally:
         loader.close()
+
 
 if __name__ == "__main__":
     main()

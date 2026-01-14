@@ -8,13 +8,14 @@ This is the main coordinator module that orchestrates the cleaning process
 using the specialized modules: cleaning.py, normalization.py, and outlier_handling.py
 """
 
-from pathlib import Path
-from datetime import datetime
-from typing import Optional, Dict, Any
+import os
 
 # Import the specialized modules with absolute paths
 import sys
-import os
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, Optional
+
 current_dir = os.path.dirname(os.path.abspath(__file__))
 if current_dir not in sys.path:
     sys.path.insert(0, current_dir)
@@ -23,26 +24,39 @@ try:
     from cleaning import DataCleaner
     from normalization import DataNormalizer
     from outlier_handling import OutlierTreatmentEngine
+
     print("Successfully imported data processing modules")
 except ImportError as e:
     print(f"Error importing data processing modules: {e}")
+
     # Create dummy classes to prevent crashes
     class DataCleaner:
         def __init__(self, path):
             self.data_path = Path(path)
+
         def load_data(self):
             print(f"Dummy DataCleaner: Would load from {self.data_path}")
             return None
-        def profile_data(self): return {}
-        def clean_data_types(self): return None
+
+        def profile_data(self):
+            return {}
+
+        def clean_data_types(self):
+            return None
 
     class DataNormalizer:
-        def __init__(self): pass
-        def normalize_data(self, df): return df
+        def __init__(self):
+            pass
+
+        def normalize_data(self, df):
+            return df
 
     class OutlierTreatmentEngine:
-        def __init__(self): pass
-        def treat_outliers(self, df): return df
+        def __init__(self):
+            pass
+
+        def treat_outliers(self, df):
+            return df
 
 
 class FMCGDataCleaner:
@@ -63,7 +77,9 @@ class FMCGDataCleaner:
         Args:
             data_path: Path to the data file (optional, can be set later)
         """
-        self.data_path = data_path or "data/sample/sample_fmcg_sales_1percent_timebased.csv"
+        self.data_path = (
+            data_path or "data/sample/sample_fmcg_sales_1percent_timebased.csv"
+        )
 
         # Initialize sub-components
         try:
@@ -176,7 +192,9 @@ class FMCGDataCleaner:
                 return False
 
             # Store outlier treatment results
-            self.outlier_treatment_results = self.data_normalizer.outlier_treatment_results
+            self.outlier_treatment_results = (
+                self.data_normalizer.outlier_treatment_results
+            )
 
             print(" Phase 3 completed successfully")
             return True
@@ -225,97 +243,115 @@ class FMCGDataCleaner:
         print("=" * 70)
 
         report = {
-            'timestamp': datetime.now().isoformat(),
-            'data_path': self.data_path,
-            'phases_completed': [],
-            'data_characteristics': {},
-            'quality_assessment': {},
-            'transformations_applied': [],
-            'recommendations': []
+            "timestamp": datetime.now().isoformat(),
+            "data_path": self.data_path,
+            "phases_completed": [],
+            "data_characteristics": {},
+            "quality_assessment": {},
+            "transformations_applied": [],
+            "recommendations": [],
         }
 
         # Record completed phases
         if self.raw_df is not None:
-            report['phases_completed'].append('data_loading')
+            report["phases_completed"].append("data_loading")
         if self.data_profile:
-            report['phases_completed'].append('profiling')
+            report["phases_completed"].append("profiling")
         if self.clean_df is not None:
-            report['phases_completed'].append('data_cleaning')
+            report["phases_completed"].append("data_cleaning")
         if self.normalized_df is not None:
-            report['phases_completed'].append('normalization')
+            report["phases_completed"].append("normalization")
         if self.baseline_results:
-            report['phases_completed'].append('baseline_modeling')
+            report["phases_completed"].append("baseline_modeling")
 
         # Data characteristics
-        report['data_characteristics'] = {
-            'original_shape': self.raw_df.shape if self.raw_df is not None else None,
-            'cleaned_shape': self.clean_df.shape if self.clean_df is not None else None,
-            'normalized_shape': self.normalized_df.shape if self.normalized_df is not None else None,
-            'data_quality_issues': self.data_profile.get('data_quality_issues', []),
-            'validation_results': self.validation_results
+        report["data_characteristics"] = {
+            "original_shape": self.raw_df.shape if self.raw_df is not None else None,
+            "cleaned_shape": self.clean_df.shape if self.clean_df is not None else None,
+            "normalized_shape": self.normalized_df.shape
+            if self.normalized_df is not None
+            else None,
+            "data_quality_issues": self.data_profile.get("data_quality_issues", []),
+            "validation_results": self.validation_results,
         }
 
         # Quality assessment from baseline results
-        if self.baseline_results and 'quality_assessment' in self.baseline_results:
-            qa = self.baseline_results['quality_assessment']
-            report['quality_assessment'] = {
-                'overall_rating': qa.get('assessment', 'UNKNOWN'),
-                'improvement_over_baseline': qa.get('improvement_over_dummy', 0),
-                'recommendation': qa.get('recommendation', '')
+        if self.baseline_results and "quality_assessment" in self.baseline_results:
+            qa = self.baseline_results["quality_assessment"]
+            report["quality_assessment"] = {
+                "overall_rating": qa.get("assessment", "UNKNOWN"),
+                "improvement_over_baseline": qa.get("improvement_over_dummy", 0),
+                "recommendation": qa.get("recommendation", ""),
             }
 
         # Transformations applied
         transformations = []
 
         # Data cleaning transformations
-        if self.validation_results and 'validation_checks' in self.validation_results:
-            transformations.extend([
-                check for check in self.validation_results['validation_checks']
-                if '' in check
-            ])
+        if self.validation_results and "validation_checks" in self.validation_results:
+            transformations.extend(
+                [
+                    check
+                    for check in self.validation_results["validation_checks"]
+                    if "" in check
+                ]
+            )
 
         # Outlier treatment transformations
-        if self.outlier_treatment_results and 'engine_log' in self.outlier_treatment_results:
-            transformations.extend(self.outlier_treatment_results['engine_log'])
+        if (
+            self.outlier_treatment_results
+            and "engine_log" in self.outlier_treatment_results
+        ):
+            transformations.extend(self.outlier_treatment_results["engine_log"])
 
         # Baseline modeling
         if self.baseline_results:
             transformations.append("Applied baseline modeling for quality assessment")
 
-        report['transformations_applied'] = transformations
+        report["transformations_applied"] = transformations
 
         # Generate recommendations
         recommendations = []
 
         # From baseline results
-        if self.baseline_results and 'quality_assessment' in self.baseline_results:
-            rec = self.baseline_results['quality_assessment'].get('recommendation', '')
+        if self.baseline_results and "quality_assessment" in self.baseline_results:
+            rec = self.baseline_results["quality_assessment"].get("recommendation", "")
             if rec:
                 recommendations.append(rec)
 
         # From data quality issues
-        issues = self.data_profile.get('data_quality_issues', [])
-        critical_issues = [issue for issue in issues if '' in issue]
+        issues = self.data_profile.get("data_quality_issues", [])
+        critical_issues = [issue for issue in issues if "" in issue]
         if critical_issues:
-            recommendations.append(f"Address {len(critical_issues)} critical data quality issues")
+            recommendations.append(
+                f"Address {len(critical_issues)} critical data quality issues"
+            )
 
         # From validation
-        if self.validation_results and 'validation_checks' in self.validation_results:
-            failed_checks = [check for check in self.validation_results['validation_checks'] if '' in check]
+        if self.validation_results and "validation_checks" in self.validation_results:
+            failed_checks = [
+                check
+                for check in self.validation_results["validation_checks"]
+                if "" in check
+            ]
             if failed_checks:
-                recommendations.append(f"Review {len(failed_checks)} validation failures")
+                recommendations.append(
+                    f"Review {len(failed_checks)} validation failures"
+                )
 
-        report['recommendations'] = recommendations
+        report["recommendations"] = recommendations
 
         # Print summary
         print("\n EXECUTION SUMMARY")
         print(f"   Phases completed: {len(report['phases_completed'])}/5")
-        print(f"   Data quality issues: {len(report['data_characteristics']['data_quality_issues'])}")
+        print(
+            f"   Data quality issues: {len(report['data_characteristics']['data_quality_issues'])}"
+        )
         print(f"   Transformations applied: {len(transformations)}")
         print(f"   Recommendations: {len(recommendations)}")
 
-        if report['quality_assessment']:
-            qa = report['quality_assessment']
+        if report["quality_assessment"]:
+            qa = report["quality_assessment"]
             print(f"\n QUALITY ASSESSMENT: {qa.get('overall_rating', 'UNKNOWN')}")
             print(".1%")
 
@@ -391,7 +427,9 @@ class FMCGDataCleaner:
 
         print("\n PIPELINE EXECUTION COMPLETED")
         print(f"   Status: {'SUCCESS' if success else 'PARTIAL SUCCESS'}")
-        print(f"   Final data shape: {self.normalized_df.shape if self.normalized_df is not None else 'N/A'}")
+        print(
+            f"   Final data shape: {self.normalized_df.shape if self.normalized_df is not None else 'N/A'}"
+        )
 
         return report
 

@@ -4,40 +4,37 @@ Prompt Builder
 Builds context-aware prompts for LLM insight generation.
 """
 
-from typing import Dict, List
 import json
+from typing import Dict
 
 
 class PromptBuilder:
     """Build prompts for LLM insight generation."""
-    
+
     def build_insights_prompt(
-        self,
-        forecasts: Dict,
-        inventory: Dict,
-        pricing: Dict
+        self, forecasts: Dict, inventory: Dict, pricing: Dict
     ) -> str:
         """
         Build comprehensive prompt for insights generation.
-        
+
         Args:
             forecasts: Demand forecasts data
             inventory: Inventory recommendations
             pricing: Pricing strategies
-            
+
         Returns:
             Formatted prompt string
         """
         # Extract key statistics
-        forecast_meta = forecasts.get('metadata', {})
-        inventory_summary = inventory.get('summary', {})
-        pricing_summary = pricing.get('summary', {})
-        
+        forecast_meta = forecasts.get("metadata", {})
+        inventory_summary = inventory.get("summary", {})
+        pricing_summary = pricing.get("summary", {})
+
         # Get detailed data
-        forecast_predictions = forecasts.get('predictions', [])[:10]
-        inventory_recs = inventory.get('recommendations', [])[:10]
-        pricing_strategies = pricing.get('pricing_strategies', [])[:10]
-        
+        forecast_predictions = forecasts.get("predictions", [])[:10]
+        inventory_recs = inventory.get("recommendations", [])[:10]
+        pricing_strategies = pricing.get("pricing_strategies", [])[:10]
+
         # Build context
         prompt = f"""You are a SENIOR FMCG Business Intelligence Analyst with 15+ years of experience in retail analytics, supply chain optimization, and pricing strategy. Your role is to analyze the following data and generate DETAILED, ACTIONABLE business insights that can be directly implemented by operations teams.
 
@@ -45,38 +42,38 @@ class PromptBuilder:
 
 ### DEMAND FORECASTS DATA
 **Model Performance Metrics:**
-- R² Score: {forecast_meta.get('r2_score', 'N/A')} (measures forecast accuracy)
-- WMAPE: {forecast_meta.get('wmape', 'N/A')} (weighted mean absolute percentage error)
-- Coverage: {forecast_meta.get('coverage', 'N/A')} (prediction interval reliability)
-- Total predictions: {forecast_meta.get('total_predictions', 0)} SKU-days
+- R² Score: {forecast_meta.get("r2_score", "N/A")} (measures forecast accuracy)
+- WMAPE: {forecast_meta.get("wmape", "N/A")} (weighted mean absolute percentage error)
+- Coverage: {forecast_meta.get("coverage", "N/A")} (prediction interval reliability)
+- Total predictions: {forecast_meta.get("total_predictions", 0)} SKU-days
 
 **Sample Predictions (Top 10 SKUs):**
 {json.dumps(forecast_predictions, indent=2, default=str)}
 
 ### INVENTORY STATUS
 **Summary:**
-- Total SKUs monitored: {inventory_summary.get('total_skus', 0)}
-- SKUs requiring reorder: {inventory_summary.get('reorder_needed', 0)}
-- High stockout risk SKUs: {inventory_summary.get('stockout_risk_count', 0)}
-- Overstock risk SKUs: {inventory_summary.get('overstock_risk_count', 0)}
-- Total inventory value at risk: {inventory_summary.get('inventory_value_at_risk', 'N/A')} VND
+- Total SKUs monitored: {inventory_summary.get("total_skus", 0)}
+- SKUs requiring reorder: {inventory_summary.get("reorder_needed", 0)}
+- High stockout risk SKUs: {inventory_summary.get("stockout_risk_count", 0)}
+- Overstock risk SKUs: {inventory_summary.get("overstock_risk_count", 0)}
+- Total inventory value at risk: {inventory_summary.get("inventory_value_at_risk", "N/A")} VND
 
 **Risk Distribution:**
-{json.dumps(inventory_summary.get('risk_distribution', {}), indent=2)}
+{json.dumps(inventory_summary.get("risk_distribution", {}), indent=2)}
 
 **Detailed Inventory Recommendations (Top 10):**
 {json.dumps(inventory_recs, indent=2, default=str)}
 
 ### PRICING STRATEGY
 **Summary:**
-- Total price changes recommended: {pricing_summary.get('total_price_changes', 0)}
-- Average price adjustment: {pricing_summary.get('average_price_change_pct', 0):.1f}%
-- Expected revenue impact: {pricing_summary.get('expected_revenue_impact', 0):,.0f} VND
+- Total price changes recommended: {pricing_summary.get("total_price_changes", 0)}
+- Average price adjustment: {pricing_summary.get("average_price_change_pct", 0):.1f}%
+- Expected revenue impact: {pricing_summary.get("expected_revenue_impact", 0):,.0f} VND
 
 **Strategy Distribution:**
-- Clearance pricing (markdown): {pricing_summary.get('clearance_count', 0)} SKUs
-- Premium pricing: {pricing_summary.get('premium_count', 0)} SKUs
-- Competitive pricing: {pricing_summary.get('competitive_count', 0)} SKUs
+- Clearance pricing (markdown): {pricing_summary.get("clearance_count", 0)} SKUs
+- Premium pricing: {pricing_summary.get("premium_count", 0)} SKUs
+- Competitive pricing: {pricing_summary.get("competitive_count", 0)} SKUs
 
 **Detailed Pricing Strategies (Top 10):**
 {json.dumps(pricing_strategies, indent=2, default=str)}
@@ -214,9 +211,9 @@ Provide a brief forecast for the next 7 days:
 
 Generate the report now based on the data provided above.
 """
-        
+
         return prompt
-    
+
     def build_detailed_sku_prompt(self, sku_data: Dict) -> str:
         """Build prompt for detailed SKU-level analysis."""
         return f"""You are an expert inventory analyst. Analyze this SKU in detail:
@@ -233,7 +230,7 @@ Provide:
 
 Be specific with numbers and provide actionable insights.
 """
-    
+
     def build_category_analysis_prompt(self, category_data: Dict) -> str:
         """Build prompt for category-specific analysis."""
         return f"""You are a senior category manager. Analyze this category performance:
@@ -251,7 +248,7 @@ Provide detailed analysis:
 
 Use specific numbers and SKU IDs. Quantify all impacts in VND.
 """
-    
+
     def build_store_analysis_prompt(self, store_data: Dict) -> str:
         """Build prompt for store-specific analysis."""
         return f"""You are a regional operations manager. Analyze this store's performance:

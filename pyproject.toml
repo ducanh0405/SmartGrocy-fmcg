@@ -10,19 +10,19 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 authors = [
-    {name = "DataStorm Team"}
+    {name = "Team Lunous - DataStorm Unit"}
 ]
-keywords = ["fmcg", "business-intelligence", "forecasting", "inventory", "analytics"]
+keywords = ["fmcg", "forecasting", "inventory-management", "ai-agent", "dynamic-pricing"]
 classifiers = [
-    "Development Status :: 4 - Beta",
-    "Intended Audience :: Developers",
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Enterprise",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
 ]
 
+# === PRODUCTION DEPENDENCIES ===
 dependencies = [
     "pandas>=2.0.0",
     "numpy>=1.24.0",
@@ -35,69 +35,73 @@ dependencies = [
     "mlxtend>=0.22.0",
     "matplotlib>=3.7.0",
     "seaborn>=0.12.0",
+    "pydantic>=2.0.0",       # Enterprise Data Validation
+    "fastapi>=0.100.0",      # API backend cho Dashboard
+    "uvicorn>=0.23.0",       # Server cho FastAPI
 ]
 
 [project.optional-dependencies]
 llm = [
     "google-generativeai>=0.3.0",
+    "langchain>=0.1.0",      # Agent workflow management
 ]
 dev = [
     "pytest>=7.4.0",
     "pytest-cov>=4.1.0",
-    "black>=23.0.0",
-    "flake8>=6.0.0",
+    "pytest-mock>=3.10.0",   # Mock Neo4j/Gemini khi test
+    "ruff>=0.1.0",           # Thay thế Black/Flake8/Isort
     "mypy>=1.5.0",
-]
-all = [
-    "datastorm[llm,dev]",
+    "types-PyYAML",          # Type stub cho YAML
+    "types-requests",        # Type stub cho Requests
 ]
 
 [project.urls]
-Homepage = "https://github.com/yourusername/datastorm"
-Documentation = "https://datastorm.readthedocs.io/"
-Repository = "https://github.com/yourusername/datastorm"
-Issues = "https://github.com/yourusername/datastorm/issues"
+Repository = "https://github.com/ducanh0405/datastorm"
 
 [project.scripts]
 datastorm = "src.main:main"
-datastorm-pipeline = "pipeline:main"
-datastorm-modular = "run_modular_pipeline:main"
+datastorm-api = "src.api.main:app"
 
 [tool.setuptools]
 packages = ["src"]
 
-[tool.setuptools.package-data]
-src = ["**/*.yaml", "**/*.yml", "**/*.json"]
+# === RUFF CONFIGURATION (THAY THẾ BLACK/ISORT) ===
+[tool.ruff]
+line-length = 88
+target-version = "py310"
 
-[tool.black]
-line-length = 100
-target-version = ['py310']
-include = '\.pyi?$'
-extend-exclude = '''
-/(
-  # directories
-  \.eggs
-  | \.git
-  | \.hg
-  | \.mypy_cache
-  | \.tox
-  | \.venv
-  | build
-  | dist
-  | archive
-)/
-'''
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "N"]
+ignore = [
+    "E501",  # Line length (để formatter lo)
+    "N806",  # Uppercase variable names (X_train, Q1, IQR - chuẩn data science)
+    "N803",  # Uppercase argument names (X, y - chuẩn ML)
+    "N802",  # Lowercase function names (cho legacy compatibility)
+]
 
-[tool.pytest.ini_options]
-testpaths = ["src/4_data_validation/tests"]
-python_files = ["test_*.py"]
-python_classes = ["Test*"]
-python_functions = ["test_*"]
-addopts = "-v --cov=src --cov-report=html --cov-report=term"
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
 
+# === MYPY CONFIGURATION (STRICT MODE) ===
 [tool.mypy]
 python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
-disallow_untyped_defs = false
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
 ignore_missing_imports = true
+
+# === PYTEST CONFIGURATION ===
+[tool.pytest.ini_options]
+minversion = "6.0"
+addopts = "-v --cov=src --cov-report=term-missing --cov-fail-under=80"
+testpaths = [
+    "tests",
+]
+python_files = "test_*.py"
+markers = [
+    "integration: marks tests as integration tests (slow)",
+    "unit: marks tests as unit tests (fast)",
+]

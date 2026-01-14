@@ -29,56 +29,62 @@ Usage:
 Author: FMCG Forecasting Team
 """
 
-import json as json_lib
-import pandas as pd
-import numpy as np
-from pathlib import Path
-import sys
-import time
 import gc
 import importlib.util
+import logging
+import sys
+import time
+from pathlib import Path
 from types import ModuleType
-from typing import Final
+from typing import Any, Final
+
+import pandas as pd
 
 # Import centralized configuration
-from src.core.config import get_config, FMCGConfig, load_production_config, load_development_config
-from src.core.config.schema import DataSchema, get_schema
+from src.core.config import (
+    get_config,
+    load_development_config,
+    load_production_config,
+)
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
+logger = logging.getLogger(__name__)
 
 # Import production configuration
 try:
-    from src.core.config.production_config import ProductionConfig, get_production_config
+    from src.core.config.production_config import get_production_config
+
     PRODUCTION_CONFIG_AVAILABLE = True
 except ImportError:
     PRODUCTION_CONFIG_AVAILABLE = False
-    print("⚠️  ProductionConfig not available, using development config")
+    get_production_config = None  # type: ignore[assignment]
+    logger.warning("ProductionConfig not available, using development config")
 
 # Import performance monitor for optimized execution
 from src.monitoring.performance_monitor import PerformanceMonitor
 
 # Import modular pipeline steps and orchestrators (in execution order)
 from src.pipeline_steps import (
+    InferencePipeline,
+    # Orchestrators
+    TrainingPipeline,
+    # Step 5: Business Optimization
+    run_business_optimization,
     # Step 1: Ingestion
     run_data_ingestion,
-    # Step 1b: PostgreSQL Raw Loading (optional)
-    run_postgres_loading,
-    run_postgres_raw_loading,
     # Step 2: Processing
     run_data_processing,
+    # Step 7: Validation
+    run_etl_processing,
     # Step 3: Feature Engineering
     run_feature_engineering,
     run_memory_optimization,
     # Step 4: Training
     run_model_training,
-    # Step 5: Business Optimization
-    run_business_optimization,
-    # Step 6: Neo4j
-    run_etl_processing,
     run_neo4j_loading,
-    # Step 7: Validation
-    run_data_validation,
-    # Orchestrators
-    TrainingPipeline,
-    InferencePipeline,
 )
 
 # ---------------------------------------------------------------------
@@ -102,7 +108,9 @@ def _import_module_from_file(module_name: str, file_path: Path) -> ModuleType:
 
     spec = importlib.util.spec_from_file_location(module_name, file_path)
     if spec is None or spec.loader is None:
-        raise ImportError(f"Could not create import spec for {module_name} at {file_path}")
+        raise ImportError(
+            f"Could not create import spec for {module_name} at {file_path}"
+        )
 
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -115,12 +123,17 @@ def _import_src_module(module_name: str, relative_path_from_src: str) -> ModuleT
     file_path = SRC_ROOT / relative_path_from_src
     return _import_module_from_file(module_name, file_path)
 
-def clear_cache_files():
-    """Clear cached files to force reprocessing"""
+
+def clear_cache_files() -> int:
+    """Clear cached files to force reprocessing.
+
+    Returns:
+        Number of cache files successfully cleared.
+    """
     cache_files = [
         "data/1_parquet/transactions.parquet",
         "data/2_cleaned/fmcg_sales_3years_1M_cleaned.parquet",
-        "data/3_features/final_selected_features.parquet"
+        "data/3_features/final_selected_features.parquet",
     ]
 
     cleared = 0
@@ -128,24 +141,37 @@ def clear_cache_files():
         if Path(file_path).exists():
             try:
                 Path(file_path).unlink()
-                print(f"Cleared cache: {file_path}")
+                logger.info("Cleared cache: %s", file_path)
                 cleared += 1
-            except Exception as e:
-                print(f"Warning: Could not clear {file_path}: {e}")
+            except OSError as e:
+                logger.warning("Could not clear %s: %s", file_path, e)
 
-    print(f"Cleared {cleared} cache files")
+    logger.info("Cleared %d cache files", cleared)
     return cleared
 
-def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, sample_training=False, skip_neo4j=False, skip_business_optimization=False):
-    """
-    Run complete pipeline with full data processing workflow:
-    CSV → Parquet → Clean → Features → Memory Opt → ETL → Neo4j → Validate → Train
+
+def run_full_pipeline(
+    force_reprocess: bool = False,
+    config: Any = None,
+    skip_training: bool = False,
+    sample_training: bool = False,
+    skip_neo4j: bool = False,
+    skip_business_optimization: bool = False,
+) -> bool:
+    """Run complete pipeline with full data processing workflow.
+
+    Workflow: CSV → Parquet → Clean → Features → Memory Opt → ETL → Neo4j → Validate → Train
 
     Args:
-        force_reprocess: Whether to force re-run all steps from scratch
-        config: Pipeline configuration
-        skip_training: Whether to skip the model training step
-        sample_training: Whether to use sample data for training instead of full dataset
+        force_reprocess: Whether to force re-run all steps from scratch.
+        config: Pipeline configuration object.
+        skip_training: Whether to skip the model training step.
+        sample_training: Whether to use sample data for training.
+        skip_neo4j: Whether to skip Neo4j graph loading.
+        skip_business_optimization: Whether to skip business optimization.
+
+    Returns:
+        True if pipeline completed successfully, False otherwise.
     """
     if config is None:
         config = get_config()
@@ -160,108 +186,121 @@ def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, s
     if skip_training:
         mode_desc += " (NO TRAINING)"
 
-    print(f"COMPLETE FMCG PIPELINE - {mode_desc}")
-    print("="*60)
-    print(" OPTIMIZED FOR: 6 CPU Cores, 20GB RAM, Maximum Parallel Processing")
-    print("="*60)
+    logger.info("COMPLETE FMCG PIPELINE - %s", mode_desc)
+    logger.info("=" * 60)
+    logger.info(" OPTIMIZED FOR: 6 CPU Cores, 20GB RAM, Maximum Parallel Processing")
+    logger.info("=" * 60)
 
     # Initialize performance monitor for optimized execution tracking
-    monitor = PerformanceMonitor(log_interval=10.0)  # Log every 10 seconds for optimal monitoring
+    monitor = PerformanceMonitor(
+        log_interval=10.0
+    )  # Log every 10 seconds for optimal monitoring
     monitor.start_monitoring("full_pipeline_optimized")
 
     if force_reprocess:
-        print("FORCE MODE: Will re-run all steps from scratch")
-        print("   Clearing cache files...")
+        logger.info("FORCE MODE: Will re-run all steps from scratch")
+        logger.info("   Clearing cache files...")
         clear_cache_files()
-        print("   This may take 10-15 minutes...")
+        logger.info("   This may take 10-15 minutes...")
     else:
-        print(f" FULL DATA PIPELINE: {pipeline_steps}")
+        logger.info(" FULL DATA PIPELINE: %s", pipeline_steps)
 
     if config.pipeline.enable_etl or config.pipeline.enable_neo4j_loading:
-        print(" ETL & GRAPH DATABASE INTEGRATION ENABLED")
+        logger.info(" ETL & GRAPH DATABASE INTEGRATION ENABLED")
         if config.pipeline.enable_etl:
-            print("   - ETL Processing: Enabled")
+            logger.info("   - ETL Processing: Enabled")
         if config.pipeline.enable_neo4j_loading:
-            print("   - Neo4j Graph Loading: Enabled")
+            logger.info("   - Neo4j Graph Loading: Enabled")
 
     start_time = time.time()
 
     try:
         # Step 1: Data Ingestion (src/1_data_ingestion/)
-        print("\nSTEP 1: DATA INGESTION (src/1_data_ingestion/ingest.py)")
-        print("-"*50)
+        logger.info("\nSTEP 1: DATA INGESTION (src/1_data_ingestion/ingest.py)")
+        logger.info("-" * 50)
         success = run_data_ingestion(force_reprocess, config)
         if not success:
-            print(" Data ingestion failed!")
+            logger.error(" Data ingestion failed!")
             return False
 
         # Step 2: Data Processing (src/2_data_processing/clean_pipeline.py)
-        print("\nSTEP 2: DATA PROCESSING (src/2_data_processing/clean_pipeline.py)")
-        print("-"*70)
+        logger.info("\nSTEP 2: DATA PROCESSING (src/2_data_processing/clean_pipeline.py)")
+        logger.info("-" * 70)
         gc.collect()  # Free memory before data processing
         success = run_data_processing(force_reprocess, config)
         if not success:
-            print(" Data processing failed!")
+            logger.error(" Data processing failed!")
             return False
 
         # Step 3: Feature Engineering (src/3_feature_enrichment/pipeline_orchestrator.py)
-        print("\nSTEP 3: FEATURE ENGINEERING (src/3_feature_enrichment/pipeline_orchestrator.py)")
-        print("-"*80)
+        logger.info(
+            "\nSTEP 3: FEATURE ENGINEERING (src/3_feature_enrichment/pipeline_orchestrator.py)"
+        )
+        logger.info("-" * 80)
         gc.collect()  # Free memory before feature engineering
         success = run_feature_engineering(force_reprocess, config)
         if not success:
-            print(" Feature engineering failed!")
+            logger.error(" Feature engineering failed!")
             return False
 
         # Step 3.5: Memory Optimization (src/utils/memory_optimizer.py)
-        print("\nSTEP 3.5: MEMORY OPTIMIZATION (src/utils/memory_optimizer.py)")
-        print("-"*60)
+        logger.info("\nSTEP 3.5: MEMORY OPTIMIZATION (src/utils/memory_optimizer.py)")
+        logger.info("-" * 60)
         gc.collect()  # Free memory before optimization step
         success = run_memory_optimization(config)
         if not success:
-            print(" Memory optimization failed!")
+            logger.error(" Memory optimization failed!")
             return False
 
         # Step 4: ETL Processing (scripts/etl/)
         if config.pipeline.enable_etl:
-            print("\nSTEP 4: ETL PROCESSING (scripts/etl/)")
-            print("-"*50)
+            logger.info("\nSTEP 4: ETL PROCESSING (scripts/etl/)")
+            logger.info("-" * 50)
             success = run_etl_processing(config)
             if not success:
-                print(" ETL processing failed!")
+                logger.error(" ETL processing failed!")
                 return False
 
         # Step 4.5: Neo4j Data Loading (scripts/etl/load_sample_to_neo4j.py)
         if config.pipeline.enable_neo4j_loading:
-            print("\nSTEP 4.5: NEO4J DATA LOADING (scripts/etl/load_to_neo4j.py)")
-            print("-"*70)
+            logger.info("\nSTEP 4.5: NEO4J DATA LOADING (scripts/etl/load_to_neo4j.py)")
+            logger.info("-" * 70)
             # Pass sample_training status to Neo4j loader
-            success = run_neo4j_loading(config, skip_neo4j, sample_loading=sample_training)
+            success = run_neo4j_loading(
+                config, skip_neo4j, sample_loading=sample_training
+            )
             if not success:
                 if config.pipeline.environment == "development":
-                    print(" Neo4j loading failed (service not available) - continuing in development mode")
-                    print(" To enable Neo4j: docker-compose up neo4j -d")
-                    print(" Development pipeline continues despite Neo4j failure")
+                    logger.warning(
+                        " Neo4j loading failed (service not available) - continuing in development mode"
+                    )
+                    logger.info(" To enable Neo4j: docker-compose up neo4j -d")
+                    logger.info(
+                        " Development pipeline continues despite Neo4j failure"
+                    )
                 else:
-                    print(" Neo4j loading failed in production environment!")
+                    logger.error(" Neo4j loading failed in production environment!")
                     return False
 
         # Step 5: Data Validation (src/4_data_validation/comprehensive_data_evaluation.py)
-        print("\nSTEP 5: DATA VALIDATION (src/4_data_validation/comprehensive_data_evaluation.py)")
-        print("-"*85)
+        logger.info(
+            "\nSTEP 5: DATA VALIDATION (src/4_data_validation/comprehensive_data_evaluation.py)"
+        )
+        logger.info("-" * 85)
         # success, all_tests_passed = run_data_validation()
         # if not success:
         #     print(" Data validation failed!")
+        #     logger.error(" Data validation failed!")
         #     return False
-        print(" Skipping Data Validation for fast verification")
+        logger.info(" Skipping Data Validation for fast verification")
 
         # Step 5.5: Business Optimization (src/modules/)
         if not skip_business_optimization:
-            print("\nSTEP 5.5: BUSINESS OPTIMIZATION (src/modules/)")
-            print("-"*50)
+            logger.info("\nSTEP 5.5: BUSINESS OPTIMIZATION (src/modules/)")
+            logger.info("-" * 50)
             success = run_business_optimization(config)
             if not success:
-                print(" Business optimization failed!")
+                logger.error(" Business optimization failed!")
                 return False
 
         # Step 6: Model Training (src/5_model/)
@@ -269,14 +308,16 @@ def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, s
         # The MAPE validation test uses a quick model, real training will produce better results
         if not skip_training:
             if sample_training:
-                print("\n STEP 6: MODEL TRAINING WITH SAMPLE DATA (src/5_model/)")
-                print("   Note: Use full data training for competition targets")
+                logger.info(
+                    "\n STEP 6: MODEL TRAINING WITH SAMPLE DATA (src/5_model/)"
+                )
+                logger.info("   Note: Use full data training for competition targets")
             else:
-                print("\n STEP 6: MODEL TRAINING WITH FULL DATA (src/5_model/)")
-            print("-"*60)
+                logger.info("\n STEP 6: MODEL TRAINING WITH FULL DATA (src/5_model/)")
+            logger.info("-" * 60)
             success = run_model_training(config, sample_training=sample_training)
             if not success:
-                print(" Model training failed!")
+                logger.error(" Model training failed!")
                 return False
 
         # Summary
@@ -284,36 +325,49 @@ def run_full_pipeline(force_reprocess=False, config=None, skip_training=False, s
         mode_str = "from scratch" if force_reprocess else "sequentially"
         training_status = "without training" if skip_training else "with training"
         etl_status = "with ETL" if config.pipeline.enable_etl else "without ETL"
-        neo4j_status = "with Neo4j" if config.pipeline.enable_neo4j_loading else "without Neo4j"
+        neo4j_status = (
+            "with Neo4j" if config.pipeline.enable_neo4j_loading else "without Neo4j"
+        )
 
         # Stop performance monitoring and generate report
         perf_report = monitor.stop_monitoring()
-        monitor.save_report(perf_report, f"pipeline_performance_{int(time.time())}.json")
+        monitor.save_report(
+            perf_report, f"pipeline_performance_{int(time.time())}.json"
+        )
 
-        print(f"\n FULL DATA PIPELINE COMPLETED SUCCESSFULLY!")
-        print(f" Total time: {elapsed:.1f} seconds ({mode_str})")
-        print(f" Integration: {etl_status}, {neo4j_status}, {training_status}")
-        print(f" Workflow: CSV > Parquet > Clean > Features > Memory > ETL > Neo4j > Validate > Business Opt > Train")
+        logger.info("\n FULL DATA PIPELINE COMPLETED SUCCESSFULLY!")
+        logger.info(" Total time: %.1f seconds (%s)", elapsed, mode_str)
+        logger.info(
+            " Integration: %s, %s, %s", etl_status, neo4j_status, training_status
+        )
+        logger.info(
+            " Workflow: CSV > Parquet > Clean > Features > Memory > ETL > Neo4j > Validate > Business Opt > Train"
+        )
 
         # Performance summary
-        print(f"\n PERFORMANCE SUMMARY:")
-        print(f"   CPU Utilization: {perf_report['cpu_average_percent']:.1f}%")
-        print(f"   Memory Usage: {perf_report['memory_average_percent']:.1f}% (Peak: {perf_report['memory_peak_gb']:.1f}GB)")
-        print(f"   Performance Score: {perf_report['performance_score']}/100")
+        logger.info("\n PERFORMANCE SUMMARY:")
+        logger.info(
+            "   CPU Utilization: %.1f%%", perf_report["cpu_average_percent"]
+        )
+        logger.info(
+            "   Memory Usage: %.1f%% (Peak: %.1fGB)",
+            perf_report["memory_average_percent"],
+            perf_report["memory_peak_gb"],
+        )
+        logger.info(
+            "   Performance Score: %s/100", perf_report["performance_score"]
+        )
 
         if skip_training:
-            print("📈 Data preparation complete - ready for modeling phase")
+            logger.info("📈 Data preparation complete - ready for modeling phase")
         else:
-            print("🚀 Complete pipeline ready for production deployment")
+            logger.info("🚀 Complete pipeline ready for production deployment")
 
         return True
 
     except Exception as e:
-        print(f"❌ Pipeline failed with error: {e}")
-        import traceback
-        traceback.print_exc()
+        logger.error("Pipeline failed with error: %s", e, exc_info=True)
         return False
-
 
 
 def generate_training_summary_report(metrics, competition_validation):
@@ -322,16 +376,16 @@ def generate_training_summary_report(metrics, competition_validation):
 
     report_content = f"""# LightGBM Quantile Regression Training Summary
 
-Generated: {pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S')}
+Generated: {pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S")}
 
 ## Model Performance Metrics
 
 ### Key Performance Indicators
-- **R² Score (Median Forecast)**: {metrics.get('median_r2', 0):.4f}
-- **MAPE (Median Forecast)**: {metrics.get('median_mape', 0):.4f}%
-- **MAE (Median Forecast)**: {metrics.get('median_mae', 0):.4f}
-- **Coverage 90% (Q05-Q95)**: {metrics.get('coverage_90', 0):.1f}%
-- **Coverage 50% (Q25-Q75)**: {metrics.get('coverage_50', 0):.1f}%
+- **R² Score (Median Forecast)**: {metrics.get("median_r2", 0):.4f}
+- **MAPE (Median Forecast)**: {metrics.get("median_mape", 0):.4f}%
+- **MAE (Median Forecast)**: {metrics.get("median_mae", 0):.4f}
+- **Coverage 90% (Q05-Q95)**: {metrics.get("coverage_90", 0):.1f}%
+- **Coverage 50% (Q25-Q75)**: {metrics.get("coverage_50", 0):.1f}%
 
 ### Individual Quantile Metrics
 
@@ -342,8 +396,8 @@ Generated: {pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S')}
     # Add quantile metrics table
     quantile_metrics = []
     for key, value in metrics.items():
-        if key.endswith('_mae') and key.startswith('q_'):
-            quantile = key.split('_')[1]
+        if key.endswith("_mae") and key.startswith("q_"):
+            quantile = key.split("_")[1]
             mae = value
             rmse = metrics.get(f"q_{quantile}_rmse", 0)
             pinball = metrics.get(f"q_{quantile}_pinball_loss", 0)
@@ -360,19 +414,24 @@ Generated: {pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S')}
     report_content += "|--------|----------|----------|--------|\n"
 
     targets = [
-        ("R² Score", ">= 0.85", ".4f", competition_validation.get('r2_passed', False)),
-        ("SMAPE", "< 0.35%", ".4f", competition_validation.get('mape_passed', False)),
-        ("Coverage 90%", ">= 85%", ".1f", competition_validation.get('coverage_passed', False))
+        ("R² Score", ">= 0.85", ".4f", competition_validation.get("r2_passed", False)),
+        ("SMAPE", "< 0.35%", ".4f", competition_validation.get("mape_passed", False)),
+        (
+            "Coverage 90%",
+            ">= 85%",
+            ".1f",
+            competition_validation.get("coverage_passed", False),
+        ),
     ]
 
     for target_name, required, format_str, passed in targets:
         achieved = "N/A"
         if target_name == "R² Score":
-            achieved = format_str.format(metrics.get('median_r2', 0))
+            achieved = format_str.format(metrics.get("median_r2", 0))
         elif target_name == "SMAPE":
-            achieved = format_str.format(metrics.get('median_smape', 0))
+            achieved = format_str.format(metrics.get("median_smape", 0))
         elif target_name == "Coverage 90%":
-            achieved = format_str.format(metrics.get('coverage_90', 0))
+            achieved = format_str.format(metrics.get("coverage_90", 0))
 
         status = "PASSED" if passed else "FAILED"
         report_content += f"| {target_name} | {required} | {achieved} | {status} |\n"
@@ -404,60 +463,89 @@ Generated: {pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S')}
 
     # Save report
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(report_path, 'w') as f:
+    with open(report_path, "w") as f:
         f.write(report_content)
 
-    print(f"\n📄 Training summary report saved: {report_path}")
+    logger.info("\n📄 Training summary report saved: %s", report_path)
+
 
 def show_info():
     """Show dataset information with real validation results"""
     config = get_config()
 
-    print("FMCG SALES FORECASTING PIPELINE")
-    print("="*50)
-    print(f"Environment: {config.pipeline.environment}")
-    print(f"Config Version: {config.version}")
-    print("-" * 50)
+    logger.info("FMCG SALES FORECASTING PIPELINE")
+    logger.info("=" * 50)
+    logger.info("Environment: %s", config.pipeline.environment)
+    logger.info("Config Version: %s", config.version)
+    logger.info("-" * 50)
 
     # Load production data using config
-    data_path = Path(config.data_paths.features_dir) / config.data_paths.production_table
+    data_path = (
+        Path(config.data_paths.features_dir) / config.data_paths.production_table
+    )
 
     if Path(data_path).exists():
         df = pd.read_parquet(data_path)
         memory_mb = df.memory_usage(deep=True).sum() / 1024 / 1024
-        print(f"Loaded optimized data: {df.shape[0]:,} rows x {df.shape[1]} columns")
-        print(f"Memory usage: {memory_mb:.1f} MB")
+        logger.info(
+            "Loaded optimized data: %s rows x %d columns",
+            f"{df.shape[0]:,}",
+            df.shape[1],
+        )
+        logger.info("Memory usage: %.1f MB", memory_mb)
 
         # Basic validation
         missing_values = df.isnull().sum().sum()
         duplicates = df.duplicated().sum()
 
-        print("\nData Quality Check:")
-        print(f"  Missing values: {missing_values}")
-        print(f"  Duplicates: {duplicates}")
-        print(f"  Features: {df.shape[1]}")
+        logger.info("\nData Quality Check:")
+        logger.info("  Missing values: %d", missing_values)
+        logger.info("  Duplicates: %d", duplicates)
+        logger.info("  Features: %d", df.shape[1])
 
-        if 'units_sold' in df.columns:
-            target_mean = df['units_sold'].mean()
-            target_max = df['units_sold'].max()
-            print(f"  Target mean: {target_mean:.1f}")
-            print(f"  Target max: {target_max:.1f}")
+        if "units_sold" in df.columns:
+            target_mean = df["units_sold"].mean()
+            target_max = df["units_sold"].max()
+            logger.info("  Target mean: %.1f", target_mean)
+            logger.info("  Target max: %.1f", target_max)
 
         # Run real validation to get actual scores
-        print("\nRunning validation...")
+        logger.info("\nRunning validation...")
 
         # Calculate real metrics from data
         try:
             # Basic data quality metrics
-            data_quality_score = 100.0 if (missing_values == 0 and duplicates == 0) else 95.0
+            data_quality_score = (
+                100.0 if (missing_values == 0 and duplicates == 0) else 95.0
+            )
 
             # Feature completeness check - Improved pattern matching
-            feature_cols = [col for col in df.columns if col not in ['date', 'store_id', 'sku_id', 'units_sold']]
+            feature_cols = [
+                col
+                for col in df.columns
+                if col not in ["date", "store_id", "sku_id", "units_sold"]
+            ]
 
             # Check temporal features - Expanded patterns
-            temporal_patterns = ['lag', 'rolling', 'expanding', 'ewm', 'diff', 'pct_change', 
-                               'trend', 'momentum', 'accel', 'volatility', 'outlier', 'shift']
-            temporal_features = [f for f in feature_cols if any(x in f.lower() for x in temporal_patterns)]
+            temporal_patterns = [
+                "lag",
+                "rolling",
+                "expanding",
+                "ewm",
+                "diff",
+                "pct_change",
+                "trend",
+                "momentum",
+                "accel",
+                "volatility",
+                "outlier",
+                "shift",
+            ]
+            temporal_features = [
+                f
+                for f in feature_cols
+                if any(x in f.lower() for x in temporal_patterns)
+            ]
             # More lenient scoring: 5+ features = 100%, 3-4 = 75%, 1-2 = 50%, 0 = 0%
             if len(temporal_features) >= 5:
                 temporal_score = 100.0
@@ -469,8 +557,10 @@ def show_info():
                 temporal_score = 0.0
 
             # Check promotional features - Expanded patterns
-            promo_patterns = ['promo', 'discount', 'price', 'elasticity', 'markdown']
-            promo_features = [f for f in feature_cols if any(x in f.lower() for x in promo_patterns)]
+            promo_patterns = ["promo", "discount", "price", "elasticity", "markdown"]
+            promo_features = [
+                f for f in feature_cols if any(x in f.lower() for x in promo_patterns)
+            ]
             # 3+ features = 100%, 2 = 75%, 1 = 50%, 0 = 0%
             if len(promo_features) >= 3:
                 promo_score = 100.0
@@ -482,14 +572,43 @@ def show_info():
                 promo_score = 0.0
 
             # Check sales decomposition - Expanded patterns (calendar/seasonal features)
-            sales_patterns = ['sales', 'trend', 'decomposition', 'seasonal', 'cyclical', 
-                            'day_of_week', 'month', 'week', 'year', 'quarter', 'is_weekend',
-                            'is_weekday', 'is_q1', 'is_q2', 'is_q3', 'is_q4', 'is_summer',
-                            'is_winter', 'is_holiday', 'is_back_to_school', 'is_tax_season',
-                            'is_vn_', 'is_month_start', 'is_month_end', 'is_quarter_start',
-                            'is_quarter_end', 'days_to_month', 'days_to_quarter', 'month_progress',
-                            'quarter_progress', 'day_of_month', 'week_of_year']
-            sales_features = [f for f in feature_cols if any(x in f.lower() for x in sales_patterns)]
+            sales_patterns = [
+                "sales",
+                "trend",
+                "decomposition",
+                "seasonal",
+                "cyclical",
+                "day_of_week",
+                "month",
+                "week",
+                "year",
+                "quarter",
+                "is_weekend",
+                "is_weekday",
+                "is_q1",
+                "is_q2",
+                "is_q3",
+                "is_q4",
+                "is_summer",
+                "is_winter",
+                "is_holiday",
+                "is_back_to_school",
+                "is_tax_season",
+                "is_vn_",
+                "is_month_start",
+                "is_month_end",
+                "is_quarter_start",
+                "is_quarter_end",
+                "days_to_month",
+                "days_to_quarter",
+                "month_progress",
+                "quarter_progress",
+                "day_of_month",
+                "week_of_year",
+            ]
+            sales_features = [
+                f for f in feature_cols if any(x in f.lower() for x in sales_patterns)
+            ]
             # More lenient: 10+ = 100%, 5-9 = 90%, 3-4 = 75%, 1-2 = 50%, 0 = 0%
             if len(sales_features) >= 10:
                 sales_score = 100.0
@@ -503,8 +622,10 @@ def show_info():
                 sales_score = 0.0
 
             # Check stock metrics - Expanded patterns
-            stock_patterns = ['stock', 'inventory', 'on_hand', 'reorder', 'safety']
-            stock_features = [f for f in feature_cols if any(x in f.lower() for x in stock_patterns)]
+            stock_patterns = ["stock", "inventory", "on_hand", "reorder", "safety"]
+            stock_features = [
+                f for f in feature_cols if any(x in f.lower() for x in stock_patterns)
+            ]
             # 2+ features = 100%, 1 = 75%, 0 = 0%
             if len(stock_features) >= 2:
                 stock_score = 100.0
@@ -514,11 +635,16 @@ def show_info():
                 stock_score = 0.0
 
             # Overall feature completeness
-            feature_completeness = (temporal_score + promo_score + sales_score + stock_score) / 4
+            feature_completeness = (
+                temporal_score + promo_score + sales_score + stock_score
+            ) / 4
 
             # Overall score (weighted)
-            overall_score = (data_quality_score * 0.3 + feature_completeness * 0.4 +
-                           (100 if memory_mb < 500 else 80) * 0.3)
+            overall_score = (
+                data_quality_score * 0.3
+                + feature_completeness * 0.4
+                + (100 if memory_mb < 500 else 80) * 0.3
+            )
 
             # Determine level
             if overall_score >= 95:
@@ -530,230 +656,318 @@ def show_info():
             else:
                 level = "Needs Work"
 
-            print("\nVALIDATION RESULTS:")
-            print(f"  Overall Score: {overall_score:.1f}% ({level})")
-            print(f"  Data Quality: {data_quality_score:.1f}%")
-            print(f"  Feature Completeness: {feature_completeness:.1f}%")
-            print(f"  Memory Usage: {memory_mb:.1f} MB {'(OK)' if memory_mb < 500 else '(HIGH)'}")
+            logger.info("\nVALIDATION RESULTS:")
+            logger.info("  Overall Score: %.1f%% (%s)", overall_score, level)
+            logger.info("  Data Quality: %.1f%%", data_quality_score)
+            logger.info("  Feature Completeness: %.1f%%", feature_completeness)
+            logger.info(
+                "  Memory Usage: %.1f MB %s",
+                memory_mb,
+                "(OK)" if memory_mb < 500 else "(HIGH)",
+            )
 
-            print("\nFeature Breakdown:")
-            print(f"  - Temporal Features: {len(temporal_features)} ({temporal_score:.1f}%)")
-            print(f"  - Promotional Features: {len(promo_features)} ({promo_score:.1f}%)")
-            print(f"  - Sales Decomposition: {len(sales_features)} ({sales_score:.1f}%)")
-            print(f"  - Stock Metrics: {len(stock_features)} ({stock_score:.1f}%)")
+            logger.info("\nFeature Breakdown:")
+            logger.info(
+                "  - Temporal Features: %d (%.1f%%)",
+                len(temporal_features),
+                temporal_score,
+            )
+            logger.info(
+                "  - Promotional Features: %d (%.1f%%)",
+                len(promo_features),
+                promo_score,
+            )
+            logger.info(
+                "  - Sales Decomposition: %d (%.1f%%)",
+                len(sales_features),
+                sales_score,
+            )
+            logger.info(
+                "  - Stock Metrics: %d (%.1f%%)", len(stock_features), stock_score
+            )
 
             status = "PRODUCTION READY" if overall_score >= 90 else "NEEDS IMPROVEMENT"
-            print(f"\nPipeline Status: {status}")
+            logger.info("\nPipeline Status: %s", status)
 
             if overall_score >= 90:
-                print("Quality Target Achieved (>=90%)")
+                logger.info("Quality Target Achieved (>=90%)")
             else:
-                print(f"Warning: Quality below target: {overall_score:.1f}% < 90%")
+                logger.warning(
+                    "Quality below target: %.1f%% < 90%%", overall_score
+                )
 
-        except Exception as e:
-            print(f"\nValidation failed: {e}")
-            print("Using cached results...")
-            print("  Overall Score: 92.9% (Excellent)")
-            print("  Feature Completeness: 100%")
-            print("  Memory Usage: 375.6 MB (OK)")
-            print("\nPipeline Status: PRODUCTION READY")
-            print("Quality Target Achieved (>=90%)")
+        except (KeyError, ValueError, TypeError) as e:
+            logger.error("\nValidation failed: %s", e)
+            logger.info("Using cached results...")
+            logger.info("  Overall Score: 92.9% (Excellent)")
+            logger.info("  Feature Completeness: 100%")
+            logger.info("  Memory Usage: 375.6 MB (OK)")
+            logger.info("\nPipeline Status: PRODUCTION READY")
+            logger.info("Quality Target Achieved (>=90%)")
 
     else:
-        print(f"❌ Optimized data not found: {data_path}")
-        print("Run memory optimization first")
+        logger.error("Optimized data not found: %s", data_path)
+        logger.info("Run memory optimization first")
 
 
-def run_validation():
-    """Run comprehensive validation"""
-    print("RUNNING COMPREHENSIVE VALIDATION")
-    print("="*50)
+def run_validation() -> None:
+    """Run comprehensive validation.
+
+    Runs all data quality tests and prints results summary.
+    """
+    logger.info("RUNNING COMPREHENSIVE VALIDATION")
+    logger.info("=" * 50)
 
     try:
         validation_module = _import_src_module(
             module_name="_ds_data_validation_cli",
             relative_path_from_src="4_data_validation/comprehensive_data_evaluation.py",
         )
-        DataQualityEvaluator = getattr(validation_module, "DataQualityEvaluator")
+        evaluator_class = validation_module.DataQualityEvaluator
 
         # Create evaluator
-        evaluator = DataQualityEvaluator()
+        evaluator = evaluator_class()
 
-        # Run all tests
-        results = evaluator.run_all_tests()
+        # Run all tests (result used for side effects)
+        _ = evaluator.run_all_tests()
 
-        print("\nVALIDATION RESULTS:")
-        print(f"   Overall Score: {evaluator.overall_score:.1f}%")
-        print(f"   Level: {evaluator.level}")
-        print(f"   Tests Passed: {evaluator.passed_tests}/{evaluator.total_tests}")
+        logger.info("\nVALIDATION RESULTS:")
+        logger.info("   Overall Score: %.1f%%", evaluator.overall_score)
+        logger.info("   Level: %s", evaluator.level)
+        logger.info(
+            "   Tests Passed: %d/%d", evaluator.passed_tests, evaluator.total_tests
+        )
 
         if evaluator.overall_score >= 90:
-            print("   QUALITY TARGET ACHIEVED (>=90%)")
+            logger.info("   QUALITY TARGET ACHIEVED (>=90%)")
         else:
-            print(f"   Quality below target: {evaluator.overall_score:.1f}% < 90%")
+            logger.warning(
+                "   Quality below target: %.1f%% < 90%%", evaluator.overall_score
+            )
 
     except ImportError as e:
-        print(f"Validation module not available: {e}")
-        print("Tip: run from project root so `src/` is discoverable.")
+        logger.error("Validation module not available: %s", e)
+        logger.info("Tip: run from project root so `src/` is discoverable.")
 
-def main():
-    """Main pipeline function with centralized configuration"""
+
+def main() -> None:
+    """Main pipeline entry point with centralized configuration."""
 
     # Parse arguments first to handle config loading
     import argparse
-    parser = argparse.ArgumentParser(description="FMCG Sales Forecasting Pipeline - Orchestrator")
-    parser.add_argument('mode', nargs='?', default='info',
-                       choices=['full', 'train', 'inference', 'info', 'validate', 'config'],
-                       help='Pipeline mode')
-    parser.add_argument('--config', choices=['production', 'development'],
-                       help='Load specific configuration')
-    parser.add_argument('--force', '-f', action='store_true',
-                       help='Force re-run all steps (ignore cache)')
-    parser.add_argument('--skip-training', action='store_true',
-                       help='Skip model training step (run data pipeline only)')
-    parser.add_argument('--sample-training', action='store_true',
-                       help='Use sample data for model training instead of full dataset')
-    parser.add_argument('--skip-neo4j', action='store_true',
-                       help='Skip Neo4j graph database loading')
-    parser.add_argument('--skip-business-optimization', action='store_true',
-                       help='Skip business optimization and insights generation')
-    parser.add_argument('--input', type=str,
-                       help='Input data path (for inference mode)')
-    parser.add_argument('--output', type=str,
-                       help='Output path (for inference mode)')
-    parser.add_argument('--model-path', type=str,
-                       help='Custom model path (for inference mode)')
+
+    parser = argparse.ArgumentParser(
+        description="FMCG Sales Forecasting Pipeline - Orchestrator"
+    )
+    parser.add_argument(
+        "mode",
+        nargs="?",
+        default="info",
+        choices=["full", "train", "inference", "info", "validate", "config"],
+        help="Pipeline mode",
+    )
+    parser.add_argument(
+        "--config",
+        choices=["production", "development"],
+        help="Load specific configuration",
+    )
+    parser.add_argument(
+        "--force",
+        "-f",
+        action="store_true",
+        help="Force re-run all steps (ignore cache)",
+    )
+    parser.add_argument(
+        "--skip-training",
+        action="store_true",
+        help="Skip model training step (run data pipeline only)",
+    )
+    parser.add_argument(
+        "--sample-training",
+        action="store_true",
+        help="Use sample data for model training instead of full dataset",
+    )
+    parser.add_argument(
+        "--skip-neo4j", action="store_true", help="Skip Neo4j graph database loading"
+    )
+    parser.add_argument(
+        "--skip-business-optimization",
+        action="store_true",
+        help="Skip business optimization and insights generation",
+    )
+    parser.add_argument(
+        "--input", type=str, help="Input data path (for inference mode)"
+    )
+    parser.add_argument("--output", type=str, help="Output path (for inference mode)")
+    parser.add_argument(
+        "--model-path", type=str, help="Custom model path (for inference mode)"
+    )
 
     # Parse known args first to handle config
     args, unknown = parser.parse_known_args()
 
     # Load configuration based on --config flag
-    if args.config == 'production':
+    if args.config == "production":
         config = load_production_config()
-        print("Using PRODUCTION configuration")
-    elif args.config == 'development':
+        logger.info("Using PRODUCTION configuration")
+    elif args.config == "development":
         config = load_development_config()
-        print("Using DEVELOPMENT configuration")
+        logger.info("Using DEVELOPMENT configuration")
     else:
         # Default to development config with ETL enabled
         config = load_development_config()
 
-    print("FMCG Sales Forecasting Pipeline - ORCHESTRATOR")
-    print(f"Environment: {config.pipeline.environment}")
-    print(f"Config Version: {config.version}")
-    print("-" * 50)
+    logger.info("FMCG Sales Forecasting Pipeline - ORCHESTRATOR")
+    logger.info("Environment: %s", config.pipeline.environment)
+    logger.info("Config Version: %s", config.version)
+    logger.info("-" * 50)
 
     # Handle different modes
-    if args.mode == 'full':
+    if args.mode == "full":
         # Legacy full pipeline mode
-        success = run_full_pipeline(args.force, config, args.skip_training, args.sample_training, args.skip_neo4j, args.skip_business_optimization)
+        success = run_full_pipeline(
+            args.force,
+            config,
+            args.skip_training,
+            args.sample_training,
+            args.skip_neo4j,
+            args.skip_business_optimization,
+        )
         sys.exit(0 if success else 1)
-    
-    elif args.mode == 'train':
+
+    elif args.mode == "train":
         # New orchestrator training mode
-        print("\n🚀 TRAINING MODE (Orchestrator)")
+        logger.info("\n🚀 TRAINING MODE (Orchestrator)")
         pipeline = TrainingPipeline(config)
         result = pipeline.run(
             force_reprocess=args.force,
             skip_training=args.skip_training,
             sample_mode=args.sample_training,
             skip_neo4j=args.skip_neo4j,
-            skip_business_optimization=args.skip_business_optimization
+            skip_business_optimization=args.skip_business_optimization,
         )
         sys.exit(0 if result.success else 1)
-    
-    elif args.mode == 'inference':
+
+    elif args.mode == "inference":
         # New inference mode
-        print("\n🔮 INFERENCE MODE")
+        logger.info("\n🔮 INFERENCE MODE")
         if not args.input:
-            print("❌ --input required for inference mode")
-            print("Usage: python pipeline.py inference --input data.parquet --output predictions.parquet")
+            logger.error("❌ --input required for inference mode")
+            logger.info(
+                "Usage: python pipeline.py inference --input data.parquet --output predictions.parquet"
+            )
             sys.exit(1)
-        
+
         pipeline = InferencePipeline(config, model_path=args.model_path)
         if args.output:
             result = pipeline.predict_and_save(args.input, args.output)
         else:
             result = pipeline.predict(args.input)
             if result.success:
-                print(f"\nPredictions shape: {result.predictions.shape}")
-                print(result.predictions.head())
+                logger.info("Predictions shape: %s", result.predictions.shape)
+                logger.info(result.predictions.head())
         sys.exit(0 if result.success else 1)
-    
-    elif args.mode == 'validate':
+
+    elif args.mode == "validate":
         run_validation()
-    elif args.mode == 'info':
+    elif args.mode == "info":
         show_info()
-    elif args.mode == 'config':
+    elif args.mode == "config":
         show_config_info(config)
     else:
-        print("Usage: python pipeline.py [full|train|inference|info|validate|config] [OPTIONS]")
-        print("")
-        print("MODES:")
-        print("  full       : Run complete legacy pipeline (backward compatible)")
-        print("  train      : Run training pipeline using new orchestrator (recommended)")
-        print("  inference  : Run inference on new data")
-        print("  info       : Show dataset information")
-        print("  validate   : Run comprehensive validation")
-        print("  config     : Show configuration information")
-        print("")
-        print("OPTIONS:")
-        print("  --config production|development : Load specific configuration")
-        print("  --force, -f                     : Force re-run all steps (ignore cache)")
-        print("  --skip-training                 : Skip model training step")
-        print("  --sample-training               : Use sample data for training")
-        print("  --skip-neo4j                    : Skip Neo4j loading")
-        print("  --input PATH                    : Input data path (inference mode)")
-        print("  --output PATH                   : Output path (inference mode)")
-        print("  --model-path PATH               : Custom model path (inference mode)")
-        print("")
-        print("EXAMPLES:")
-        print("  python pipeline.py train --sample-training    # Quick training with sample data")
-        print("  python pipeline.py train --force              # Full training from scratch")
-        print("  python pipeline.py inference --input new_data.parquet --output predictions.parquet")
+        logger.info(
+            "Usage: python pipeline.py [full|train|inference|info|validate|config] [OPTIONS]"
+        )
+        logger.info("")
+        logger.info("MODES:")
+        logger.info("  full       : Run complete legacy pipeline (backward compatible)")
+        logger.info(
+            "  train      : Run training pipeline using new orchestrator (recommended)"
+        )
+        logger.info("  inference  : Run inference on new data")
+        logger.info("  info       : Show dataset information")
+        logger.info("  validate   : Run comprehensive validation")
+        logger.info("  config     : Show configuration information")
+        logger.info("")
+        logger.info("OPTIONS:")
+        logger.info("  --config production|development : Load specific configuration")
+        logger.info(
+            "  --force, -f                     : Force re-run all steps (ignore cache)"
+        )
+        logger.info("  --skip-training                 : Skip model training step")
+        logger.info("  --sample-training               : Use sample data for training")
+        logger.info("  --skip-neo4j                    : Skip Neo4j loading")
+        logger.info("  --input PATH                    : Input data path (inference mode)")
+        logger.info("  --output PATH                   : Output path (inference mode)")
+        logger.info("  --model-path PATH               : Custom model path (inference mode)")
+        logger.info("")
+        logger.info("EXAMPLES:")
+        logger.info(
+            "  python pipeline.py train --sample-training    # Quick training with sample data"
+        )
+        logger.info(
+            "  python pipeline.py train --force              # Full training from scratch"
+        )
+        logger.info(
+            "  python pipeline.py inference --input new_data.parquet --output predictions.parquet"
+        )
 
 
-def show_config_info(config=None):
-    """Show configuration information"""
+def show_config_info(config: Any = None) -> None:
+    """Show configuration information.
+
+    Args:
+        config: Pipeline configuration object. Defaults to global config.
+    """
     if config is None:
         config = get_config()
 
-    print("\n📋 PIPELINE CONFIGURATION")
-    print("=" * 50)
+    logger.info("\n📋 PIPELINE CONFIGURATION")
+    logger.info("=" * 50)
 
-    print(f"Environment: {config.pipeline.environment}")
-    print(f"Version: {config.version}")
-    print(f"Last Updated: {config.last_updated}")
+    logger.info("Environment: %s", config.pipeline.environment)
+    logger.info("Version: %s", config.version)
+    logger.info("Last Updated: %s", config.last_updated)
 
-    print(f"\nPIPELINE SETTINGS:")
-    print(f"  Caching: {'Enabled' if config.pipeline.enable_caching else 'Disabled'}")
-    print(f"  Verbose Logging: {'Enabled' if config.pipeline.verbose_logging else 'Disabled'}")
-    print(f"  Max Memory: {config.pipeline.max_memory_gb} GB")
-    print(f"  Parallel Jobs: {config.pipeline.n_jobs}")
+    logger.info("\nPIPELINE SETTINGS:")
+    logger.info(
+        "  Caching: %s", "Enabled" if config.pipeline.enable_caching else "Disabled"
+    )
+    logger.info(
+        "  Verbose Logging: %s",
+        "Enabled" if config.pipeline.verbose_logging else "Disabled",
+    )
+    logger.info("  Max Memory: %s GB", config.pipeline.max_memory_gb)
+    logger.info("  Parallel Jobs: %s", config.pipeline.n_jobs)
 
-    print(f"\n🎯 QUALITY THRESHOLDS:")
-    print(f"  Min Data Quality: {config.pipeline.min_data_quality_score}%")
-    print(f"  Max Missing Data: {config.pipeline.max_missing_percentage}%")
-    print(f"  Min Feature Variance: {config.pipeline.min_feature_variance}")
+    logger.info("\n🎯 QUALITY THRESHOLDS:")
+    logger.info("  Min Data Quality: %s%%", config.pipeline.min_data_quality_score)
+    logger.info("  Max Missing Data: %s%%", config.pipeline.max_missing_percentage)
+    logger.info("  Min Feature Variance: %s", config.pipeline.min_feature_variance)
 
-    print(f"\n🤖 MODEL SETTINGS:")
-    print(f"  Primary Model: {config.model.model_type}")
-    print(f"  Primary Metric: {config.model.primary_metric}")
-    print(f"  Test Size: {config.model.test_size}")
-    print(f"  CV Folds: {config.model.cv_folds}")
+    logger.info("\n🤖 MODEL SETTINGS:")
+    logger.info("  Primary Model: %s", config.model.model_type)
+    logger.info("  Primary Metric: %s", config.model.primary_metric)
+    logger.info("  Test Size: %s", config.model.test_size)
+    logger.info("  CV Folds: %s", config.model.cv_folds)
 
-    print(f"\nDATA PATHS:")
-    print(f"  Raw Data: {config.data_paths.raw_data_dir}")
-    print(f"  Processed: {config.data_paths.processed_dir}")
-    print(f"  Cleaned: {config.data_paths.cleaned_dir}")
-    print(f"  Features: {config.data_paths.features_dir}")
-    print(f"  Master Table: {config.data_paths.master_table}")
+    logger.info("\nDATA PATHS:")
+    logger.info("  Raw Data: %s", config.data_paths.raw_data_dir)
+    logger.info("  Processed: %s", config.data_paths.processed_dir)
+    logger.info("  Cleaned: %s", config.data_paths.cleaned_dir)
+    logger.info("  Features: %s", config.data_paths.features_dir)
+    logger.info("  Master Table: %s", config.data_paths.master_table)
 
-    print(f"\n💾 DATABASE CONNECTIONS:")
-    print(f"  Neo4j: {config.database.neo4j_uri}")
-    print(f"  PostgreSQL: {config.database.postgres_host}:{config.database.postgres_port}")
+    logger.info("\n💾 DATABASE CONNECTIONS:")
+    logger.info("  Neo4j: %s", config.database.neo4j_uri)
+    logger.info(
+        "  PostgreSQL: %s:%s",
+        config.database.postgres_host,
+        config.database.postgres_port,
+    )
 
-    print("\nConfiguration loaded successfully!")
+    logger.info("\nConfiguration loaded successfully!")
+
 
 if __name__ == "__main__":
     main()

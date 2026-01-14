@@ -15,20 +15,18 @@ PERFORMANCE FEATURES:
 - Comprehensive performance logging
 """
 
-from typing import List, Dict, Any, Optional, Tuple
-import pandas as pd
-import numpy as np
-from pathlib import Path
-from datetime import datetime
-import warnings
-import json
-import time
-import psutil
-import os
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import gc
+import time
+import warnings
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
-warnings.filterwarnings('ignore')
+import pandas as pd
+import psutil
+
+warnings.filterwarnings("ignore")
 
 
 class OptimizedBaseWorkstream:
@@ -43,7 +41,13 @@ class OptimizedBaseWorkstream:
     - System resource auto-detection
     """
 
-    def __init__(self, name: str, priority: int, description: str, config: Optional[Dict[str, Any]] = None):
+    def __init__(
+        self,
+        name: str,
+        priority: int,
+        description: str,
+        config: Optional[Dict[str, Any]] = None,
+    ):
         """
         Initialize optimized workstream with performance configuration.
 
@@ -68,99 +72,106 @@ class OptimizedBaseWorkstream:
 
         # Performance monitoring
         self.performance_metrics = {
-            'cpu_usage': [],
-            'memory_usage': [],
-            'execution_phases': [],
-            'chunking_used': False,
-            'parallel_jobs_used': 0
+            "cpu_usage": [],
+            "memory_usage": [],
+            "execution_phases": [],
+            "chunking_used": False,
+            "parallel_jobs_used": 0,
         }
 
     def _load_config(self) -> Dict[str, Any]:
         """Load configuration for optimized performance."""
         # If config is already a FMCGConfig object, don't reload
-        if hasattr(self.config, 'pipeline'):
+        if hasattr(self.config, "pipeline"):
             self._log("Using provided FMCGConfig object")
             return self.config
 
         try:
             # Try production config first
             import yaml
+
             config_paths = [
-                'configs/production_config.yaml',
-                'configs/pipeline_config.yaml',
-                'configs/development_config.yaml'
+                "configs/production_config.yaml",
+                "configs/pipeline_config.yaml",
+                "configs/development_config.yaml",
             ]
 
             for path in config_paths:
                 if Path(path).exists():
-                    with open(path, 'r') as f:
+                    with open(path, "r") as f:
                         config = yaml.safe_load(f)
                     self._log(f"Loaded production config from {path}")
                     return config
         except Exception as e:
-            self._log(f"Warning: Could not load config, using defaults: {e}", 'WARNING')
+            self._log(f"Warning: Could not load config, using defaults: {e}", "WARNING")
 
         # Default production config
         return {
-            'pipeline': {
-                'n_jobs': 12,  # Production 12-core config
-                'max_memory_gb': 20.0,  # Production 20GB RAM
-                'chunk_size': 1000000,
-                'environment': 'production'
+            "pipeline": {
+                "n_jobs": 12,  # Production 12-core config
+                "max_memory_gb": 20.0,  # Production 20GB RAM
+                "chunk_size": 1000000,
+                "environment": "production",
             },
-            'features': {
-                'max_features': 150,
-                'correlation_threshold': 0.05,
-                'variance_threshold': 0.01
+            "features": {
+                "max_features": 150,
+                "correlation_threshold": 0.05,
+                "variance_threshold": 0.01,
             },
-            'model': {
-                'random_state': 42
-            }
+            "model": {"random_state": 42},
         }
 
     def _init_performance_config(self) -> None:
         """Initialize performance configuration from loaded config."""
         # Handle both dict and FMCGConfig objects
-        if hasattr(self.config, 'pipeline'):
+        if hasattr(self.config, "pipeline"):
             # FMCGConfig object
             pipeline_config = self.config.pipeline
-            features_config = getattr(self.config, 'features', None)
-            model_config = getattr(self.config, 'model', None)
+            features_config = getattr(self.config, "features", None)
+            model_config = getattr(self.config, "model", None)
         else:
             # Dict config
-            pipeline_config = self.config.get('pipeline', {})
-            features_config = self.config.get('features', {})
-            model_config = self.config.get('model', {})
+            pipeline_config = self.config.get("pipeline", {})
+            features_config = self.config.get("features", {})
+            model_config = self.config.get("model", {})
 
         # Handle both FMCGConfig and dict objects
-        if hasattr(pipeline_config, 'n_jobs'):
+        if hasattr(pipeline_config, "n_jobs"):
             # FMCGConfig pipeline object
-            n_jobs = getattr(pipeline_config, 'n_jobs', 12)
-            max_memory_gb = getattr(pipeline_config, 'max_memory_gb', 20.0)
-            chunk_size = getattr(pipeline_config, 'chunk_size', 1000000)
-            environment = getattr(pipeline_config, 'environment', 'production')
-            random_state = getattr(model_config, 'random_state', 42) if model_config else 42
+            n_jobs = getattr(pipeline_config, "n_jobs", 12)
+            max_memory_gb = getattr(pipeline_config, "max_memory_gb", 20.0)
+            chunk_size = getattr(pipeline_config, "chunk_size", 1000000)
+            environment = getattr(pipeline_config, "environment", "production")
+            random_state = (
+                getattr(model_config, "random_state", 42) if model_config else 42
+            )
         else:
             # Dict pipeline config
-            n_jobs = pipeline_config.get('n_jobs', 12)
-            max_memory_gb = pipeline_config.get('max_memory_gb', 20.0)
-            chunk_size = pipeline_config.get('chunk_size', 1000000)
-            environment = pipeline_config.get('environment', 'production')
-            random_state = model_config.get('random_state', 42) if isinstance(model_config, dict) else 42
+            n_jobs = pipeline_config.get("n_jobs", 12)
+            max_memory_gb = pipeline_config.get("max_memory_gb", 20.0)
+            chunk_size = pipeline_config.get("chunk_size", 1000000)
+            environment = pipeline_config.get("environment", "production")
+            random_state = (
+                model_config.get("random_state", 42)
+                if isinstance(model_config, dict)
+                else 42
+            )
 
         self.performance_config = {
-            'n_jobs': n_jobs,  # Production 12 cores
-            'max_memory_gb': max_memory_gb,  # Production 20GB
-            'chunk_size': chunk_size,
-            'random_state': random_state,
-            'environment': environment,
-            'use_gpu': False,  # Will be updated by GPU detection
-            'memory_efficient_mode': max_memory_gb < 16.0
+            "n_jobs": n_jobs,  # Production 12 cores
+            "max_memory_gb": max_memory_gb,  # Production 20GB
+            "chunk_size": chunk_size,
+            "random_state": random_state,
+            "environment": environment,
+            "use_gpu": False,  # Will be updated by GPU detection
+            "memory_efficient_mode": max_memory_gb < 16.0,
         }
 
-        self._log(f" Performance config initialized: {self.performance_config['n_jobs']} cores, "
-                 f"{self.performance_config['max_memory_gb']:.1f}GB RAM, "
-                 f"{'GPU-enabled' if self.performance_config['use_gpu'] else 'CPU-only'}")
+        self._log(
+            f" Performance config initialized: {self.performance_config['n_jobs']} cores, "
+            f"{self.performance_config['max_memory_gb']:.1f}GB RAM, "
+            f"{'GPU-enabled' if self.performance_config['use_gpu'] else 'CPU-only'}"
+        )
 
     def _detect_system_resources(self) -> None:
         """Detect and optimize for available system resources."""
@@ -171,57 +182,79 @@ class OptimizedBaseWorkstream:
             total_memory_gb = psutil.virtual_memory().total / (1024**3)
 
             # Adjust n_jobs based on system capabilities and config
-            config_n_jobs = self.performance_config['n_jobs']
+            config_n_jobs = self.performance_config["n_jobs"]
             if config_n_jobs == -1:
                 # Use 80% of available CPUs for production workload
-                self.performance_config['n_jobs'] = max(1, int(physical_cpu_count * 0.8))
+                self.performance_config["n_jobs"] = max(
+                    1, int(physical_cpu_count * 0.8)
+                )
             else:
                 # Respect config but don't exceed physical cores
-                self.performance_config['n_jobs'] = min(config_n_jobs, physical_cpu_count)
+                self.performance_config["n_jobs"] = min(
+                    config_n_jobs, physical_cpu_count
+                )
 
             # Memory optimization
-            config_memory = self.performance_config['max_memory_gb']
-            self.performance_config['max_memory_gb'] = min(config_memory, total_memory_gb * 0.85)
+            config_memory = self.performance_config["max_memory_gb"]
+            self.performance_config["max_memory_gb"] = min(
+                config_memory, total_memory_gb * 0.85
+            )
 
             # Adaptive chunking based on memory
             if total_memory_gb < 16.0:
-                self.performance_config['chunk_size'] = 500000  # Smaller chunks for low memory
-                self.performance_config['memory_efficient_mode'] = True
+                self.performance_config["chunk_size"] = (
+                    500000  # Smaller chunks for low memory
+                )
+                self.performance_config["memory_efficient_mode"] = True
 
-            self._log(f" System Resources: {physical_cpu_count} physical CPUs, "
-                     f"{total_memory_gb:.1f}GB RAM total")
-            self._log(f"  Optimized config: {self.performance_config['n_jobs']} parallel jobs, "
-                     f"{self.performance_config['max_memory_gb']:.1f}GB RAM limit")
+            self._log(
+                f" System Resources: {physical_cpu_count} physical CPUs, "
+                f"{total_memory_gb:.1f}GB RAM total"
+            )
+            self._log(
+                f"  Optimized config: {self.performance_config['n_jobs']} parallel jobs, "
+                f"{self.performance_config['max_memory_gb']:.1f}GB RAM limit"
+            )
 
         except Exception as e:
-            self._log(f"Warning: Could not detect system resources: {e}", 'WARNING')
+            self._log(f"Warning: Could not detect system resources: {e}", "WARNING")
             # Fallback to conservative defaults
-            self.performance_config.update({
-                'n_jobs': min(4, self.performance_config['n_jobs']),
-                'max_memory_gb': 8.0,
-                'memory_efficient_mode': True
-            })
+            self.performance_config.update(
+                {
+                    "n_jobs": min(4, self.performance_config["n_jobs"]),
+                    "max_memory_gb": 8.0,
+                    "memory_efficient_mode": True,
+                }
+            )
 
     def _init_gpu_support(self) -> None:
         """Initialize GPU support for accelerated computing."""
         try:
             # Check for CUDA
             import subprocess
-            result = subprocess.run(['nvidia-smi'], capture_output=True, text=True, timeout=5)
+
+            result = subprocess.run(
+                ["nvidia-smi"], capture_output=True, text=True, timeout=5
+            )
             if result.returncode == 0:
-                self.performance_config['use_gpu'] = True
+                self.performance_config["use_gpu"] = True
                 self._log(" NVIDIA GPU detected - CUDA available")
                 return
-        except (subprocess.SubprocessError, FileNotFoundError, subprocess.TimeoutExpired):
+        except (
+            subprocess.SubprocessError,
+            FileNotFoundError,
+            subprocess.TimeoutExpired,
+        ):
             pass
 
         try:
             # Check for LightGBM GPU support
             import lightgbm as lgb
+
             # Test GPU initialization (lightweight)
-            test_model = lgb.LGBMRegressor(device='gpu', n_estimators=1, verbosity=-1)
+            test_model = lgb.LGBMRegressor(device="gpu", n_estimators=1, verbosity=-1)
             test_model.fit([[1, 2], [3, 4]], [1, 2])
-            self.performance_config['use_gpu'] = True
+            self.performance_config["use_gpu"] = True
             self._log(" LightGBM GPU support confirmed")
             return
         except Exception:
@@ -230,26 +263,33 @@ class OptimizedBaseWorkstream:
         try:
             # Check for Intel GPU (integrated graphics)
             import subprocess
-            result = subprocess.run(['dxdiag', '/t', 'dxdiag_output.txt'],
-                                  capture_output=True, text=True, timeout=10)
-            if 'Intel' in result.stdout and 'Graphics' in result.stdout:
-                self.performance_config['use_gpu'] = True
+
+            result = subprocess.run(
+                ["dxdiag", "/t", "dxdiag_output.txt"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            if "Intel" in result.stdout and "Graphics" in result.stdout:
+                self.performance_config["use_gpu"] = True
                 self._log(" Intel integrated GPU detected")
                 return
         except:
             pass
 
-        self.performance_config['use_gpu'] = False
+        self.performance_config["use_gpu"] = False
         self._log(" Using CPU-only processing (GPU not available or not supported)")
 
-    def _log(self, message: str, level: str = 'INFO') -> None:
+    def _log(self, message: str, level: str = "INFO") -> None:
         """Enhanced logging with performance metrics."""
-        timestamp = datetime.now().strftime('%H:%M:%S')
+        timestamp = datetime.now().strftime("%H:%M:%S")
 
         # Add performance info for key operations
-        if 'completed' in message.lower() or 'started' in message.lower():
+        if "completed" in message.lower() or "started" in message.lower():
             memory_info = self._get_memory_info()
-            message += f" [RAM: {memory_info['used_gb']:.1f}/{memory_info['total_gb']:.1f}GB]"
+            message += (
+                f" [RAM: {memory_info['used_gb']:.1f}/{memory_info['total_gb']:.1f}GB]"
+            )
 
         print(f"[{timestamp}] {self.name} [{level}] {message}")
 
@@ -258,35 +298,44 @@ class OptimizedBaseWorkstream:
         try:
             memory = psutil.virtual_memory()
             return {
-                'total_gb': memory.total / (1024**3),
-                'used_gb': memory.used / (1024**3),
-                'available_gb': memory.available / (1024**3),
-                'percent_used': memory.percent
+                "total_gb": memory.total / (1024**3),
+                "used_gb": memory.used / (1024**3),
+                "available_gb": memory.available / (1024**3),
+                "percent_used": memory.percent,
             }
         except Exception:
-            return {'total_gb': 0, 'used_gb': 0, 'available_gb': 0, 'percent_used': 0}
+            return {"total_gb": 0, "used_gb": 0, "available_gb": 0, "percent_used": 0}
 
-    def _should_use_chunking(self, df: pd.DataFrame, operation_memory_multiplier: float = 2.0) -> bool:
+    def _should_use_chunking(
+        self, df: pd.DataFrame, operation_memory_multiplier: float = 2.0
+    ) -> bool:
         """Determine if chunked processing should be used."""
-        if len(df) < self.performance_config['chunk_size'] // 2:
+        if len(df) < self.performance_config["chunk_size"] // 2:
             return False
 
         # Estimate memory usage for the operation
-        estimated_memory_mb = (df.shape[0] * df.shape[1] * 8 * operation_memory_multiplier) / (1024 * 1024)
-        max_memory_mb = self.performance_config['max_memory_gb'] * 1024 * 0.7  # 70% threshold
+        estimated_memory_mb = (
+            df.shape[0] * df.shape[1] * 8 * operation_memory_multiplier
+        ) / (1024 * 1024)
+        max_memory_mb = (
+            self.performance_config["max_memory_gb"] * 1024 * 0.7
+        )  # 70% threshold
 
         should_chunk = estimated_memory_mb > max_memory_mb
         if should_chunk:
-            self.performance_metrics['chunking_used'] = True
-            self._log(f" Chunking enabled: estimated {estimated_memory_mb:.1f}MB > {max_memory_mb:.1f}MB limit")
+            self.performance_metrics["chunking_used"] = True
+            self._log(
+                f" Chunking enabled: estimated {estimated_memory_mb:.1f}MB > {max_memory_mb:.1f}MB limit"
+            )
 
         return should_chunk
 
-    def _process_in_chunks(self, df: pd.DataFrame, process_func, chunk_size: Optional[int] = None,
-                          **kwargs) -> pd.DataFrame:
+    def _process_in_chunks(
+        self, df: pd.DataFrame, process_func, chunk_size: Optional[int] = None, **kwargs
+    ) -> pd.DataFrame:
         """Process dataframe in chunks for memory efficiency."""
         if chunk_size is None:
-            chunk_size = self.performance_config['chunk_size']
+            chunk_size = self.performance_config["chunk_size"]
 
         self._log(f" Processing in chunks of {chunk_size:,} rows")
         chunks = []
@@ -295,8 +344,10 @@ class OptimizedBaseWorkstream:
             end_idx = min(i + chunk_size, len(df))
             chunk_df = df.iloc[i:end_idx].copy()
 
-            self._log(f"Processing chunk {i//chunk_size + 1}/{(len(df) + chunk_size - 1)//chunk_size}: "
-                     f"rows {i:,}-{end_idx:,}")
+            self._log(
+                f"Processing chunk {i // chunk_size + 1}/{(len(df) + chunk_size - 1) // chunk_size}: "
+                f"rows {i:,}-{end_idx:,}"
+            )
 
             # Process chunk
             processed_chunk = process_func(chunk_df, **kwargs)
@@ -311,19 +362,24 @@ class OptimizedBaseWorkstream:
 
         return result_df
 
-    def _parallel_process(self, items: List[Any], process_func, max_workers: Optional[int] = None,
-                         desc: str = "Processing") -> List[Any]:
+    def _parallel_process(
+        self,
+        items: List[Any],
+        process_func,
+        max_workers: Optional[int] = None,
+        desc: str = "Processing",
+    ) -> List[Any]:
         """Execute function in parallel using thread pool."""
         if max_workers is None:
-            max_workers = self.performance_config['n_jobs']
+            max_workers = self.performance_config["n_jobs"]
 
-        self.performance_metrics['parallel_jobs_used'] = max_workers
+        self.performance_metrics["parallel_jobs_used"] = max_workers
 
         if max_workers <= 1 or len(items) <= 1:
             # Sequential processing
             results = []
             for i, item in enumerate(items):
-                self._log(f"{desc}: {i+1}/{len(items)}")
+                self._log(f"{desc}: {i + 1}/{len(items)}")
                 results.append(process_func(item))
             return results
 
@@ -332,15 +388,17 @@ class OptimizedBaseWorkstream:
 
         results = []
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            future_to_item = {executor.submit(process_func, item): item for item in items}
+            future_to_item = {
+                executor.submit(process_func, item): item for item in items
+            }
 
             for i, future in enumerate(as_completed(future_to_item)):
                 try:
                     result = future.result()
                     results.append(result)
-                    self._log(f"{desc}: {i+1}/{len(items)} completed")
+                    self._log(f"{desc}: {i + 1}/{len(items)} completed")
                 except Exception as exc:
-                    self._log(f" {desc} failed: {exc}", 'ERROR')
+                    self._log(f" {desc} failed: {exc}", "ERROR")
                     raise
 
         return results
@@ -351,16 +409,16 @@ class OptimizedBaseWorkstream:
         cpu_percent = psutil.cpu_percent(interval=0.1)
 
         phase_metric = {
-            'phase': phase_name,
-            'timestamp': datetime.now().isoformat(),
-            'memory_used_gb': memory_info['used_gb'],
-            'memory_percent': memory_info['percent_used'],
-            'cpu_percent': cpu_percent
+            "phase": phase_name,
+            "timestamp": datetime.now().isoformat(),
+            "memory_used_gb": memory_info["used_gb"],
+            "memory_percent": memory_info["percent_used"],
+            "cpu_percent": cpu_percent,
         }
 
-        self.performance_metrics['execution_phases'].append(phase_metric)
-        self.performance_metrics['memory_usage'].append(memory_info['used_gb'])
-        self.performance_metrics['cpu_usage'].append(cpu_percent)
+        self.performance_metrics["execution_phases"].append(phase_metric)
+        self.performance_metrics["memory_usage"].append(memory_info["used_gb"])
+        self.performance_metrics["cpu_usage"].append(cpu_percent)
 
     def execute_optimized(self, df: pd.DataFrame) -> pd.DataFrame:
         """
@@ -369,7 +427,7 @@ class OptimizedBaseWorkstream:
         This is the main entry point that should be implemented by subclasses.
         """
         self.start_time = datetime.now()
-        self._monitor_performance('start')
+        self._monitor_performance("start")
 
         self._log(f" Starting optimized {self.name} execution")
         self._log(f"Input: {df.shape[0]:,} rows × {df.shape[1]} columns")
@@ -379,17 +437,19 @@ class OptimizedBaseWorkstream:
             result_df = self._execute_core(df)
 
             self.execution_time = (datetime.now() - self.start_time).total_seconds()
-            self._monitor_performance('end')
+            self._monitor_performance("end")
 
             self._log(f" {self.name} completed successfully")
             self._log(f"⏱  Total execution time: {self.execution_time:.2f} seconds")
             self._log(f" Created {len(self.created_features)} features")
-            self._log(f" Output: {result_df.shape[0]:,} rows × {result_df.shape[1]} columns")
+            self._log(
+                f" Output: {result_df.shape[0]:,} rows × {result_df.shape[1]} columns"
+            )
 
             return result_df
 
         except Exception as e:
-            self._log(f" {self.name} failed: {e}", 'ERROR')
+            self._log(f" {self.name} failed: {e}", "ERROR")
             raise
 
     def _execute_core(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -413,16 +473,16 @@ class OptimizedBaseWorkstream:
         validation_time = time.time() - validation_start
 
         # Add performance info to validation result
-        validation_result['performance_metrics'] = {
-            'validation_time_seconds': validation_time,
-            'features_created': len(self.created_features),
-            'execution_time_seconds': self.execution_time,
-            'performance_config': self.performance_config,
-            'system_resources': self._get_memory_info()
+        validation_result["performance_metrics"] = {
+            "validation_time_seconds": validation_time,
+            "features_created": len(self.created_features),
+            "execution_time_seconds": self.execution_time,
+            "performance_config": self.performance_config,
+            "system_resources": self._get_memory_info(),
         }
 
-        status = validation_result.get('overall_status', 'unknown')
-        status_emoji = "" if status == 'pass' else "" if status == 'warning' else ""
+        status = validation_result.get("overall_status", "unknown")
+        status_emoji = "" if status == "pass" else "" if status == "warning" else ""
 
         self._log(f"{status_emoji} Validation completed: {status}")
 
@@ -435,17 +495,17 @@ class OptimizedBaseWorkstream:
     def get_performance_report(self) -> Dict[str, Any]:
         """Generate comprehensive performance report."""
         return {
-            'workstream_name': self.name,
-            'execution_time_seconds': self.execution_time,
-            'performance_config': self.performance_config,
-            'performance_metrics': self.performance_metrics,
-            'system_info': {
-                'cpu_count': psutil.cpu_count(logical=True),
-                'cpu_physical': psutil.cpu_count(logical=False),
-                'memory_total_gb': psutil.virtual_memory().total / (1024**3),
-                'memory_available_gb': psutil.virtual_memory().available / (1024**3)
+            "workstream_name": self.name,
+            "execution_time_seconds": self.execution_time,
+            "performance_config": self.performance_config,
+            "performance_metrics": self.performance_metrics,
+            "system_info": {
+                "cpu_count": psutil.cpu_count(logical=True),
+                "cpu_physical": psutil.cpu_count(logical=False),
+                "memory_total_gb": psutil.virtual_memory().total / (1024**3),
+                "memory_available_gb": psutil.virtual_memory().available / (1024**3),
             },
-            'features_created': len(self.created_features),
-            'created_features_list': self.created_features,
-            'timestamp': datetime.now().isoformat()
+            "features_created": len(self.created_features),
+            "created_features_list": self.created_features,
+            "timestamp": datetime.now().isoformat(),
         }

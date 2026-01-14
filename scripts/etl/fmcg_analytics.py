@@ -4,15 +4,17 @@ FMCG Sales Analytics using Neo4j Graph Database
 Run advanced analytics queries on the FMCG sales graph data.
 """
 
-from neo4j import GraphDatabase
-import sys
 import os
+import sys
+
+from neo4j import GraphDatabase
 
 # Import centralized configuration
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 from utils.config import get_neo4j_connection_params
 
 NEO4J_URI, NEO4J_AUTH = get_neo4j_connection_params()
+
 
 def run_fmcg_analytics():
     """Run comprehensive FMCG analytics queries."""
@@ -40,7 +42,9 @@ def run_fmcg_analytics():
 
             print("Top 10 Stores by Total Sales:")
             for record in result:
-                print(f"  {record['store']:12} | Sales: ${record['total_sales']:>12,.2f} | Units: {record['total_units']:>8,} | Transactions: {record['transactions']:>6,}")
+                print(
+                    f"  {record['store']:12} | Sales: ${record['total_sales']:>12,.2f} | Units: {record['total_units']:>8,} | Transactions: {record['transactions']:>6,}"
+                )
 
             # 2. Product Performance Analysis
             print("\n\n2. PRODUCT PERFORMANCE ANALYSIS")
@@ -59,7 +63,9 @@ def run_fmcg_analytics():
 
             print("Top 10 Products by Total Sales:")
             for record in result:
-                print(f"  {record['product']:12} | Sales: ${record['total_sales']:>12,.2f} | Units: {record['total_units']:>8,} | Transactions: {record['transactions']:>6,}")
+                print(
+                    f"  {record['product']:12} | Sales: ${record['total_sales']:>12,.2f} | Units: {record['total_units']:>8,} | Transactions: {record['transactions']:>6,}"
+                )
 
             # 3. Store-Product Relationship Analysis
             print("\n\n3. STORE-PRODUCT RELATIONSHIP ANALYSIS")
@@ -79,7 +85,9 @@ def run_fmcg_analytics():
 
             print("Top 10 Store-Product Combinations by Sales:")
             for record in result:
-                print(f"  {record['store']:12} + {record['product']:12} | Sales: ${record['relationship_sales']:>12,.2f} | Transactions: {record['transactions']:>4,}")
+                print(
+                    f"  {record['store']:12} + {record['product']:12} | Sales: ${record['relationship_sales']:>12,.2f} | Transactions: {record['transactions']:>4,}"
+                )
 
             # 4. Store Diversity Analysis
             print("\n\n4. STORE DIVERSITY ANALYSIS")
@@ -96,7 +104,9 @@ def run_fmcg_analytics():
 
             print("Store Product Diversity:")
             for record in result:
-                print(f"  {record['store']:12} | Products: {record['product_count']:>3} | Total Sales: ${record['total_sales']:>12,.2f} | Avg per Product: ${record['avg_product_sales']:>10,.2f}")
+                print(
+                    f"  {record['store']:12} | Products: {record['product_count']:>3} | Total Sales: ${record['total_sales']:>12,.2f} | Avg per Product: ${record['avg_product_sales']:>10,.2f}"
+                )
 
             # 5. Product Cross-Selling Analysis
             print("\n\n5. PRODUCT CROSS-SELLING ANALYSIS")
@@ -117,7 +127,9 @@ def run_fmcg_analytics():
 
             print("Products Frequently Sold Together:")
             for record in result:
-                print(f"  {record['product1']:12} + {record['product2']:12} | Stores: {record['stores_selling_both']:>2} | Combined Sales: ${record['combined_sales']:>10,.2f}")
+                print(
+                    f"  {record['product1']:12} + {record['product2']:12} | Stores: {record['stores_selling_both']:>2} | Combined Sales: ${record['combined_sales']:>10,.2f}"
+                )
 
             # 6. Sales Distribution Analysis
             print("\n\n6. SALES DISTRIBUTION ANALYSIS")
@@ -183,9 +195,13 @@ def run_fmcg_analytics():
 
             high_value_combinations = list(result)
             if high_value_combinations:
-                print(f"High-Value Combinations (Sales > $1M): {len(high_value_combinations)}")
+                print(
+                    f"High-Value Combinations (Sales > $1M): {len(high_value_combinations)}"
+                )
                 for record in high_value_combinations[:5]:  # Show top 5
-                    print(f"  {record['store']:12} + {record['product']:12} | Sales: ${record['sales']:>12,.2f} | Transactions: {record['transactions']:>4,}")
+                    print(
+                        f"  {record['store']:12} + {record['product']:12} | Sales: ${record['sales']:>12,.2f} | Transactions: {record['transactions']:>4,}"
+                    )
             else:
                 print("No high-value combinations found (> $1M)")
 
@@ -193,6 +209,7 @@ def run_fmcg_analytics():
         print(f"Analytics query failed: {e}")
     finally:
         driver.close()
+
 
 def export_graph_data():
     """Export graph data for external analysis."""
@@ -242,6 +259,7 @@ def export_graph_data():
         return None, None, None
     finally:
         driver.close()
+
 
 if __name__ == "__main__":
     # Run comprehensive analytics
