@@ -421,7 +421,7 @@ class InteractionWorkstream(BaseWorkstream):
                 selected_mask = selector.get_support()
                 selected_features = [
                     feat
-                    for feat, selected in zip(existing_features, selected_mask)
+                    for feat, selected in zip(existing_features, selected_mask, strict=False)
                     if selected
                 ]
                 self.created_features = (

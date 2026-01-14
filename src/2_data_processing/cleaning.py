@@ -152,7 +152,7 @@ class DataCleaner:
         print("   Cleaning column names...")
         old_cols = df.columns
         new_cols = [col.strip() for col in old_cols]
-        df = df.rename(dict(zip(old_cols, new_cols)))
+        df = df.rename(dict(zip(old_cols, new_cols, strict=False)))
         cleaning_log.append(
             f"[OK] Cleaned {len(new_cols)} column names (removed trailing spaces)"
         )

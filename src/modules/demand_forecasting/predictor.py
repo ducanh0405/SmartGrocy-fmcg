@@ -145,7 +145,9 @@ class QuantilePredictor:
             encoder = self._encoders[col]
             known_categories = set(encoder.classes_)
             df_encoded[col] = df[col].map(
-                lambda x: encoder.transform([x])[0] if x in known_categories else -1
+                lambda x, enc=encoder, cats=known_categories: enc.transform([x])[0]
+                if x in cats
+                else -1
             )
 
         # Convert to float32, excluding any remaining datetime columns

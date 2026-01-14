@@ -8,7 +8,6 @@ This script:
 """
 
 import re
-import sys
 from pathlib import Path
 
 
@@ -103,7 +102,7 @@ def process_file(file_path: Path) -> int:
         file_path.write_text(new_content, encoding="utf-8")
         print(f"  Replaced {count} print statements")
     else:
-        print(f"  No print statements found")
+        print("  No print statements found")
 
     return count
 

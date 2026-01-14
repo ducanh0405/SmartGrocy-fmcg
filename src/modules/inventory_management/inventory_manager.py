@@ -23,7 +23,9 @@ from typing import Any, Dict, List, Optional, Union
 import numpy as np
 import pandas as pd
 
-logger = logging.getLogger(__name__)
+from src.core.utils.logging_config import setup_logger
+
+logger = setup_logger(__name__)
 
 
 class RiskLevel(Enum):

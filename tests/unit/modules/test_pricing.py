@@ -4,9 +4,8 @@ Unit Tests for Pricing Optimizer Module
 Tests PricingOptimizer business logic and strategy determination.
 """
 
-import pytest
 import pandas as pd
-import numpy as np
+import pytest
 
 from src.modules.dynamic_pricing.pricing_optimizer import PricingOptimizer
 

@@ -4,10 +4,10 @@ Unit Tests for Feature Engineering (Temporal Features)
 CRITICAL: Tests for data leakage prevention in lag/rolling features.
 """
 
-import pytest
-import pandas as pd
-import numpy as np
 import importlib
+
+import pandas as pd
+import pytest
 
 # Import TemporalWorkstream using importlib due to numeric prefix in directory name
 try:
@@ -69,9 +69,10 @@ class TestTemporalFeatures:
         # Check that rolling mean doesn't correlate too highly with current value
         if "units_sold_rolling_mean_7d" in df.columns:
             # The rolling mean should NOT equal the current value
-            for idx in range(2, len(df)):  # Skip first rows
-                rolling_mean = df.iloc[idx]["units_sold_rolling_mean_7d"]
-                current = df.iloc[idx]["units_sold"]
+            for _ in range(2, len(df)):  # Skip first rows
+                pass
+                # rolling_mean = df.iloc[idx]["units_sold_rolling_mean_7d"]
+                # current = df.iloc[idx]["units_sold"]
                 # They should not be identical (unless coincidence)
                 # Main check: rolling mean should be based on shifted data
 

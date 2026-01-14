@@ -4,12 +4,10 @@ Unit Tests for Data Cleaning Module
 Tests DataCleaner business logic validation and data processing.
 """
 
-import pytest
-import polars as pl
-import pandas as pd
+
 import numpy as np
-from pathlib import Path
-from unittest.mock import patch, MagicMock
+import polars as pl
+import pytest
 
 # Note: DataCleaner uses Polars, may need adjustment based on actual implementation
 # from src.2_data_processing.cleaning import DataCleaner

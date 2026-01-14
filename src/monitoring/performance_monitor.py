@@ -106,7 +106,7 @@ class PerformanceMonitor:
             network = psutil.net_io_counters()
             bytes_sent = network.bytes_sent / (1024**2)  # MB
             bytes_recv = network.bytes_recv / (1024**2)  # MB
-        except:
+        except Exception:
             bytes_sent = bytes_recv = 0
 
         # GPU metrics (if available)
@@ -122,7 +122,7 @@ class PerformanceMonitor:
                         "gpu_memory_total": gpu.memoryTotal,
                         "gpu_temperature": gpu.temperature,
                     }
-            except:
+            except Exception:
                 pass
 
         return {
@@ -276,7 +276,7 @@ def main():
         # Simulate some work
         import numpy as np
 
-        for i in range(6):
+        for _ in range(6):
             # Generate some CPU load
             _ = np.random.random((1000, 1000)) @ np.random.random((1000, 1000))
             time.sleep(5)

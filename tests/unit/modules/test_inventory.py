@@ -4,12 +4,11 @@ Unit Tests for Inventory Management Module
 Tests EOQOptimizer and ABCAnalyzer business logic.
 """
 
-import pytest
-import pandas as pd
 import numpy as np
+import pandas as pd
+import pytest
 
-from src.modules.inventory_management.abc_eoq_analyzer import EOQOptimizer, ABCAnalyzer
-
+from src.modules.inventory_management.abc_eoq_analyzer import ABCAnalyzer, EOQOptimizer
 
 # =============================================================================
 # EOQ OPTIMIZER TESTS

@@ -248,8 +248,8 @@ def fast_load_dataframe(
         True if successful
     """
     try:
-        import io
         import csv
+        import io
 
         start_time = time.time()
         total_rows = len(df)

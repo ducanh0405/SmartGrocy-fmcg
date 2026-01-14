@@ -323,7 +323,7 @@ class RFMAnalyzer:
 
         def _churn_risk(row):
             r_score = row["r_score"]
-            f_score = row["f_score"]
+            # f_score is unused
             m_score = row["m_score"]
 
             # High value customers with low recency = high risk

@@ -7,7 +7,8 @@ financial business impact (Revenue, Cost Savings, ROI).
 """
 
 from dataclasses import dataclass
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
+
 
 @dataclass
 class BusinessImpactConfig:

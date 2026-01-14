@@ -347,7 +347,7 @@ class SelectionWorkstream(BaseWorkstream):
                         self._log(
                             f" Keeping expanding feature: {col} (corr={corr:.3f})"
                         )
-                except:
+                except Exception:
                     pass
 
             if leaky_features:
@@ -841,7 +841,7 @@ class SelectionWorkstream(BaseWorkstream):
         selector.fit(df_clean)
 
         variance_passed = [
-            col for col, var in zip(feature_columns, selector.variances_) if var > 0.001
+            col for col, var in zip(feature_columns, selector.variances_, strict=False) if var > 0.001
         ]
 
         # Quick correlation filter (simple Pearson, not Spearman)
@@ -850,7 +850,7 @@ class SelectionWorkstream(BaseWorkstream):
             try:
                 corr = abs(df_clean[col].corr(df["units_sold"]))
                 correlations[col] = corr
-            except:
+            except Exception:
                 correlations[col] = 0.0
 
         # Keep top 100 by correlation + all above 0.03
@@ -973,7 +973,7 @@ class SelectionWorkstream(BaseWorkstream):
 
         selected = [
             col
-            for col, var in zip(feature_columns, selector.variances_)
+            for col, var in zip(feature_columns, selector.variances_, strict=False)
             if var > self.selection_config["variance_threshold"]
         ]
 
@@ -1080,7 +1080,7 @@ class SelectionWorkstream(BaseWorkstream):
             threshold = self.selection_config["permutation_importance_threshold"]
             selected = [
                 col
-                for col, imp in zip(feature_columns, perm_importance.importances_mean)
+                for col, imp in zip(feature_columns, perm_importance.importances_mean, strict=False)
                 if imp > threshold
             ]
 

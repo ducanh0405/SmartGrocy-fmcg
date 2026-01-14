@@ -197,7 +197,7 @@ class MemoryOptimizer:
                     self.optimization_stats["optimizations_applied"].append(
                         f"datetime_{col}"
                     )
-            except:
+            except Exception:
                 pass  # Skip if conversion fails
 
         return df
@@ -358,7 +358,3 @@ if __name__ == "__main__":
     print("Test optimization results:")
     print(f"Memory saved: {stats['memory_saved_mb']:.2f} MB")
     print(f"Optimizations applied: {stats['optimizations_applied']}")
-
-
-if __name__ == "__main__":
-    main()

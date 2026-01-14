@@ -124,7 +124,7 @@ class _VNHolidayCalendar:
             if not isinstance(years, dict):
                 return None
 
-            for year_str, items in years.items():
+            for _, items in years.items():
                 if not isinstance(items, list):
                     continue
                 for item in items:

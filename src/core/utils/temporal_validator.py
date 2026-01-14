@@ -74,7 +74,7 @@ class TemporalValidator:
         ):
             # For each group, check if dates are consecutive
             gaps_found = 0
-            for group_keys, group_data in df.groupby(self.group_columns):
+            for _, group_data in df.groupby(self.group_columns):
                 if len(group_data) > 1:
                     dates = group_data["date"].sort_values()
                     date_diffs = dates.diff().dt.days
@@ -225,7 +225,7 @@ class TemporalValidator:
                                     "pattern": pattern,
                                 }
                             )
-                    except:
+                    except Exception:
                         continue
 
         if results["improperly_shifted_features"]:

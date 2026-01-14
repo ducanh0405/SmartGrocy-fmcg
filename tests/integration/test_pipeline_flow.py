@@ -4,10 +4,10 @@ Integration Tests for Pipeline Flow
 Tests end-to-end flow between modules: Forecast -> Inventory -> Pricing
 """
 
-import pytest
-import pandas as pd
+
 import numpy as np
-from datetime import datetime
+import pandas as pd
+import pytest
 
 
 @pytest.mark.integration
@@ -75,7 +75,10 @@ class TestPipelineFlow:
 
     def test_full_module_chain_data_consistency(self, mock_inventory_data, mock_forecast_data):
         """Test data consistency across the full module chain."""
-        from src.modules.inventory_management.abc_eoq_analyzer import EOQOptimizer, ABCAnalyzer
+        from src.modules.inventory_management.abc_eoq_analyzer import (
+            ABCAnalyzer,
+            EOQOptimizer,
+        )
         
         # Step 1: ABC Analysis
         abc_analyzer = ABCAnalyzer()
@@ -118,9 +121,23 @@ class TestPipelineFlow:
             # Acceptable to raise on invalid input
             pass
 
+    def _import_ws1(self):
+        import importlib.util
+        from pathlib import Path
+        
+        project_root = Path(__file__).resolve().parent.parent.parent
+        src_path = project_root / "src"
+        ws1_path = src_path / "3_feature_enrichment" / "WS1.py"
+        
+        spec = importlib.util.spec_from_file_location("WS1", ws1_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
     def test_temporal_features_to_forecast_flow(self, mock_timeseries_data):
         """Test temporal features are suitable for forecast input."""
-        from src.3_feature_enrichment.WS1 import TemporalWorkstream
+        ws1_module = self._import_ws1()
+        TemporalWorkstream = ws1_module.TemporalWorkstream
         
         ws = TemporalWorkstream()
         
@@ -144,9 +161,23 @@ class TestPipelineFlow:
 class TestDataPipelineIntegrity:
     """Test data integrity across pipeline stages."""
 
+    def _import_ws1(self):
+        import importlib.util
+        from pathlib import Path
+        
+        project_root = Path(__file__).resolve().parent.parent.parent
+        src_path = project_root / "src"
+        ws1_path = src_path / "3_feature_enrichment" / "WS1.py"
+        
+        spec = importlib.util.spec_from_file_location("WS1", ws1_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
     def test_no_data_loss_in_pipeline(self, mock_timeseries_data):
         """Test that pipeline doesn't lose rows unexpectedly."""
-        from src.3_feature_enrichment.WS1 import TemporalWorkstream
+        ws1_module = self._import_ws1()
+        TemporalWorkstream = ws1_module.TemporalWorkstream
         
         original_count = len(mock_timeseries_data)
         
@@ -157,7 +188,8 @@ class TestDataPipelineIntegrity:
 
     def test_sku_id_preserved(self, mock_timeseries_data):
         """Test that SKU IDs are preserved through pipeline."""
-        from src.3_feature_enrichment.WS1 import TemporalWorkstream
+        ws1_module = self._import_ws1()
+        TemporalWorkstream = ws1_module.TemporalWorkstream
         
         original_skus = set(mock_timeseries_data['sku_id'].unique())
         

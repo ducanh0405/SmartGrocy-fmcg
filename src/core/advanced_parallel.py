@@ -207,7 +207,7 @@ class AdvancedParallelProcessor:
 
             with executor_class(max_workers=optimal_workers) as executor:
                 # Submit all tasks
-                for i, (func, data) in enumerate(zip(functions, data_chunks)):
+                for i, (func, data) in enumerate(zip(functions, data_chunks, strict=False)):
                     future = executor.submit(
                         self._execute_task_with_retry, func, data, i
                     )

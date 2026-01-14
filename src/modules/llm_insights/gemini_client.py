@@ -113,3 +113,64 @@ class GeminiClient:
         
         *Note: This is a placeholder response. Configure GOOGLE_API_KEY for real insights.*
         """
+    def generate_daily_report(self, orders: dict, job_id: str) -> str:
+        """
+        Generate a daily executive summary based on pipeline results.
+        
+        Args:
+            orders: Dictionary containing order replenishment details.
+            job_id: Unique identifier for the daily job.
+            
+        Returns:
+            Generated report string.
+        """
+        # Calculate summary metrics from orders
+        total_items = sum(len(items) for items in orders.values()) if orders else 0
+        total_stores = len(orders)
+        
+        prompt = f"""
+        Generate a concise Daily Executive Summary for the SmartGrocy Supply Chain (Job ID: {job_id}).
+        
+        **Context**:
+        - Replenishment Orders Generated: {total_stores} stores
+        - Total SKUs Reordered: {total_items}
+        
+        **Instructions**:
+        1. Summarize the supply chain status.
+        2. Highlight any potential risks based on standard patterns (e.g., high volatility).
+        3. Provide 3 actionable recommendations for the operations team.
+        
+        Format as Markdown.
+        """
+        
+        return self.generate(prompt)
+
+def generate_daily_report(orders: dict, job_id: str) -> None:
+    """
+    Wrapper function to generate and log the daily report using a default client.
+    
+    Args:
+        orders: Inventory replenishment results.
+        job_id: Daily job identifier.
+    """
+    client = GeminiClient()
+    logger = logging.getLogger(__name__)
+    
+    try:
+        report = client.generate_daily_report(orders, job_id)
+        logger.info("\n" + "="*40 + "\nDAILY EXECUTIVE SUMMARY\n" + "="*40)
+        logger.info(report)
+        
+        # Save report to file
+        import pathlib
+        report_dir = pathlib.Path("reports/daily")
+        report_dir.mkdir(parents=True, exist_ok=True)
+        
+        report_path = report_dir / f"summary_{job_id}.md"
+        with open(report_path, "w", encoding="utf-8") as f:
+            f.write(report)
+            
+        logger.info(f"Report saved to {report_path}")
+        
+    except Exception as e:
+        logger.error(f"Failed to generate daily report: {e}")

@@ -4,8 +4,9 @@ Unit Tests for LLM Insights Module
 Tests GeminiClient with mocking (no real API calls).
 """
 
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock
 
 from src.modules.llm_insights.gemini_client import GeminiClient
 
@@ -30,7 +31,7 @@ class TestGeminiClient:
                 mock_genai.configure = MagicMock()
                 mock_genai.GenerativeModel = MagicMock()
 
-                client = GeminiClient(api_key="test_fake_key")
+                _ = GeminiClient(api_key="test_fake_key")
 
                 # Should have attempted to configure
                 mock_genai.configure.assert_called_once_with(api_key="test_fake_key")

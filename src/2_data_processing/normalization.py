@@ -245,7 +245,7 @@ class DataNormalizer:
         )
 
         # Add scaled columns to original dataframe
-        for orig_col, scaled_col in zip(numeric_cols, scaled_cols):
+        for orig_col, scaled_col in zip(numeric_cols, scaled_cols, strict=False):
             df_pd[scaled_col] = scaled_df[scaled_col]
 
         # Convert back to polars
