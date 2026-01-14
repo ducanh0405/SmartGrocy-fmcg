@@ -103,9 +103,7 @@ def run_feature_engineering(force_reprocess: bool = False, config: Any = None) -
                         logger.debug("Location: %s", check_path)
                         return True
                     except Exception as e:
-                        logger.warning(
-                            "Master table exists but has read issues: %s", e
-                        )
+                        logger.warning("Master table exists but has read issues: %s", e)
                         logger.debug("File: %s", check_path)
                         continue
 
@@ -256,7 +254,9 @@ def run_memory_optimization(config: Any = None) -> bool:
                 logger.error("Master table not found in any of these locations:")
                 for path in possible_paths:
                     logger.error("  - %s", path)
-                logger.error("Make sure feature engineering step completed successfully")
+                logger.error(
+                    "Make sure feature engineering step completed successfully"
+                )
                 return False
 
         logger.info("Loading master table from: %s", used_path)
@@ -283,9 +283,7 @@ def run_memory_optimization(config: Any = None) -> bool:
         if final_memory < 500:
             logger.info("Memory optimization target achieved (< 500 MB)!")
         else:
-            logger.warning(
-                "Memory still above target: %.1f MB > 500 MB", final_memory
-            )
+            logger.warning("Memory still above target: %.1f MB > 500 MB", final_memory)
 
         return True
 

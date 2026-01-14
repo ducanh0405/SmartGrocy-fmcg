@@ -140,7 +140,9 @@ def run_business_optimization(config: Optional[FMCGConfig] = None) -> bool:
         optimized_output_path = output_dir / "optimized_forecasts.parquet"
         optimized_df.to_parquet(optimized_output_path)
         logger.info(
-            "Saved %d optimized forecasts to %s", len(optimized_df), optimized_output_path
+            "Saved %d optimized forecasts to %s",
+            len(optimized_df),
+            optimized_output_path,
         )
 
         # Step 2: Inventory Management

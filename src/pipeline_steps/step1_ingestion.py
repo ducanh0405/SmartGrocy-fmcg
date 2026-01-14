@@ -117,7 +117,9 @@ def run_data_ingestion(force_reprocess: bool = False, config: Any = None) -> boo
         # Try CSV to Parquet conversion first (using ingest.py)
         if csv_path.exists():
             logger.info("Found CSV file: %s", csv_path)
-            logger.info("Converting CSV to Parquet using src/1_data_ingestion/ingest.py...")
+            logger.info(
+                "Converting CSV to Parquet using src/1_data_ingestion/ingest.py..."
+            )
             logger.info(
                 "Using chunk size: %s rows, memory limit: %.1f GB",
                 f"{chunk_size:,}",

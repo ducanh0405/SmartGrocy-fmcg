@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Union
 
 import psutil
 import yaml
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator, ValidationInfo
 
 # Optional imports
 try:
@@ -527,8 +527,9 @@ class FMCGConfig(BaseModel):
         description="Configuration description",
     )
 
-    @validator("pipeline")
-    def validate_pipeline_config(cls, v, values):
+    @field_validator("pipeline")
+    @classmethod
+    def validate_pipeline_config(cls, v, info: ValidationInfo):
         """Validate pipeline configuration consistency."""
         if v.force_reprocess and v.enable_caching:
             print(
@@ -536,8 +537,9 @@ class FMCGConfig(BaseModel):
             )
         return v
 
-    @validator("model")
-    def validate_model_config(cls, v, values):
+    @field_validator("model")
+    @classmethod
+    def validate_model_config(cls, v, info: ValidationInfo):
         """Validate model configuration."""
         if v.test_size <= 0 or v.test_size >= 1:
             raise ValueError("test_size must be between 0 and 1")
@@ -800,6 +802,7 @@ class FMCGConfig(BaseModel):
                 "can_use_parallel": self.adaptive_config.can_use_parallel,
                 "max_concurrent_jobs": self.adaptive_config.max_concurrent_jobs,
             },
+            "full_config": self.model_dump(),
             "current": {
                 "n_jobs": self.pipeline.n_jobs,
                 "chunk_size": self.pipeline.chunk_size,
@@ -811,7 +814,7 @@ class FMCGConfig(BaseModel):
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert config to dictionary."""
-        return self.dict()
+        return self.model_dump()
 
     def save_to_yaml(self, file_path: Union[str, Path]) -> None:
         """Save configuration to YAML file."""

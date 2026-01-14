@@ -1277,14 +1277,41 @@ class XGBoostQuantileTrainer:
         )
 
         # 4. Median metrics (R2, MAPE)
+        # 4. Median metrics (R2, MAPE)
         if "q_50" in predictions.columns:
             pred_median = predictions["q_50"].values
             metrics["median_r2"] = float(r2_score(actuals, pred_median))
+
+            # Bias (Mean Error): Average(Actual - Pred)
+            # Positive Bias = Under-forecasting, Negative Bias = Over-forecasting
+            bias = np.mean(actuals - pred_median)
+            metrics["median_bias"] = float(bias)
+            
+            # Bias Pct
+            mean_actual = np.mean(actuals)
+            if mean_actual != 0:
+                metrics["median_bias_pct"] = float((bias / mean_actual) * 100)
+            else:
+                metrics["median_bias_pct"] = 0.0
 
             # ROBUST MAPE calculation with minimum threshold
             # Exclude near-zero actuals that cause MAPE explosion
             min_actual_threshold = 1.0  # Minimum actual value to include in MAPE
             mask = actuals >= min_actual_threshold
+            
+            # Accuracy @ Thresholds
+            # % of predictions within X% of actual
+            # abs(Actual - Pred) / Actual <= Threshold
+            if np.any(mask):
+                abs_pct_error = np.abs((actuals[mask] - pred_median[mask]) / actuals[mask])
+                
+                # Accuracy @ 10%
+                acc_10 = np.mean(abs_pct_error <= 0.10) * 100
+                metrics["median_acc_10"] = float(acc_10)
+                
+                # Accuracy @ 20%
+                acc_20 = np.mean(abs_pct_error <= 0.20) * 100
+                metrics["median_acc_20"] = float(acc_20)
 
             if np.any(mask):
                 # Standard MAPE on filtered data
@@ -1313,9 +1340,14 @@ class XGBoostQuantileTrainer:
             else:
                 metrics["median_mape"] = 0.0
                 metrics["median_smape"] = 0.0
+                metrics["median_acc_10"] = 0.0
+                metrics["median_acc_20"] = 0.0
         else:
             metrics["median_r2"] = 0.0
             metrics["median_mape"] = 0.0
+            metrics["median_bias"] = 0.0
+            metrics["median_acc_10"] = 0.0
+            metrics["median_acc_20"] = 0.0
 
         return metrics
 

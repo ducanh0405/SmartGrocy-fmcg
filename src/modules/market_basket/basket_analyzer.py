@@ -103,7 +103,7 @@ class MarketBasketAnalyzer:
     ) -> List[set]:
         """Convert transaction data to basket format."""
         baskets = []
-        for txn_id, group in df.groupby(transaction_col):
+        for _, group in df.groupby(transaction_col):
             basket = set(group[item_col].tolist())
             if len(basket) > 1:  # Only multi-item baskets
                 baskets.append(basket)

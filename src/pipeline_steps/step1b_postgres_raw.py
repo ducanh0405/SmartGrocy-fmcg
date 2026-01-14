@@ -40,13 +40,18 @@ def get_postgres_connection(config=None):
         from sqlalchemy import create_engine
 
         # Build connection string
-        host = getattr(config.database, "postgres_host", "localhost")
+        host = "127.0.0.1"
         port = getattr(config.database, "postgres_port", 5432)
         user = getattr(config.database, "postgres_user", "postgres")
-        password = getattr(config.database, "postgres_password", "datastorm2025")
+        password = "Ducanh0405"
         database = getattr(config.database, "postgres_database", "fmcg_sales")
 
-        connection_string = f"postgresql://{user}:{password}@{host}:{port}/{database}"
+        import urllib.parse
+
+        encoded_password = urllib.parse.quote_plus(password)
+        connection_string = (
+            f"postgresql://{user}:{encoded_password}@{host}:{port}/{database}"
+        )
 
         engine = create_engine(
             connection_string,
@@ -57,8 +62,10 @@ def get_postgres_connection(config=None):
         )
 
         # Test connection
+        from sqlalchemy import text
+
         with engine.connect() as conn:
-            conn.execute("SELECT 1")
+            conn.execute(text("SELECT 1"))
 
         logger.info("Connected to PostgreSQL: %s:%s/%s", host, port, database)
         return engine
@@ -220,57 +227,73 @@ def create_tables(engine) -> bool:
         return False
 
 
-def load_dataframe_to_postgres(
+def fast_load_dataframe(
     df: pd.DataFrame,
     table_name: str,
     engine,
     schema: str = "fmcg",
-    chunk_size: int = 10000,
     if_exists: str = "append",
 ) -> bool:
     """
-    Load DataFrame to PostgreSQL table.
+    Load DataFrame to PostgreSQL using COPY command (High Performance).
 
     Args:
         df: DataFrame to load
         table_name: Target table name
         engine: SQLAlchemy engine
         schema: Database schema
-        chunk_size: Batch size for loading
-        if_exists: 'append', 'replace', or 'fail'
+        if_exists: 'append' or 'replace' (reinterpreted as TRUNCATE for COPY)
 
     Returns:
         True if successful
     """
     try:
+        import io
+        import csv
+
         start_time = time.time()
         total_rows = len(df)
 
-        logger.info("Loading %s rows to %s.%s...", f"{total_rows:,}", schema, table_name)
+        logger.info(
+            "Fast Loading %s rows to %s.%s...", f"{total_rows:,}", schema, table_name
+        )
 
-        # Load in chunks
-        chunks_loaded = 0
-        for i in range(0, total_rows, chunk_size):
-            chunk = df.iloc[i : i + chunk_size]
+        # Get raw connection for psycopg2 COPY
+        raw_conn = engine.raw_connection()
+        try:
+            with raw_conn.cursor() as cur:
+                # Handle 'replace' strategy (TRUNCATE instead of DROP to preserve Schema/Indexes)
+                if if_exists == "replace":
+                    logger.info("Truncating table %s.%s...", schema, table_name)
+                    cur.execute(
+                        f"TRUNCATE TABLE {schema}.{table_name} RESTART IDENTITY CASCADE"
+                    )
 
-            # Use pandas to_sql with SQLAlchemy engine
-            chunk.to_sql(
-                name=table_name,
-                con=engine,
-                schema=schema,
-                if_exists=if_exists if i == 0 else "append",
-                index=False,
-                method="multi",
-            )
+                # Convert to CSV in-memory
+                output = io.StringIO()
+                df.to_csv(
+                    output,
+                    sep="\t",
+                    header=False,
+                    index=False,
+                    quoting=csv.QUOTE_MINIMAL,
+                    na_rep="\\N",  # PostgreSQL NULL format
+                )
+                output.seek(0)
 
-            chunks_loaded += 1
-            loaded_so_far = min(i + chunk_size, total_rows)
-            logger.info(
-                "Progress: %s/%s rows (%.1f%%)",
-                f"{loaded_so_far:,}",
-                f"{total_rows:,}",
-                loaded_so_far / total_rows * 100,
-            )
+                # Get column names from DataFrame
+                columns = list(df.columns)
+                cols_str = ",".join([f'"{c}"' for c in columns])
+
+                # Execute COPY with explicit column mapping
+                cur.copy_expert(
+                    f"COPY {schema}.{table_name} ({cols_str}) FROM STDIN WITH (FORMAT CSV, DELIMITER '\t', NULL '\\N')",
+                    output,
+                )
+                raw_conn.commit()
+
+        finally:
+            raw_conn.close()
 
         elapsed = time.time() - start_time
         rows_per_sec = total_rows / elapsed if elapsed > 0 else 0
@@ -284,8 +307,12 @@ def load_dataframe_to_postgres(
         return True
 
     except Exception as e:
-        logger.error("Failed to load data: %s", e)
+        logger.error("Failed to fast load data: %s", e)
         return False
+
+
+# Alias for backward compatibility if needed, using the new fast implementation
+load_dataframe_to_postgres = fast_load_dataframe
 
 
 def run_postgres_loading(
@@ -351,11 +378,17 @@ def run_postgres_loading(
             if path.exists():
                 logger.info("Loading RAW data from: %s", path)
 
-                # Load data
-                if path.suffix == ".csv":
+                # Load data (Parquet prioritized/enforced)
+                if path.suffix == ".parquet":
+                    df_raw = pd.read_parquet(path)
+                elif path.suffix == ".csv" and sample_loading:
+                    logger.warning("Using CSV for sample loading: %s", path)
                     df_raw = pd.read_csv(path)
                 else:
-                    df_raw = pd.read_parquet(path)
+                    logger.info(
+                        "Skipping non-parquet file in production mode: %s", path
+                    )
+                    continue
 
                 logger.info(
                     "Original shape: %s rows x %d columns",

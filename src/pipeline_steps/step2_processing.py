@@ -82,15 +82,15 @@ def run_data_processing(force_reprocess: bool = False, config: Any = None) -> bo
 
         logger.info("Loading processed data from: %s", processed_path)
         df = pd.read_parquet(processed_path)
-        logger.info(
-            "Input data: %s rows x %d columns", f"{df.shape[0]:,}", df.shape[1]
-        )
+        logger.info("Input data: %s rows x %d columns", f"{df.shape[0]:,}", df.shape[1])
         logger.info(
             "Using %d parallel jobs, memory limit: %.1f GB", n_jobs, memory_limit_gb
         )
 
         # Run comprehensive data cleaning pipeline
-        logger.info("Running FMCGDataCleaner (src/2_data_processing/clean_pipeline.py)...")
+        logger.info(
+            "Running FMCGDataCleaner (src/2_data_processing/clean_pipeline.py)..."
+        )
 
         # Implement proper data cleaning logic
         initial_shape = df.shape
@@ -173,7 +173,9 @@ def run_data_processing(force_reprocess: bool = False, config: Any = None) -> bo
             Q1 = df_clean[target_col].quantile(0.25)
             Q3 = df_clean[target_col].quantile(0.75)
             IQR = Q3 - Q1
-            upper_bound = Q3 + 3 * IQR  # 3*IQR is more conservative than typical 1.5*IQR
+            upper_bound = (
+                Q3 + 3 * IQR
+            )  # 3*IQR is more conservative than typical 1.5*IQR
 
             extreme_outliers = (df_clean[target_col] > upper_bound).sum()
             if extreme_outliers > 0:

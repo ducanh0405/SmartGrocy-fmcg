@@ -10,31 +10,30 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from pydantic import BaseModel, BaseSettings, validator
+from pydantic import BaseModel, ValidationInfo, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class DataPaths(BaseModel):
-    """Data path configuration with validation."""
+    """Data directory configuration."""
 
-    raw_data_dir: Path = Path("data/0_raw")
-    processed_dir: Path = Path("data/1_parquet")
-    cleaned_dir: Path = Path("data/2_cleaned")
-    features_dir: Path = Path("data/3_features")
-    predictions_dir: Path = Path("data/4_predictions")
+    raw_data_dir: Path = Path("data/1_raw")
+    processed_dir: Path = Path("data/2_processed")
+    cleaned_dir: Path = Path("data/3_cleaned")
+    features_dir: Path = Path("data/4_features")
     business_dir: Path = Path("data/5_business")
-    splits_dir: Path = Path("data/splits")
-    analytics_dir: Path = Path("data/4_analytics")
+    models_dir: Path = Path("models")
 
-    # File names
-    csv_transactions: str = "data/Retail/transactions.csv"
-    raw_parquet_file: str = "data/fmcg_sales_3years_1M_rows.parquet"
-    transactions_file: str = "transactions.parquet"
-    cleaned_file: str = "fmcg_sales_3years_1M_cleaned.parquet"
-    master_table: str = "final_selected_features.parquet"
-    production_table: str = "final_selected_features.parquet"
-
-    @validator("raw_data_dir", "processed_dir", "cleaned_dir", "features_dir")
-    def validate_directories(cls, v):
+    @field_validator(
+        "raw_data_dir",
+        "processed_dir",
+        "cleaned_dir",
+        "features_dir",
+        "business_dir",
+        "models_dir",
+    )
+    @classmethod
+    def validate_directories(cls, v, info: ValidationInfo):
         """Ensure data directories exist or can be created."""
         if not v.exists():
             v.mkdir(parents=True, exist_ok=True)
@@ -98,13 +97,18 @@ class DatabaseConfig(BaseModel):
     postgres_username: Optional[str] = None
     postgres_password: Optional[str] = None
 
-    @validator("neo4j_uri", "postgres_host", pre=True, always=True)
-    def validate_credentials(cls, v, field):
+    @field_validator("neo4j_uri", "postgres_host", mode="before")
+    @classmethod
+    def validate_credentials(cls, v, info: ValidationInfo):
         """Validate that credentials are provided in production."""
-        if field.name.startswith("neo4j") and not v:
+        field_name = info.field_name
+        if not field_name:
+
+            return v
+        if field_name.startswith("neo4j") and not v:
             # Allow None for Neo4j in development
             return v
-        if field.name.startswith("postgres") and not v:
+        if field_name.startswith("postgres") and not v:
             # Allow None for Postgres if not used
             return v
         return v
@@ -147,21 +151,18 @@ class ProductionConfig(BaseSettings):
     database: DatabaseConfig = DatabaseConfig()
     monitoring: MonitoringConfig = MonitoringConfig()
 
-    class Config:
-        """Pydantic configuration."""
+    model_config = SettingsConfigDict(
+        env_file=".env.production", env_prefix="FMCG_", case_sensitive=False
+    )
 
-        env_file = ".env.production"
-        env_prefix = "FMCG_"
-        case_sensitive = False
-
-    def save_config(self, path: Path = None) -> None:
+    def save_config(self, path: Optional[Path] = None) -> None:
         """Save configuration to JSON file."""
         if path is None:
             path = Path("config/production_config.json")
 
         path.parent.mkdir(parents=True, exist_ok=True)
 
-        config_dict = self.dict()
+        config_dict = self.model_dump()
         # Convert Path objects to strings for JSON serialization
         for key, value in config_dict.items():
             if isinstance(value, dict):
@@ -175,7 +176,7 @@ class ProductionConfig(BaseSettings):
         print(f"✅ Production config saved to: {path}")
 
     @classmethod
-    def load_config(cls, path: Path = None) -> "ProductionConfig":
+    def load_config(cls, path: Optional[Path] = None) -> "ProductionConfig":
         """Load configuration from JSON file."""
         if path is None:
             path = Path("config/production_config.json")
@@ -197,7 +198,7 @@ class ProductionConfig(BaseSettings):
         Returns:
             Validation report
         """
-        report = {
+        report: Dict[str, Any] = {
             "ready_for_production": True,
             "issues": [],
             "warnings": [],
@@ -235,7 +236,7 @@ class ProductionConfig(BaseSettings):
             "version": self.version,
             "environment": self.pipeline.environment,
             "timestamp": datetime.now().isoformat(),
-            "config_hash": hash(str(self.dict())),  # Simple config fingerprint
+            "config_hash": hash(str(self.model_dump())),  # Simple config fingerprint
         }
 
 

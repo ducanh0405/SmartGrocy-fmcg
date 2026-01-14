@@ -224,7 +224,9 @@ def run_full_pipeline(
             return False
 
         # Step 2: Data Processing (src/2_data_processing/clean_pipeline.py)
-        logger.info("\nSTEP 2: DATA PROCESSING (src/2_data_processing/clean_pipeline.py)")
+        logger.info(
+            "\nSTEP 2: DATA PROCESSING (src/2_data_processing/clean_pipeline.py)"
+        )
         logger.info("-" * 70)
         gc.collect()  # Free memory before data processing
         success = run_data_processing(force_reprocess, config)
@@ -275,9 +277,7 @@ def run_full_pipeline(
                         " Neo4j loading failed (service not available) - continuing in development mode"
                     )
                     logger.info(" To enable Neo4j: docker-compose up neo4j -d")
-                    logger.info(
-                        " Development pipeline continues despite Neo4j failure"
-                    )
+                    logger.info(" Development pipeline continues despite Neo4j failure")
                 else:
                     logger.error(" Neo4j loading failed in production environment!")
                     return False
@@ -308,9 +308,7 @@ def run_full_pipeline(
         # The MAPE validation test uses a quick model, real training will produce better results
         if not skip_training:
             if sample_training:
-                logger.info(
-                    "\n STEP 6: MODEL TRAINING WITH SAMPLE DATA (src/5_model/)"
-                )
+                logger.info("\n STEP 6: MODEL TRAINING WITH SAMPLE DATA (src/5_model/)")
                 logger.info("   Note: Use full data training for competition targets")
             else:
                 logger.info("\n STEP 6: MODEL TRAINING WITH FULL DATA (src/5_model/)")
@@ -346,17 +344,13 @@ def run_full_pipeline(
 
         # Performance summary
         logger.info("\n PERFORMANCE SUMMARY:")
-        logger.info(
-            "   CPU Utilization: %.1f%%", perf_report["cpu_average_percent"]
-        )
+        logger.info("   CPU Utilization: %.1f%%", perf_report["cpu_average_percent"])
         logger.info(
             "   Memory Usage: %.1f%% (Peak: %.1fGB)",
             perf_report["memory_average_percent"],
             perf_report["memory_peak_gb"],
         )
-        logger.info(
-            "   Performance Score: %s/100", perf_report["performance_score"]
-        )
+        logger.info("   Performance Score: %s/100", perf_report["performance_score"])
 
         if skip_training:
             logger.info("📈 Data preparation complete - ready for modeling phase")
@@ -692,9 +686,7 @@ def show_info():
             if overall_score >= 90:
                 logger.info("Quality Target Achieved (>=90%)")
             else:
-                logger.warning(
-                    "Quality below target: %.1f%% < 90%%", overall_score
-                )
+                logger.warning("Quality below target: %.1f%% < 90%%", overall_score)
 
         except (KeyError, ValueError, TypeError) as e:
             logger.error("\nValidation failed: %s", e)
@@ -897,9 +889,13 @@ def main() -> None:
         logger.info("  --skip-training                 : Skip model training step")
         logger.info("  --sample-training               : Use sample data for training")
         logger.info("  --skip-neo4j                    : Skip Neo4j loading")
-        logger.info("  --input PATH                    : Input data path (inference mode)")
+        logger.info(
+            "  --input PATH                    : Input data path (inference mode)"
+        )
         logger.info("  --output PATH                   : Output path (inference mode)")
-        logger.info("  --model-path PATH               : Custom model path (inference mode)")
+        logger.info(
+            "  --model-path PATH               : Custom model path (inference mode)"
+        )
         logger.info("")
         logger.info("EXAMPLES:")
         logger.info(

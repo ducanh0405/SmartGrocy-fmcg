@@ -594,7 +594,7 @@ class InventoryManager:
                 )
 
                 # Create result row
-                result_row = dict(zip(groupby_cols, group_keys))
+                result_row = dict(zip(groupby_cols, group_keys, strict=False))
                 result_row.update(metrics.to_dict())
                 results.append(result_row)
 
@@ -603,7 +603,7 @@ class InventoryManager:
                     f"Failed to calculate metrics for group {group_keys}: {e}"
                 )
                 # Add error result
-                result_row = dict(zip(groupby_cols, group_keys))
+                result_row = dict(zip(groupby_cols, group_keys, strict=False))
                 result_row.update({"error": str(e), "risk_level": "ERROR"})
                 results.append(result_row)
 

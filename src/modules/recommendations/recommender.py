@@ -221,7 +221,7 @@ class ProductRecommender:
         # Find pairs with high similarity
         items = self.item_similarity_matrix.index.tolist()
 
-        for i, item1 in enumerate(items):
+        for item1 in items:
             similarities = self.item_similarity_matrix.loc[item1]
 
             # Get highly similar items
