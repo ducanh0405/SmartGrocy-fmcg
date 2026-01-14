@@ -104,7 +104,7 @@ class DataCleaner:
                     issues.append(
                         f"[WARNING] High cardinality column: '{col}' ({card}/{total_rows} = {card / total_rows:.1%})"
                     )
-            except:
+            except Exception:
                 pass
 
             # Check missing values
@@ -118,7 +118,7 @@ class DataCleaner:
                         issues.append(
                             f"[WARNING] High missing rate: '{col}' ({null_rate:.1%})"
                         )
-            except:
+            except Exception:
                 pass
 
         profile["issues"] = issues

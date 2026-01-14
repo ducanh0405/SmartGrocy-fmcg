@@ -187,7 +187,7 @@ class SupabaseExporter:
             """,
         }
 
-        for table_name, schema in schemas.items():
+        for table_name, _ in schemas.items():
             try:
                 # Execute via SQL (Supabase REST API doesn't support DDL directly)
                 # You'll need to run these in Supabase SQL Editor manually

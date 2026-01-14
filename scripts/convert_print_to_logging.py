@@ -73,7 +73,7 @@ def convert_print_to_logging(file_path: Path) -> tuple[int, str]:
     # Replace print statements
     # Pattern matches print(...) with various contents
     def replace_print(match):
-        full_match = match.group(0)
+        # full_match = match.group(0)
         inner = match.group(1)
 
         # Determine log level from content

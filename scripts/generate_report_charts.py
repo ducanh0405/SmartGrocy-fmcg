@@ -145,7 +145,7 @@ pipeline_stages = [
 
 colors = ["#3498db", "#2ecc71", "#f39c12", "#9b59b6", "#e74c3c", "#1abc9c", "#34495e"]
 
-for i, (stage, color) in enumerate(zip(pipeline_stages, colors)):
+for i, (stage, color) in enumerate(zip(pipeline_stages, colors, strict=False)):
     x = 0.05 + i * 0.135
     rect = plt.Rectangle(
         (x, 0.3), 0.12, 0.4, facecolor=color, edgecolor="#2c3e50", linewidth=2

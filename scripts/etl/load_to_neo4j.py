@@ -400,10 +400,10 @@ class FMCGNeo4jLoader:
             logger.info(
                 "   🔗 Creating BELONGS_TO relationships (Product->Category)..."
             )
-            belongs_to_count = self.neo4j.create_belongs_to_relationships()
+            _ = self.neo4j.create_belongs_to_relationships()
 
             logger.info("   🔗 Creating LOCATED_IN relationships (Store->City)...")
-            located_in_count = self.neo4j.create_located_in_relationships()
+            _ = self.neo4j.create_located_in_relationships()
 
             # Create product relationships
             logger.info(
@@ -491,7 +491,8 @@ class FMCGNeo4jLoader:
             logger.info(f"   Prepared {len(weekly_sales)} weekly sales records")
 
             # Load into Neo4j
-            loaded_count = self.neo4j.load_weekly_sales_data(
+            # Load into Neo4j
+            _ = self.neo4j.load_weekly_sales_data(
                 weekly_sales, batch_size=5000
             )
 

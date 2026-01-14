@@ -328,15 +328,15 @@ def run_model_training(config: Any = None, sample_training: bool = False) -> boo
             )
             analyzer = impact_mod.BusinessImpactAnalyzer()
             impact_metrics = analyzer.calculate_impact(eval_metrics)
-            
+
             # Merge metrics
             eval_metrics.update(impact_metrics)
-            
+
             logger.info("BUSINESS IMPACT ESTIMATION:")
             logger.info(f"  MAPE Improvement: {impact_metrics['mape_improvement_points']:.2f} pts")
             logger.info(f"  Est. Annual Benefit: ${impact_metrics['total_annual_benefit']:,.2f}")
             logger.info(f"  Est. ROI: {impact_metrics['roi_multiple']:.1f}x")
-            
+
         except Exception as e:
             logger.warning(f"Business impact analysis failed: {e}")
 
@@ -354,7 +354,7 @@ def run_model_training(config: Any = None, sample_training: bool = False) -> boo
         logger.info(
             f"Training completed. WMAPE: {eval_metrics.get('median_smape', 0):.2f}%"
         )
-        
+
         return True
 
     except Exception as e:

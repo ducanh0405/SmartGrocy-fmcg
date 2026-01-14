@@ -262,7 +262,7 @@ class XGBoostQuantileTrainer:
         self._target_transformed = True
         # Ensure non-negative values for log transform
         y_safe = np.maximum(y, 0)
-        y_transformed = np.log1p(y_safe)
+        y_transformed = np.log1p(y_safe)  # noqa: N806
         self.logger.info(
             f"Applied log1p transformation: range [{y.min():.2f}, {y.max():.2f}] -> [{y_transformed.min():.2f}, {y_transformed.max():.2f}]"
         )
@@ -583,7 +583,7 @@ class XGBoostQuantileTrainer:
         dtrain = xgb.DMatrix(
             X_train_encoded.values,
             label=y_train.values,
-            feature_names=list(X_train_encoded.columns),
+            feature_names=list(X_train_encoded.columns),  # noqa: N806
             nthread=self.config.n_jobs,
         )
 
@@ -1286,7 +1286,7 @@ class XGBoostQuantileTrainer:
             # Positive Bias = Under-forecasting, Negative Bias = Over-forecasting
             bias = np.mean(actuals - pred_median)
             metrics["median_bias"] = float(bias)
-            
+
             # Bias Pct
             mean_actual = np.mean(actuals)
             if mean_actual != 0:
@@ -1298,17 +1298,17 @@ class XGBoostQuantileTrainer:
             # Exclude near-zero actuals that cause MAPE explosion
             min_actual_threshold = 1.0  # Minimum actual value to include in MAPE
             mask = actuals >= min_actual_threshold
-            
+
             # Accuracy @ Thresholds
             # % of predictions within X% of actual
             # abs(Actual - Pred) / Actual <= Threshold
             if np.any(mask):
                 abs_pct_error = np.abs((actuals[mask] - pred_median[mask]) / actuals[mask])
-                
+
                 # Accuracy @ 10%
                 acc_10 = np.mean(abs_pct_error <= 0.10) * 100
                 metrics["median_acc_10"] = float(acc_10)
-                
+
                 # Accuracy @ 20%
                 acc_20 = np.mean(abs_pct_error <= 0.20) * 100
                 metrics["median_acc_20"] = float(acc_20)

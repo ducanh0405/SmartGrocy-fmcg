@@ -1,8 +1,9 @@
 
-import requests
-import os
 import logging
+import os
 from typing import Optional
+
+import requests
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,7 @@ def send_slack_alert(message: str, level: str = "INFO", webhook_url: Optional[st
         "CRITICAL": "#7a0019"   # Dark Red
     }
     color = colors.get(level.upper(), "#36a64f")
-    
+
     payload = {
         "text": f"[{level}] SmartGrocy Alert",
         "attachments": [
@@ -39,7 +40,7 @@ def send_slack_alert(message: str, level: str = "INFO", webhook_url: Optional[st
             }
         ]
     }
-    
+
     try:
         response = requests.post(url, json=payload, timeout=5)
         if response.status_code != 200:

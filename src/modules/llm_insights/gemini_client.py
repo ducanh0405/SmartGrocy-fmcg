@@ -127,7 +127,7 @@ class GeminiClient:
         # Calculate summary metrics from orders
         total_items = sum(len(items) for items in orders.values()) if orders else 0
         total_stores = len(orders)
-        
+
         prompt = f"""
         Generate a concise Daily Executive Summary for the SmartGrocy Supply Chain (Job ID: {job_id}).
         
@@ -142,7 +142,7 @@ class GeminiClient:
         
         Format as Markdown.
         """
-        
+
         return self.generate(prompt)
 
 def generate_daily_report(orders: dict, job_id: str) -> None:
@@ -155,22 +155,22 @@ def generate_daily_report(orders: dict, job_id: str) -> None:
     """
     client = GeminiClient()
     logger = logging.getLogger(__name__)
-    
+
     try:
         report = client.generate_daily_report(orders, job_id)
         logger.info("\n" + "="*40 + "\nDAILY EXECUTIVE SUMMARY\n" + "="*40)
         logger.info(report)
-        
+
         # Save report to file
         import pathlib
         report_dir = pathlib.Path("reports/daily")
         report_dir.mkdir(parents=True, exist_ok=True)
-        
+
         report_path = report_dir / f"summary_{job_id}.md"
         with open(report_path, "w", encoding="utf-8") as f:
             f.write(report)
-            
+
         logger.info(f"Report saved to {report_path}")
-        
+
     except Exception as e:
         logger.error(f"Failed to generate daily report: {e}")

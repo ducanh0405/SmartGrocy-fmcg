@@ -23,10 +23,10 @@ class BusinessImpactConfig:
 
 class BusinessImpactAnalyzer:
     """Analyzes financial impact of forecast improvements."""
-    
+
     def __init__(self, config: Optional[BusinessImpactConfig] = None):
         self.config = config or BusinessImpactConfig()
-    
+
     def calculate_impact(self, metrics: Dict[str, float]) -> Dict[str, Any]:
         """
         Calculate financial impact based on model metrics.
@@ -39,11 +39,11 @@ class BusinessImpactAnalyzer:
         """
         current_mape = metrics.get("median_mape", self.config.baseline_mape) / 100.0
         baseline_mape = self.config.baseline_mape
-        
+
         # 1. Forecast Accuracy Improvement
         mape_improvement = max(0, baseline_mape - current_mape)
         improvement_pct = (mape_improvement / baseline_mape) * 100 if baseline_mape > 0 else 0
-        
+
         # 2. Inventory Optimization Savings
         # Improved forecast reduces safety stock requirements
         # Heuristic: 1% MAPE reduction ~= 0.5% Safety Stock reduction
@@ -51,17 +51,17 @@ class BusinessImpactAnalyzer:
         avg_inventory_value = self.config.annual_revenue / self.config.inventory_turnover
         inventory_reduction = avg_inventory_value * safety_stock_reduction_factor
         holding_cost_savings = inventory_reduction * self.config.inventory_holding_cost
-        
+
         # 3. Lost Sales Reduction (Revenue Lift)
         # Improved forecast capture lost demand
         # Heuristic: 1% MAPE reduction ~= 0.2% Revenue lift (via less stockouts)
         revenue_lift_factor = mape_improvement * 0.2
         revenue_increase = self.config.annual_revenue * revenue_lift_factor
         profit_from_revenue = revenue_increase * self.config.gross_margin
-        
+
         # 4. Total Financial Benefit
         total_benefit = holding_cost_savings + profit_from_revenue
-        
+
         return {
             "baseline_mape_pct": baseline_mape * 100,
             "current_mape_pct": current_mape * 100,

@@ -6,14 +6,12 @@ for FMCG sales data stored in Neo4j graph database.
 """
 
 import os
-
-# Import centralized configuration
 import sys
 
-from neo4j import GraphDatabase
-
+# Import centralized configuration
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
-from utils.config import get_neo4j_connection_params
+from neo4j import GraphDatabase  # noqa: E402
+from utils.config import get_neo4j_connection_params  # noqa: E402
 
 
 def check_neo4j_schema() -> None:
@@ -156,9 +154,9 @@ def analyze_node_properties() -> None:
             record = result.single()
             if record and record["store_count"] > 0:
                 print(f"  Count: {record['store_count']}")
-                print(",.2f")
-                print(",.2f")
-                print(",.2f")
+                print(f"  Avg Sales: ${record['avg_sales']:,.2f}")
+                print(f"  Max Sales: ${record['max_sales']:,.2f}")
+                print(f"  Min Sales: ${record['min_sales']:,.2f}")
 
             # Get Product node properties
             print("\nProduct Nodes Properties:")
@@ -172,9 +170,9 @@ def analyze_node_properties() -> None:
             record = result.single()
             if record and record["product_count"] > 0:
                 print(f"  Count: {record['product_count']}")
-                print(",.2f")
-                print(",.2f")
-                print(",.2f")
+                print(f"  Avg Sales: ${record['avg_sales']:,.2f}")
+                print(f"  Max Sales: ${record['max_sales']:,.2f}")
+                print(f"  Min Sales: ${record['min_sales']:,.2f}")
 
     except Exception as e:
         print(f"Error analyzing node properties: {e}")
@@ -205,10 +203,10 @@ def analyze_sales_patterns() -> None:
             """)
             record = result.single()
             if record:
-                print(",.2f")
-                print(",.0f")
-                print(",.2f")
-                print(",.2f")
+                print(f"  Total Sales: ${record['total_sales']:,.2f}")
+                print(f"  Total Units: {record['total_units']:,.0f}")
+                print(f"  Avg Transaction: ${record['avg_transaction_value']:,.2f}")
+                print(f"  Avg Units/Trans: {record['avg_units_per_transaction']:.2f}")
 
             # Top stores by sales
             print("\nTop 10 Stores by Sales:")
@@ -220,7 +218,7 @@ def analyze_sales_patterns() -> None:
             LIMIT 10
             """)
             for record in result:
-                print("12,.2f")
+                print(f"  - {record['store']:<20} ${record['total_sales']:,.2f}")
 
             # Top products by sales
             print("\nTop 10 Products by Sales:")
@@ -232,7 +230,7 @@ def analyze_sales_patterns() -> None:
             LIMIT 10
             """)
             for record in result:
-                print("12,.2f")
+                print(f"  - {record['product']:<30} ${record['total_sales']:,.2f}")
 
     except Exception as e:
         print(f"Error analyzing sales patterns: {e}")

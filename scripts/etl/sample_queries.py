@@ -40,7 +40,7 @@ def run_sample_queries():
                 transactions = (
                     int(record["transactions"]) if record["transactions"] else 0
                 )
-                print("10.2f")
+                print(f"  - {product_name:<30} Sales: ${total_sales:,.2f}  Trans: {transactions}")
 
             # Query 2: Store performance
             result = session.run("""
@@ -63,7 +63,7 @@ def run_sample_queries():
                 transactions = (
                     int(record["transactions"]) if record["transactions"] else 0
                 )
-                print("10.2f")
+                print(f"  - {city_country:<30} Sales: ${total_sales:,.2f}  Trans: {transactions}")
 
             # Query 3: Category analysis
             result = session.run("""
@@ -81,7 +81,7 @@ def run_sample_queries():
                 total_sales = (
                     float(record["total_sales"]) if record["total_sales"] else 0.0
                 )
-                print("8.2f")
+                print(f"  - {category:<20} Sales: ${total_sales:,.2f}  Prods: {products}")
 
             # Query 4: Date range analysis
             result = session.run("""

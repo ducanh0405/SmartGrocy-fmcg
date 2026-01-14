@@ -16,15 +16,15 @@ def run_inventory(forecast_results: dict, job_id: str):
         Dict of replenishment orders.
     """
     logger.info(f"[{job_id}] Starting Inventory Optimization...")
-    
-    manager = InventoryManager()
+
+    # manager = InventoryManager()  # TODO: Integrate real manager
     orders = {}
-    
-    for sku, data in forecast_results.items():
+
+    for sku, _ in forecast_results.items():
         # Simulation:
         # metrics = manager.calculate_metrics(...)
         # if metrics.reorder_point > current_inventory...
-        
+
         # Mock decision
         orders["STORE_001"] = orders.get("STORE_001", [])
         orders["STORE_001"].append({
@@ -32,6 +32,6 @@ def run_inventory(forecast_results: dict, job_id: str):
             "quantity": 50, # Dummy EOQ
             "reason": "Forecast demand exceeds coverage"
         })
-        
+
     logger.info(f"[{job_id}] Inventory Optimization complete. Orders generated for {len(orders)} stores.")
     return orders

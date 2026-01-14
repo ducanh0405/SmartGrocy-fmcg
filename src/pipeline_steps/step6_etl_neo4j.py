@@ -125,6 +125,7 @@ def run_neo4j_loading(
                     config, f"ETL script failed: {result.stderr}", graceful=False
                 )
 
+
         except subprocess.TimeoutExpired:
             logger.error("Neo4j loading timed out after 1 hour")
             return _handle_neo4j_failure(config, "Neo4j loading timeout", graceful=True)

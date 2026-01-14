@@ -13,17 +13,15 @@ import warnings
 from datetime import datetime
 from pathlib import Path
 
+import lightgbm as lgb
 import numpy as np
 import pandas as pd
 import polars as pl
-
-warnings.filterwarnings("ignore")
-
-
-import lightgbm as lgb
 from sklearn.dummy import DummyRegressor
 from sklearn.metrics import mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
+
+warnings.filterwarnings("ignore")
 
 # Import with fallback for different execution contexts
 try:

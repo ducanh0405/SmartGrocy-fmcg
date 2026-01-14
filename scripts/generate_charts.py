@@ -345,9 +345,7 @@ class ChartGenerator:
                 # Extract metrics
                 lifts = [r["lift"] for r in rules]
                 confidences = [r["confidence"] * 100 for r in rules]
-                labels = [
-                    f"{r['antecedents']} → {r['consequents']}"[:30] for r in rules
-                ]
+                # labels unused for scatter plot
 
                 # Create scatter plot
                 plt.figure(figsize=(12, 8))

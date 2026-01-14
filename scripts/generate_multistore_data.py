@@ -299,7 +299,7 @@ def replicate_basket_analysis():
         data = json.load(f)
 
     # Generate store-specific summaries
-    for store_id in STORES:
+    for _ in STORES:
         # Vary basket metrics per store
         store_variation = random.uniform(0.8, 1.2)
 

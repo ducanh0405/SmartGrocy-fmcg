@@ -145,7 +145,7 @@ def _find_infinite_counts(df: pd.DataFrame) -> dict[str, int]:
         return {}
     is_inf = np.isinf(num_df.to_numpy(dtype=np.float64, copy=False))
     counts = is_inf.sum(axis=0)
-    return {col: int(cnt) for col, cnt in zip(num_df.columns, counts) if int(cnt) > 0}
+    return {col: int(cnt) for col, cnt in zip(num_df.columns, counts, strict=False) if int(cnt) > 0}
 
 
 def _null_pct(df: pd.DataFrame) -> dict[str, float]:
@@ -382,16 +382,16 @@ def _baseline_model_mape(
     train_df = df_sorted.iloc[:split_idx].copy()
     val_df = df_sorted.iloc[split_idx:].copy()
 
-    X_train = train_df.drop(columns=[target_col])
+    X_train = train_df.drop(columns=[target_col])  # noqa: N806
     y_train = train_df[target_col].astype(float)
-    X_val = val_df.drop(columns=[target_col])
+    X_val = val_df.drop(columns=[target_col])  # noqa: N806
     y_val = val_df[target_col].astype(float)
 
-    X_train = _encode_datetimes(X_train)
-    X_val = _encode_datetimes(X_val)
+    X_train = _encode_datetimes(X_train)  # noqa: N806
+    X_val = _encode_datetimes(X_val)  # noqa: N806
 
-    X_train_enc, encoders = _encode_categoricals(X_train)
-    X_val_enc = X_val.copy()
+    X_train_enc, encoders = _encode_categoricals(X_train)  # noqa: N806
+    X_val_enc = X_val.copy()  # noqa: N806
     for col, enc in encoders.items():
         series = X_val_enc[col].astype(str).fillna("MISSING")
         # handle unseen labels

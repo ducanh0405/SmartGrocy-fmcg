@@ -67,7 +67,7 @@ class Neo4jInsightsReport:
 
         # Cross-selling ROI
         if len(self.cross_sell) > 0:
-            avg_stores = self.cross_sell["stores_both"].mean()
+            _ = self.cross_sell["stores_both"].mean()
             total_pairs = len(self.cross_sell)
 
             # Conservative estimate: $500 additional revenue per cross-sell pair per month

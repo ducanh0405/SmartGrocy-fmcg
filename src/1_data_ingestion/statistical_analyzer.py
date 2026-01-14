@@ -31,7 +31,7 @@ import sys
 
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 try:
-    from utils.config import get_config
+    from utils.config import get_config  # noqa: E402
 except ImportError:
     # Fallback for config
     def get_config():
@@ -230,8 +230,8 @@ class BasicStatisticalAnalyzer(FMCGStatisticalAnalyzer):
                         )
 
             corr_pairs.sort(key=lambda x: abs(x[2]), reverse=True)
-            for var1, var2, corr_val in corr_pairs[:10]:
-                print("30")
+            for col1, col2, corr_val in corr_pairs[:10]:
+                print(f"  {col1} - {col2}: {corr_val:.4f}")
 
         if method in ["spearman", "both"]:
             print("\nSpearman Correlation (Monotonic Relationships):")
@@ -254,8 +254,8 @@ class BasicStatisticalAnalyzer(FMCGStatisticalAnalyzer):
                         )
 
             corr_pairs.sort(key=lambda x: abs(x[2]), reverse=True)
-            for var1, var2, corr_val in corr_pairs[:10]:
-                print("30")
+            for col1, col2, corr_val in corr_pairs[:10]:
+                print(f"  {col1} - {col2}: {corr_val:.4f}")
 
         return results
 
@@ -357,8 +357,8 @@ class HierarchicalAnalyzer(FMCGStatisticalAnalyzer):
                     }
 
                     print(f"  Records: {record_count:,}")
-                    print(",.2f")
-                    print(",.0f")
+                    print(f"  Total Sales: ${total_sales:,.2f}")
+                    print(f"  Total Units: {total_units:,.0f}")
 
                 else:
                     # Grouped analysis
@@ -397,9 +397,9 @@ class HierarchicalAnalyzer(FMCGStatisticalAnalyzer):
 
                     print(f"  Groups: {group_count:,}")
                     print(f"  Records: {total_records:,}")
-                    print(",.2f")
-                    print(",.0f")
-                    print(",.1f")
+                    print(f"  Total Sales: ${sales_sum:,.2f}")
+                    print(f"  Total Units: {units_sum:,.0f}")
+                    print(f"  Data Density: {results[level_name]['data_density']:.1f} records/group")
 
             except Exception as e:
                 print(f"  Error analyzing {level_name}: {e}")
@@ -649,7 +649,7 @@ class TimeSeriesAnalyzer(FMCGStatisticalAnalyzer):
                             "noise_ratio": np.std(decomposition.resid)
                             / np.std(ts_data["daily_sales"]),
                         }
-                    except:
+                    except Exception:
                         continue
 
             # Determine primary seasonality

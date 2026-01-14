@@ -30,19 +30,16 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 # Add project root to path
-project_root = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(project_root))
-
-import sys
-from pathlib import Path
-
-# Add project root to path for imports
-project_root = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(project_root))
+# Get absolute path to project root
+project_root = Path(__file__).resolve().parent.parent.parent
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
 
 # Import the consistency checker directly
 sys.path.insert(0, str(project_root / "src" / "3_data_validation"))
-from consistency_checker import run_consistency_check
+from consistency_checker import run_consistency_check  # noqa: E402
+
+logger = logging.getLogger(__name__)
 
 
 def setup_logging():
@@ -190,7 +187,7 @@ Status: {"❌ ISSUES DETECTED" if results.get("overall_status") == "failed" else
 
 def main():
     """Main function for daily consistency check"""
-    logger = setup_logging()
+    setup_logging()
     logger.info("Starting daily data consistency check")
 
     try:
@@ -241,7 +238,7 @@ def main():
         total_critical_issues = 0
         total_warning_issues = 0
 
-        for path, result in all_results.items():
+        for _, result in all_results.items():
             if result.get("overall_status") == "failed":
                 overall_status = "failed"
             total_issues += result.get("total_issues", 0)
@@ -278,7 +275,7 @@ def main():
             try:
                 with open(history_file, "r") as f:
                     history = json.load(f)
-            except:
+            except Exception:
                 history = []
 
         history.append(

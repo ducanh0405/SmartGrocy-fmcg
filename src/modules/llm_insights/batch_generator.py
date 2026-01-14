@@ -1,10 +1,10 @@
 
 import json
 import logging
-import os
-from typing import Dict, Any
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict
+
 from src.modules.llm_insights.gemini_client import GeminiClient
 
 logger = logging.getLogger(__name__)
@@ -19,9 +19,9 @@ def generate_daily_insights_batch(data_summary: Dict[str, Any], output_path: str
         output_path: Path to save the cached JSON
     """
     logger.info("🤖 Starting Batch AI Insight Generation...")
-    
+
     client = GeminiClient()
-    
+
     # 1. Anti-Hallucination Prompt Engineering
     # Explicitly prohibit inventing numbers and restrict advice scope.
     prompt = f"""
@@ -47,15 +47,15 @@ def generate_daily_insights_batch(data_summary: Dict[str, Any], output_path: str
     JSON with a single key "summary".
     Example: {{"summary": "Revenue is projected to be X. SKU Y is at high risk..."}}
     """
-    
+
     try:
         # 2. Call LLM
         # Note: client.generate returns a string. We need to parse it or just store the text.
         # Ideally, we ask for JSON mode if supported, or strict formatting.
         # Here we just get the text and wrap it.
-        
+
         response_text = client.generate(prompt)
-        
+
         # Try to parse JSON if the model followed instructions perfectly, 
         # otherwise wrap the text.
         try:
@@ -65,21 +65,21 @@ def generate_daily_insights_batch(data_summary: Dict[str, Any], output_path: str
         except json.JSONDecodeError:
             # Fallback if model returned plain text
             insight_json = {"summary": response_text}
-            
+
         # Add metadata
         insight_json["generated_at"] = datetime.now().isoformat()
         insight_json["job_id"] = data_summary.get("job_id", "unknown")
-        
+
         # 3. Cache to Disk
         output_file = Path(output_path)
         output_file.parent.mkdir(parents=True, exist_ok=True)
-        
+
         with open(output_file, 'w', encoding='utf-8') as f:
             json.dump(insight_json, f, indent=2)
-            
+
         logger.info(f"✅ Insights cached successfully to {output_path}")
         return insight_json
-        
+
     except Exception as e:
         logger.error(f"❌ Failed to generate batch insights: {e}")
         # Write error state to cache so dashboard knows something went wrong

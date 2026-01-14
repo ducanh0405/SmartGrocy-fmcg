@@ -1,12 +1,10 @@
-
 import logging
+from typing import Optional
+
 import pandas as pd
-from typing import List, Dict, Any, Optional
 from mlxtend.frequent_patterns import apriori, association_rules
-from src.core.database.neo4j_manager import Neo4jManager
 
-# Use standard logger configuration
-import logging
+from src.core.database.neo4j_manager import Neo4jManager
 
 logger = logging.getLogger(__name__)
 
@@ -18,11 +16,11 @@ class MarketBasketHybrid:
     1. Primary: Neo4j Graph Database (High performance for complex queries)
     2. Fallback: Python/Mlxtend (In-memory calculation if DB is down)
     """
-    
+
     def __init__(self, use_graph_db: bool = True):
         self.use_graph_db = use_graph_db
         self.graph_manager = None
-        
+
         if self.use_graph_db:
             try:
                 self.graph_manager = Neo4jManager()
@@ -60,7 +58,7 @@ class MarketBasketHybrid:
     def _calculate_with_python(self, df: pd.DataFrame, min_support: float) -> pd.DataFrame:
         """Fallback: Calculate association rules in memory using Apriori."""
         logger.info("🔄 Running Market Basket Analysis in Memory (Python Fallback)...")
-        
+
         if df.empty:
             logger.warning("Empty transaction data for python calculation.")
             return pd.DataFrame()
@@ -71,41 +69,41 @@ class MarketBasketHybrid:
             basket = (df.groupby(['transaction_id', 'sku_id'])['quantity']
                       .sum().unstack().reset_index().fillna(0)
                       .set_index('transaction_id'))
-            
+
             # Convert to boolean (presence/absence)
             basket_sets = basket.apply(lambda x: x > 0)
 
             # 2. Calculate frequent itemsets
             frequent_itemsets = apriori(basket_sets, min_support=min_support, use_colnames=True)
-            
+
             if frequent_itemsets.empty:
                 logger.info("No frequent itemsets found with current support threshold.")
                 return pd.DataFrame()
 
             # 3. Generate rules
             rules = association_rules(frequent_itemsets, metric="lift", min_threshold=1)
-            
+
             if rules.empty:
                 return pd.DataFrame()
 
             # Format output to match Neo4j/Frontend expectations
             # flatten sets to strings if necessary, though mlxtend usually gives frozensets
-            
+
             result = rules[['antecedents', 'consequents', 'lift', 'confidence', 'support']].copy()
-            
+
             # Helper to convert frozenset to string/id
             def get_item(s):
                 return list(s)[0] if len(s) > 0 else None
 
             result['source'] = result['antecedents'].apply(get_item)
             result['target'] = result['consequents'].apply(get_item)
-            
+
             # Select and rename
             final_df = result[['source', 'target', 'lift', 'confidence', 'support']]
-            
+
             logger.info(f"✅ Generated {len(final_df)} rules using Python backend.")
             return final_df.sort_values('lift', ascending=False)
-            
+
         except Exception as e:
             logger.error(f"❌ Python fallback calculation failed: {e}")
             return pd.DataFrame()
@@ -120,7 +118,7 @@ class MarketBasketHybrid:
         """
         # This is a simplified query assuming we use the COMPLEMENTS relationships 
         # created in step 6 which approximate market basket associations.
-        
+
         query = """
         MATCH (p1:Product)-[r:COMPLEMENTS]->(p2:Product)
         WHERE r.strength > 0
@@ -134,17 +132,17 @@ class MarketBasketHybrid:
         ORDER BY r.strength DESC
         LIMIT 1000
         """
-        
+
         try:
             results = self.graph_manager._execute_with_retry(query)
             df = pd.DataFrame(results)
-            
+
             if df.empty:
                 logger.warning("Neo4j returned no rules. Trying fallback.")
                 raise ValueError("No rules found in Neo4j")
-                
+
             return df
-            
+
         except Exception as e:
             raise e # Re-raise to trigger fallback
 

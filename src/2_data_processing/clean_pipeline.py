@@ -162,9 +162,7 @@ class FMCGDataCleaner:
             print(f" Error in Phase 2: {e}")
             return False
 
-        except Exception as e:
-            print(f" Error in Phase 2: {e}")
-            return False
+
 
     def apply_normalization_and_outliers(self) -> bool:
         """
@@ -353,7 +351,7 @@ class FMCGDataCleaner:
         if report["quality_assessment"]:
             qa = report["quality_assessment"]
             print(f"\n QUALITY ASSESSMENT: {qa.get('overall_rating', 'UNKNOWN')}")
-            print(".1%")
+            print(f" Improvement: {qa.get('improvement_over_baseline', 0):.1%}")
 
         if recommendations:
             print("\n RECOMMENDATIONS:")

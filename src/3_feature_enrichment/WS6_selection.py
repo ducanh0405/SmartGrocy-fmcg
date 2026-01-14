@@ -1,4 +1,4 @@
-"""
+"""  # noqa: N999
 WS6: Feature Selection & Scaling
 
 This module performs feature selection to reduce dimensionality and applies appropriate scaling

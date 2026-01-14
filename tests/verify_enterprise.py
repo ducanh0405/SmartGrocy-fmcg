@@ -1,18 +1,17 @@
-
-import sys
 import os
-import pandas as pd
-from datetime import datetime
+import sys
 
 # Add project root to path
 sys.path.append(os.getcwd())
+
+import pandas as pd
 
 print("=== STARTING VERIFICATION ===")
 
 try:
     # 1. Verify Orchestrator Import
     print("\n[1/3] Testing Orchestrator Import...")
-    from src.main_orchestrator import daily_job
+    from src.main_orchestrator import daily_job  # noqa: F401
     print("✅ Orchestrator module imported successfully.")
 
     # 2. Verify Hybrid Market Basket Analyzer

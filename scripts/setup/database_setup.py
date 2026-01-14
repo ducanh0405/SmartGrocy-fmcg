@@ -51,7 +51,7 @@ def start_docker_containers():
         )
 
         # Start containers
-        result = subprocess.run(
+        subprocess.run(
             ["docker-compose", "up", "-d"],
             cwd=project_dir,
             capture_output=True,

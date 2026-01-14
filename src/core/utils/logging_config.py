@@ -1,10 +1,10 @@
 
-import logging
 import json
-import sys
+import logging
 import os
+import sys
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 class JsonFormatter(logging.Formatter):
     """
@@ -19,11 +19,11 @@ class JsonFormatter(logging.Formatter):
             "line": record.lineno,
             "environment": os.getenv("ENV", "development")
         }
-        
+
         # Include extra attributes if they exist
         if hasattr(record, "sku_id"):
             log_obj["sku_id"] = record.sku_id # type: ignore
-        
+
         # Add any other extra fields from the record's dict
         # Filter out standard attributes to avoid clutter
         standard_attrs = set(logging.LogRecord("", 0, "", 0, "", (), None).__dict__.keys())
@@ -45,11 +45,11 @@ def setup_logger(name: str, level: str = "INFO") -> logging.Logger:
         Configured Logger
     """
     logger = logging.getLogger(name)
-    
+
     # Avoid adding handlers if they already exist
     if not logger.handlers:
         handler = logging.StreamHandler(sys.stdout)
-        
+
         # Use JSON formatter for production, standard for dev
         if os.getenv("ENV") == "production":
             handler.setFormatter(JsonFormatter())
@@ -58,10 +58,10 @@ def setup_logger(name: str, level: str = "INFO") -> logging.Logger:
             handler.setFormatter(logging.Formatter(
                 '[%(asctime)s] %(levelname)s [%(module)s:%(lineno)d] %(message)s'
             ))
-            
+
         logger.addHandler(handler)
         logger.setLevel(level)
-        
+
     return logger
 
 # Alias for backward compatibility if needed, or prefer setup_logger

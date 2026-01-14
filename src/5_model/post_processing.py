@@ -188,7 +188,7 @@ def apply_segment_bias_correction(
 
     return df_out, final_r2
 
-    return 1 - (ss_res / ss_tot) if ss_tot > 0 else 0.0
+
 
 
 def apply_integer_rounding(df: pd.DataFrame, cols: List[str] = None) -> pd.DataFrame:

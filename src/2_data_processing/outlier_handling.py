@@ -7,15 +7,13 @@ Author: Senior Data Quality Engineer
 """
 
 import warnings
+from typing import Dict, List, Union
 
 import numpy as np
 import polars as pl
+from scipy import stats
 
 warnings.filterwarnings("ignore")
-
-from typing import Dict, List, Union
-
-from scipy import stats
 
 
 class OutlierTreatmentEngine:

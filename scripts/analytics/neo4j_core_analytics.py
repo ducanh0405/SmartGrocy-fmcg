@@ -485,7 +485,6 @@ class FMCGCoreAnalytics:
             results = []
             for _, row in batch.iterrows():
                 try:
-                    country, city = row["country"], row["city"]
                     # Filter transfers by location
                     transfers = self.find_transfer_opportunities(min_value=min_gap)
                     location_transfers = transfers[transfers["location"] == city]
