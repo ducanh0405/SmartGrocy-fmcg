@@ -39,5 +39,5 @@ USER datastorm
 HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
     CMD python -c "import sys; sys.path.append('.'); from src.config import get_config; print('Health check passed')" || exit 1
 
-# Default command
-CMD ["python", "pipeline.py", "info"]
+# Default command - Enterprise Entry Point
+CMD ["python", "src/main_orchestrator.py"]

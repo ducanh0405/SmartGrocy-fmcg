@@ -53,3 +53,28 @@ test_*.py
 # OS files
 .DS_Store
 Thumbs.db
+
+# Large media files
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.mp4
+*.mp3
+*.mov
+
+# Lint artifacts
+lint_errors.txt
+final_lint_check.txt
+src_lint_errors.txt
+*.log
+
+# Build artifacts
+*.egg-info/
+dist/
+build/
+
+# Environment files (sensitive)
+.env
+.env.local

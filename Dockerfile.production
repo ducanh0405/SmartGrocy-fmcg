@@ -92,5 +92,5 @@ LABEL security.scan="required"
 # Entrypoint
 ENTRYPOINT ["/app/entrypoint.sh"]
 
-# Default command
-CMD ["python", "pipeline.py", "full", "--config", "production"]
+# Default command - Enterprise Entry Point
+CMD ["python", "src/main_orchestrator.py"]
