@@ -130,7 +130,8 @@ warn_return_any = true
 # === PYTEST CONFIGURATION ===
 [tool.pytest.ini_options]
 minversion = "6.0"
-addopts = "-v --cov=src --cov-report=term-missing --cov-fail-under=80"
+# Note: Coverage options removed - use `pytest --cov=src` when pytest-cov is installed
+addopts = "-v"
 testpaths = [
     "tests",
 ]
