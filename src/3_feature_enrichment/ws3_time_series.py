@@ -534,5 +534,6 @@ class WS3TimeSeriesFeatures(BaseWorkstream):
 # Backward-compatible aliases (legacy tests / external imports)
 # ---------------------------------------------------------------------------
 # Some tests import `ExogenousWorkstream` from `WS3.py`.
-ExogenousWorkstream = WS3_TimeSeriesFeatures
-WS3_Exogenous = WS3_TimeSeriesFeatures
+ExogenousWorkstream = WS3TimeSeriesFeatures
+WS3_Exogenous = WS3TimeSeriesFeatures
+WS3_TimeSeriesFeatures = WS3TimeSeriesFeatures  # Self-alias for backward compat

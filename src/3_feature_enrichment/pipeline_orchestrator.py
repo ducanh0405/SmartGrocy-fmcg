@@ -430,7 +430,7 @@ class FeatureEngineeringPipeline:
                                 result = future.result(timeout=60)  # Give 1 more minute
                                 results.append(result)
                                 completed_futures.add(future)
-                            except:
+                            except Exception:  # noqa: E722
                                 future.cancel()
                                 results.append(
                                     {

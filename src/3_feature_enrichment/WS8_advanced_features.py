@@ -37,7 +37,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 try:
-    from .core.base import BaseWorkstream, FeatureValidator
+    from .core.base import BaseWorkstream
 except ImportError:
     # Fallback for direct execution (e.g., loaded via importlib in pipeline_orchestrator.py)
     from core.base import BaseWorkstream

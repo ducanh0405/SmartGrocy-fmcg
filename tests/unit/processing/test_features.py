@@ -11,7 +11,7 @@ import pytest
 
 # Import TemporalWorkstream using importlib due to numeric prefix in directory name
 try:
-    ws1_module = importlib.import_module("src.3_feature_enrichment.WS1")
+    ws1_module = importlib.import_module("src.3_feature_enrichment.ws1_temporal")
     TemporalWorkstream = ws1_module.TemporalWorkstream
     TEMPORAL_AVAILABLE = True
 except (ImportError, ModuleNotFoundError):

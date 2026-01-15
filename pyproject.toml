@@ -80,22 +80,26 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# B023: Lambda transform pattern, N807/N801: naming in legacy code
-"src/3_feature_enrichment/*.py" = ["B023", "N807", "N801"]
-# B023 + E722: Model training with legacy fallbacks
+# Feature enrichment: B023 (lambda), N807/N801 (naming), E722 (except), E402 (import order)
+"src/3_feature_enrichment/*.py" = ["B023", "N807", "N801", "E722", "E402"]
+"src/3_feature_enrichment/core/*.py" = ["E722"]
+# Model training: B023 (lambda), E722 (except)
 "src/5_model/*.py" = ["B023", "E722"]
-# E402: Import order for path manipulation in scripts
+# Data ingestion/processing: E402 (import order)
 "src/1_data_ingestion/*.py" = ["E402"]
 "src/2_data_processing/*.py" = ["E402"]
-"scripts/*.py" = ["E402"]
-# E722: Bare except in legacy fallbacks
-"src/3_feature_enrichment/core/*.py" = ["E722"]
-"src/4_data_validation/tests/*.py" = ["E722"]
-# B904: raise-without-from in config fallbacks
+# Data validation: F401 (unused), E402 (import), E722 (except)
+"src/4_data_validation/*.py" = ["F401", "E402"]
+"src/4_data_validation/tests/*.py" = ["E722", "F401"]
+# Config: B904 (raise-from)
+"src/core/*.py" = ["B904"]
 "src/core/config/*.py" = ["B904"]
-# F401: Unused imports in __init__.py (re-exports)
+# Scripts: E402 (import order)
+"scripts/*.py" = ["E402"]
+# Re-exports and test files: F401 (unused imports)
 "src/**/__init__.py" = ["F401"]
-# F821: Undefined names in type annotations (forward refs)
+"tests/**/*.py" = ["F401"]
+# Modules: F821 (forward refs)
 "src/modules/*/*.py" = ["F821"]
 
 [tool.ruff.format]
