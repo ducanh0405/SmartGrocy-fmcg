@@ -2,7 +2,7 @@
 title: "SmartGrocy : The Cognitive Retail Operating System"
 subtitle: "Final Report"
 author: "Team Lunous"
-date: "january 1 , 2026"
+date: "January 15, 2026"
 format:
   pdf:
     toc: true
@@ -21,15 +21,23 @@ format:
 
 # Executive Summary
 
-SmartGrocy represents a comprehensive evolution from a traditional demand forecasting prototype to a fully integrated, cognitive retail operating system. While our initial development phase successfully established the theoretical viability of advanced forecasting models, the current system focuses aggressively on **feasibility, scalability, and holistic business impact**.
+SmartGrocy represents a comprehensive evolution from a traditional demand forecasting prototype to a fully integrated, cognitive retail operating system. Our strategic focus has shifted from **"Accurate Forecasting"** to the ultimate business objective: **"Profit Optimization and Risk Reduction"**.
 
-In the volatile "Quick Commerce" sector, accurate prediction alone is insufficient; retailers require a responsive, intelligent ecosystem that can **act** on predictions to preserve thin margins and ensure operational resilience. Our upgraded system integrates a high-fidelity **XGBoost Quantile Regression** model with a sophisticated **Conformalized Quantile Regression (CQR)** calibration layer. This dual-stage approach achieves a robust **Mean R² score of 0.8587** and, crucially, a verified **Coverage Rate of 90.9%**.
+In the volatile "Quick Commerce" sector, accurate prediction alone is insufficient; retailers require a responsive, intelligent ecosystem that can **act** on predictions to **maximize margins and minimize operational risks**. Our upgraded system integrates a high-fidelity **XGBoost Quantile Regression** model with a sophisticated **Conformalized Quantile Regression (CQR)** calibration layer. This dual-stage approach achieves a robust **Mean R² score of 0.8587** and, crucially, a verified **Coverage Rate of 90.9%**.
 
 ![XGBoost Forecast Performance Metrics (R² Score: 85.87%, Coverage: 90.9%)](docs/images/forecast_accuracy_metrics.png){fig-align="center" width=90%}
 
-This coverage metric indicates that our probabilistic confidence intervals successfully capture true demand over 90% of the time, far exceeding the industry standard of 85% required for automated inventory replenishment systems. This level of reliability allows retailers to trust the system with automated reordering, significantly reducing manual overhead.
+**Why Coverage Matters More Than Accuracy:**
+This coverage metric indicates that our probabilistic confidence intervals successfully capture true demand over 90% of the time. For inventory managers, this translates to **reduced stockout risk** (avoiding lost sales) and **reduced overstock risk** (avoiding spoilage and markdown losses). This level of reliability enables automated reordering with quantified confidence.
 
-Beyond core prediction, SmartGrocy introduces a revolutionary "7+3" modular architecture powered by **Neo4j Graph Database** technology. This architectural pivot from standard tabular data allows for complex relationship mapping (Market Basket Analysis) that traditional SQL databases cannot handle efficiently at scale. It is projected to generate **2.5 - 3.0 Million VND** in annual impact per store by simultaneously optimizing inventory costs (reducing holding costs and waste) and unlocking new revenue streams through personalized, graph-based recommendations.
+Beyond core prediction, SmartGrocy introduces a revolutionary "7+3" modular architecture powered by **Neo4j Graph Database** technology. This architectural pivot delivers measurable business impact:
+
+- **EOQ Optimization**: 73.7% reduction in ordering costs (~45M VND/year savings)
+- **Spoilage Reduction**: 40% decrease through demand-aligned inventory
+- **Revenue Uplift**: +12% Average Order Value via Market Basket bundling
+- **Stockout Prevention**: 8% → 2% stockout rate reduction
+
+Total projected annual impact: **2.5 - 3.0 Million VND per store**.
 
 # Introduction & Market Analysis
 
@@ -225,7 +233,7 @@ SmartGrocy is deployed as a fully operational decision support system built on *
 
 **Note on AI Integration:** The LLM Insights Agent is accessible throughout the application via the robot icon button, providing context-aware answers to natural language queries.
 
-> **Note on Dashboard Data:** For demonstration purposes, the deployed dashboard renders a curated **English-language sample dataset** to ensure a smooth, consistent visual experience during presentations. The underlying Python pipeline (`pipeline.py`) processes the full, raw Vietnamese transaction dataset (1.1M+ rows) to train the actual XGBoost models.
+> **Note on Dashboard Data:** For demonstration purposes, the deployed dashboard renders a curated **English-language sample dataset** to ensure a smooth, consistent visual experience during presentations. The underlying Python pipeline (`src/main_orchestrator.py`) processes the full, raw Vietnamese transaction dataset (1.1M+ rows) to train the actual XGBoost models.
 
 ## Store Selection & Overview
 Managers can view high-level revenue and health status across all store locations before diving into specifics.

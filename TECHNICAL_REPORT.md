@@ -32,12 +32,12 @@
 **Pipeline Stages**:
 1. **Data Ingestion**: CSV → Parquet conversion with chunked processing
 2. **Data Processing**: Cleaning, validation, outlier handling
-3. **Feature Engineering**: 7 workstreams (WS1-WS7) generating 80+ features
+3. **Feature Engineering**: 8 workstreams (WS1-WS8) generating 80+ features
 4. **Memory Optimization**: Reduce memory footprint to <500MB
 5. **ETL Processing**: Data transformation for Neo4j
 6. **Neo4j Loading**: Graph database population
 7. **Data Validation**: Quality checks and metrics
-8. **Business Optimization**: 11 analytical modules
+8. **Business Optimization**: 7 analytical modules
 9. **Model Training**: XGBoost quantile regression
 
 ### Modular Business Intelligence Architecture
@@ -50,8 +50,6 @@
 - **Advanced Analytics**: Channel, XYZ, Geographic, Weather
 - **Customer Intelligence**: Market Basket, Recommendations, Segmentation
 - **Output**: JSON reports, CSV analytics, Dashboard integration
-
-```
 
 ### Tech Stack
 
@@ -70,35 +68,89 @@
 
 ```
 datastorm/
-├── pipeline.py                  # Main training pipeline (2161 lines)
-├── run_modular_pipeline.py      # Business modules orchestrator
-│
 ├── src/
-│   ├── 1_data_ingestion/        # CSV → Parquet conversion
-│   ├── 2_data_processing/       # Data cleaning
-│   ├── 3_feature_enrichment/    # 8 workstreams (WS1-WS8)
-│   ├── 4_data_validation/       # Quality checks
-│   ├── 5_model/                 # XGBoost trainer + calibration
-│   ├── core/                    # Config, database, utilities
-│   └── modules/                 # 7 business modules
-│       ├── demand_forecasting/
-│       ├── inventory_management/
-│       ├── dynamic_pricing/
-│       ├── llm_insights/
-│       ├── market_basket/
-│       ├── recommendations/
-│       └── customer_segmentation/
+│   ├── main_orchestrator.py      # 🎯 SINGLE ENTRY POINT
+│   │
+│   ├── 1_data_ingestion/         # CSV → Parquet conversion
+│   ├── 2_data_processing/        # Data cleaning
+│   ├── 3_feature_enrichment/     # 8 workstreams (WS1-WS8)
+│   │   ├── ws1_temporal.py       # Temporal features (cyclical)
+│   │   ├── ws2_aggregated.py     # Store/category aggregations
+│   │   ├── ws3_time_series.py    # Lag, rolling, momentum
+│   │   ├── ws4_promotional.py    # Discount, price features
+│   │   ├── ws5_interaction.py    # Feature crosses
+│   │   ├── ws6_selection.py      # Feature selection & scaling
+│   │   ├── ws7_graph.py          # Graph-based features
+│   │   ├── ws8_advanced_features.py  # Advanced features
+│   │   └── pipeline_orchestrator.py
+│   │
+│   ├── 4_data_validation/        # Quality checks
+│   ├── 5_model/                  # XGBoost trainer + calibration
+│   ├── core/                     # Config, database, utilities
+│   ├── modules/                  # 7 business modules
+│   │   ├── demand_forecasting/
+│   │   ├── inventory_management/
+│   │   ├── dynamic_pricing/
+│   │   ├── llm_insights/
+│   │   ├── market_basket/
+│   │   ├── recommendations/
+│   │   └── customer_segmentation/
+│   ├── pipeline_steps/           # Modular pipeline steps
+│   └── monitoring/               # Performance monitoring
 │
-├── demos/                       # 6 demo scripts
-├── data/                        # Pipeline stages (0-5)
-├── models/                      # Trained models
-├── configs/                     # YAML configurations
-└── archive/                     # Deprecated files
+├── data/                         # Pipeline stages (0-5)
+├── models/                       # Trained models
+├── configs/                      # YAML configurations
+└── tests/                        # Pytest test suites
 ```
 
 ---
 
+## 🔬 Feature Engineering Workstreams
 
+### WS1: Temporal Features (`ws1_temporal.py`)
+- Cyclical encoding (sin/cos for day, week, month)
+- Binary flags: `is_weekend`, `is_holiday`, `is_month_end`
+- Payday proximity features
+
+### WS2: Aggregated Features (`ws2_aggregated.py`)
+- Store-level statistics
+- Category-level aggregations
+- SKU cross-store metrics
+
+### WS3: Time Series Features (`ws3_time_series.py`)
+- Lag features: 1d, 7d, 14d, 28d
+- Rolling statistics: mean, std, min, max
+- Momentum and trend indicators
+
+### WS4: Promotional Features (`ws4_promotional.py`)
+- Discount depth and frequency
+- Price change flags
+- Promotional lift estimation
+
+### WS5: Interaction Features (`ws5_interaction.py`)
+- Feature crosses (price × demand)
+- Ratio features (stock/sales)
+- Polynomial interactions
+
+### WS6: Feature Selection (`ws6_selection.py`)
+- Variance threshold filtering
+- Correlation-based selection
+- SHAP importance ranking
+- RobustScaler for numerical stability
+
+### WS7: Graph Features (`ws7_graph.py`)
+- Neo4j-derived features
+- Cross-sell affinity scores
+- Store similarity embeddings
+
+### WS8: Advanced Features (`ws8_advanced_features.py`)
+- Uncertainty-aware features
+- Volatility metrics for quantile regression
+
+---
+
+## 🤖 Model Architecture
 
 **Target Transformation**:
 ```python
@@ -147,132 +199,54 @@ upper_adjusted = q_high + q_alpha
 ## 📦 Business Intelligence Modules
 
 ### Module 1: Demand Forecasting
-
 **Location**: `src/modules/demand_forecasting/`
 
-**Classes**:
 - `DemandForecaster`: Single-day predictions
 - `MultiStepForecaster`: 1-30 day recursive predictions
 - `TemporalFeatureGenerator`: Auto-generate time features
 
-**Algorithm** (Multi-step):
-```python
-for day in range(1, horizon + 1):
-    # Generate features for T+day
-    features = generate_temporal_features(current_date + day)
-    
-    # Predict using trained model
-    prediction = model.predict(features)
-    
-    # Update lag features with prediction
-    update_lag_features(prediction)
-```
-
 ### Module 2: Inventory Management (ABC + EOQ)
-
 **Location**: `src/modules/inventory_management/`
 
-**ABC Analysis (Pareto Classification)**:
-```python
-# Cumulative revenue percentage
-cumsum = revenue.cumsum() / revenue.sum()
-
-# Classification
-Class A: cumsum <= 0.80  # Top 80% revenue
-Class B: cumsum <= 0.95  # Next 15%
-Class C: cumsum > 0.95   # Bottom 5%
-```
-
-**Results**:
+**ABC Analysis Results**:
 | Class | SKUs | Revenue % | Service Level |
 |-------|------|-----------|---------------|
 | A | 49 (48%) | 79.4% | 99% |
 | B | 29 (28%) | 15.6% | 95% |
 | C | 24 (24%) | 5.0% | 90% |
 
-**EOQ Formula**:
-```
-EOQ = √(2 × D × S / H)
-
-D = Annual demand (units)
-S = Ordering cost (50,000 VND/order)
-H = Holding cost (25% × unit_cost)
-```
-
-**Savings**: 45M VND/year (-73.7%)
+**EOQ Savings**: 45M VND/year (-73.7%)
 
 ### Module 3: Market Basket Analysis
-
 **Location**: `src/modules/market_basket/`
 
-**Algorithm**: Apriori
-
-**Metrics**:
-- **Support**: P(X ∩ Y) = frequency / total_baskets
-- **Confidence**: P(Y|X) = support(X,Y) / support(X)
-- **Lift**: confidence / P(Y)
-
-**Results**:
 - 176,924 frequent itemsets
 - 106,876 association rules
 - Top lift: 2.17x (+117% vs random)
 
 ### Module 4: Product Recommendations
-
 **Location**: `src/modules/recommendations/`
 
-**Algorithm**: Item-based Collaborative Filtering
-
-```python
-# Cosine similarity
-similarity(A, B) = dot(A, B) / (||A|| × ||B||)
-
-# Recommendation score
-score(item) = Σ(similarity × user_rating) / Σ(similarity)
-```
-
-**Results**:
+- Item-based Collaborative Filtering
 - 102 products with recommendations
-- Top similarity: 100% (perfect match pairs)
+- Cosine similarity-based scoring
 
 ### Module 5: Customer Segmentation (RFM)
-
 **Location**: `src/modules/customer_segmentation/`
 
-**RFM Scoring**:
-```python
-R_score = quantile(recency_days, 5)      # 1-5 (lower days = higher)
-F_score = quantile(frequency, 5)          # 1-5 (higher = better)
-M_score = quantile(monetary, 5)           # 1-5 (higher = better)
+- 11 customer segments (Champions → Lost)
+- RFM scoring with weighted combinations
 
-RFM_score = R × w_R + F × w_F + M × w_M
-```
-
-**Segments** (11 categories):
-| Segment | RFM Pattern | Count |
-|---------|-------------|-------|
-| Champions | R↑F↑M↑ | High value, active |
-| Loyal | R↑F↑ | Frequent buyers |
-| At Risk | R↓F↑M↑ | High value, slipping |
-| Lost | R↓F↓M↓ | Inactive |
-
-### Module 6: Actionable Insights
-
+### Module 6: LLM Insights
 **Location**: `src/modules/llm_insights/`
 
-**Framework**: SITUATION → IMPACT → ACTION → TIMELINE
-
-**Categories**:
-1. **Risk Alerts**: Stockout, overstock, spoilage
-2. **Opportunities**: Demand growth, cross-sell
-3. **Cost Optimization**: EOQ alignment
-4. **Strategic**: SKU rationalization
+- Google Gemini integration
+- SITUATION → IMPACT → ACTION framework
+- Batch caching for efficiency
 
 ### Module 7: Dynamic Pricing
-
 **Location**: `src/modules/dynamic_pricing/`
 
-**Strategies**:
 - Demand-based pricing
 - Competitor-aware adjustment
 - Markdown optimization
@@ -282,7 +256,6 @@ RFM_score = R × w_R + F × w_F + M × w_M
 ## 🔧 Configuration
 
 ### Environment Variables
-
 ```env
 # Database
 NEO4J_URI=bolt://localhost:7687
@@ -298,7 +271,6 @@ GOOGLE_API_KEY=your_gemini_key
 ```
 
 ### Production Config
-
 ```yaml
 model:
   competition_targets:
@@ -314,29 +286,15 @@ xgboost:
   n_estimators: 1000
 ```
 
+---
 
 ## 🚀 Deployment
 
 ### Running the Pipeline
 
 ```bash
-# Full training pipeline
-python pipeline.py
-
-# Modular business pipeline
-python run_modular_pipeline.py
-```
-
-### Running Demos
-
-```bash
-python demos/inventory_demo.py --mode abc    # ABC Analysis
-python demos/inventory_demo.py --mode eoq    # EOQ Optimization
-python demos/basket_demo.py                   # Market Basket
-python demos/recommendation_demo.py           # Recommendations
-python demos/segmentation_demo.py             # RFM Analysis
-python demos/forecast_demo.py                 # Multi-step forecast
-python demos/insights_demo.py                 # Actionable Insights
+# Enterprise Daily Pipeline (Single Entry Point)
+python src/main_orchestrator.py
 ```
 
 ### Docker Deployment
@@ -349,4 +307,4 @@ docker run -p 8000:8000 datastorm
 
 ---
 
-*DataStorm 2025 Competition | Updated: December 2024*
+*DataStorm 2025 Competition | Updated: January 2026*

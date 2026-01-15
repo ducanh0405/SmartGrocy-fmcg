@@ -7,15 +7,13 @@
 **DataStorm** is an enterprise-grade Business Intelligence platform for FMCG (Fast-Moving Consumer Goods) retail operations. It combines machine learning forecasting, inventory optimization, customer analytics, and AI-powered insights to drive data-driven decision making.
 
 ---
+
 ## DATA PIPELINE
 ![Main Data Pipeline](docs/images/main_data_pipeline.png)
 
-
-
-
-
 ## ✨ Key Features
 ![Modular Business Pipeline](docs/images/modular_architecture.png)
+
 ### 📊 Demand Forecasting
 - **XGBoost Quantile Regression** with 7 quantiles (Q02-Q98)
 - **Multi-step Forecasting**: Predict 1-30 days ahead
@@ -55,43 +53,25 @@
 
 ## 🚀 Quick Start
 
-
-# Install dependencies
+### 1. Install Dependencies
+```bash
 pip install -r requirements.txt
 ```
 
-### Run Full Pipeline
+### 2. Run Enterprise Pipeline
 
-> **Note on Dashboard Data:** For demonstration purposes, the `localhost:2820` dashboard renders a curated **English-language sample dataset** to ensure a smooth, consistent visual experience during presentations. The underlying Python pipeline (`pipeline.py`) processes the full, raw Vietnamese transaction dataset (1.1M+ rows) to train the actual XGBoost models.
+> **Single Entry Point**: The entire system is orchestrated via `src/main_orchestrator.py`.
 
 ```bash
-# Main training pipeline
-python pipeline.py
-
-# Modular business pipeline
-python run_modular_pipeline.py
+# Enterprise Daily Pipeline (Production)
+python src/main_orchestrator.py
 ```
 
-### 4. Run Demos
+> **Note on Dashboard Data:** For demonstration purposes, the `localhost:2820` dashboard renders a curated **English-language sample dataset** to ensure a smooth, consistent visual experience during presentations. The underlying Python pipeline processes the full, raw Vietnamese transaction dataset (1.1M+ rows) to train the actual XGBoost models.
 
+### 3. Run Tests
 ```bash
-# Demand forecasting (7-day ahead)
-python demos/forecast_demo.py
-
-# ABC + EOQ analysis
-python demos/inventory_demo.py
-
-# Market basket analysis
-python demos/basket_demo.py
-
-# Product recommendations
-python demos/recommendation_demo.py
-
-# Customer segmentation
-python demos/segmentation_demo.py
-
-# AI-powered insights
-python demos/insights_demo.py
+python -m pytest tests/
 ```
 
 ---
@@ -100,79 +80,94 @@ python demos/insights_demo.py
 
 ```
 datastorm/
-├── README.md                 # This file
-├── TECHNICAL_REPORT.md       # Technical documentation
-├── DEPLOYMENT_GUIDE.md       # Production deployment guide
-├── pipeline.py               # Main training pipeline
-├── run_modular_pipeline.py   # Modular business pipeline
-│
-├── demos/                    # Demo scripts
-│   ├── forecast_demo.py
-│   ├── inventory_demo.py
-│   ├── insights_demo.py
-│   ├── basket_demo.py
-│   ├── recommendation_demo.py
-│   └── segmentation_demo.py
+├── README.md                   # This file
+├── TECHNICAL_REPORT.md         # Technical documentation
+├── DEPLOYMENT_GUIDE.md         # Production deployment guide
 │
 ├── src/
-│   ├── core/                 # Core utilities
-│   │   ├── config/
-│   │   └── database/
-│   └── modules/              # Business modules
-│       ├── demand_forecasting/
-│       ├── inventory_management/
-│       ├── dynamic_pricing/
-│       ├── llm_insights/
-│       ├── market_basket/
-│       ├── recommendations/
-│       └── customer_segmentation/
+│   ├── main_orchestrator.py    # 🎯 SINGLE ENTRY POINT
+│   │
+│   ├── 1_data_ingestion/       # CSV → Parquet conversion
+│   ├── 2_data_processing/      # Data cleaning & validation
+│   ├── 3_feature_enrichment/   # 8 Workstreams (WS1-WS8)
+│   │   ├── ws1_temporal.py     # Temporal features
+│   │   ├── ws2_aggregated.py   # Aggregated features
+│   │   ├── ws3_time_series.py  # Time series features
+│   │   ├── ws4_promotional.py  # Promotional features
+│   │   ├── ws5_interaction.py  # Interaction features
+│   │   ├── ws6_selection.py    # Feature selection & scaling
+│   │   ├── ws7_graph.py        # Graph-based features
+│   │   ├── ws8_advanced_features.py  # Advanced features
+│   │   └── pipeline_orchestrator.py
+│   │
+│   ├── 4_data_validation/      # Quality checks & metrics
+│   ├── 5_model/                # XGBoost trainer + CQR calibration
+│   │
+│   ├── core/                   # Configuration & utilities
+│   │   ├── config/             # YAML configuration loaders
+│   │   ├── database/           # Neo4j connectors
+│   │   └── utils/              # Alerting, logging, memory
+│   │
+│   ├── modules/                # 7 Business Intelligence Modules
+│   │   ├── demand_forecasting/
+│   │   ├── inventory_management/
+│   │   ├── dynamic_pricing/
+│   │   ├── llm_insights/
+│   │   ├── market_basket/
+│   │   ├── recommendations/
+│   │   └── customer_segmentation/
+│   │
+│   ├── pipeline_steps/         # Modular pipeline steps
+│   └── monitoring/             # Performance monitoring
 │
 ├── data/
-│   ├── 1_parquet/            # Raw data
-│   ├── 2_cleaned/            # Cleaned data
-│   ├── 3_features/           # Engineered features
-│   ├── 4_evaluation/         # Model evaluation
-│   └── 5_business/           # Business outputs
+│   ├── 1_parquet/              # Raw data
+│   ├── 2_cleaned/              # Cleaned data
+│   ├── 3_features/             # Engineered features
+│   ├── 4_evaluation/           # Model evaluation
+│   └── 5_business/             # Business outputs
 │
-├── models/                   # Trained models
-├── scripts/                  # Utility scripts
-├── configs/                  # Configuration files
-└── archive/                  # Deprecated files
+├── models/                     # Trained models (.pkl)
+├── configs/                    # YAML configuration files
+├── scripts/                    # Utility scripts
+├── tests/                      # Pytest test suites
+│   ├── unit/                   # Unit tests
+│   ├── integration/            # Integration tests
+│   └── conftest.py             # Shared fixtures
+│
+├── dashboard/                  # React/Next.js frontend
+├── docs/                       # Documentation & images
+├── Dockerfile                  # Container definition
+└── docker-compose.yml          # Service orchestration
 ```
-
----
-
-## 🔮 Future Roadmap
-
-### Phase 2: Hyper-Automation & MLOps
-To further scale SmartGrocy 2.0, we plan to transition from script-based execution to full orchestration:
-
-*   **Workflow Orchestration with n8n:**
-    *   Migrate `pipeline.py` steps into visual **n8n workflows** for easier monitoring and error handling.
-    *   Automate data ingestion triggers (e.g., "New CSV Uploaded" -> "Trigger Re-training").
-*   **Event-Driven Architecture:**
-    *   Replace batch processing with **Apache Kafka** for real-time inventory updates.
-*   **Auto-Retraining Pipelines:**
-    *   Implement drift detection (EvidentlyAI) to automatically trigger model retraining when data distribution shifts.
 
 ---
 
 ## 📊 Performance Results
 
 ### Model Metrics
-|  Metric  |  Target  |   Achieved    | 
-|----------|----------|-------------- |
-| R² Score | ≥ 0.85   | **0.8587**    |
-| SMAPE    | < 35%    | **30.59%**    |
-| Coverage | ≥ 85%    | **90.9%**     |
+| Metric | Target | Achieved |
+|--------|--------|----------|
+| R² Score | ≥ 0.85 | **0.8587** |
+| SMAPE | < 35% | **30.59%** |
+| Coverage | ≥ 85% | **90.9%** |
+
+---
+
+## 🔮 Future Roadmap
+
+### Phase 2: Hyper-Automation & MLOps
+- **Workflow Orchestration with n8n**: Migrate pipeline steps to visual workflows
+- **Event-Driven Architecture**: Apache Kafka for real-time updates
+- **Auto-Retraining**: EvidentlyAI drift detection + automatic model refresh
+
 ---
 
 ## 📚 Documentation
 
 - [Technical Report](TECHNICAL_REPORT.md) - System architecture & algorithms
 - [Deployment Guide](DEPLOYMENT_GUIDE.md) - Production deployment
-- [Modular Quickstart](MODULAR_QUICKSTART.md) - Quick module usage
-- [Demo Guide](demos/README.md) - Running demo scripts
+- [Supabase Setup](docs/SUPABASE_SETUP.md) - Database configuration
 
 ---
 
@@ -183,11 +178,18 @@ To further scale SmartGrocy 2.0, we plan to transition from script-based executi
 python -m pytest tests/
 ```
 
-### Adding New Modules
-1. Create folder in `src/modules/your_module/`
-2. Implement core logic in `your_module.py`
-3. Add `__init__.py` with exports
-4. Create demo in `demos/your_module_demo.py`
+### Code Quality
+```bash
+python -m ruff check .
+python -m ruff format .
+```
+
+### Docker Deployment
+```bash
+docker-compose up -d
+docker build -t datastorm .
+docker run -p 8000:8000 datastorm
+```
 
 ---
 
@@ -199,7 +201,7 @@ MIT License - see [LICENSE](LICENSE) for details.
 
 ## 👥 Contributors
 
-- Lunous Team
+- **Team Lunous** - DataStorm 2025 Competition
 
 ---
 
@@ -209,3 +211,7 @@ MIT License - see [LICENSE](LICENSE) for details.
 - Neo4j for knowledge graph
 - Google Gemini for LLM insights
 - Pandas, NumPy, Scikit-learn for data processing
+
+---
+
+*DataStorm 2025 Competition | Updated: January 2026*
