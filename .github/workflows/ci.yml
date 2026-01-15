@@ -26,6 +26,8 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements.txt
         pip install ruff mypy pytest types-PyYAML types-requests
+        pip install psutil polars  # Missing deps for tests
+        pip install -e .  # Install package in editable mode for 'src' imports
 
     - name: Lint with Ruff
       run: |
