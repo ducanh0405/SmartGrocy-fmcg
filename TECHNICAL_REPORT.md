@@ -148,7 +148,39 @@ datastorm/
 - Uncertainty-aware features
 - Volatility metrics for quantile regression
 
----
+### Cold Start Handling (`core/utils/cold_start_imputer.py`)
+
+**Problem**: New SKUs/Stores lack sufficient history, causing NaN in lag/rolling features.
+
+**Solution**: ColdStartImputer with hierarchical priors
+
+| Level | Description | Example |
+|-------|-------------|---------|
+| `store_sku` | Most specific: store + SKU | Store A, SKU 001 |
+| `store_category` | Store + category | Store A, Beverages |
+| `category` | Category only | Beverages |
+| `brand` | Brand only | Coca-Cola |
+| `global` | Global fallback | All products |
+
+**Usage**:
+```python
+from src.core.utils.cold_start_imputer import ColdStartImputer
+
+# Training (leakage-safe)
+imputer = ColdStartImputer()
+imputer.fit(X_train)  # Fit on train-only
+X_train_clean = imputer.transform(X_train)
+imputer.save_priors("models/cold_start_priors.json")
+
+# Inference
+imputer.load_priors("models/cold_start_priors.json")
+X_test_clean = imputer.transform(X_test)
+```
+
+**Diagnostic Features Added**:
+- `history_len_days`: Number of days of history
+- `is_cold_start_sku`: Flag for SKUs with < 30 days history
+- `days_since_first_sale`: Days since first transaction
 
 ## 🤖 Model Architecture
 

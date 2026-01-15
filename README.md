@@ -24,6 +24,12 @@
 - **EOQ Optimization**: 73.7% cost reduction potential
 - **Safety Stock & Reorder Points**: Service-level based
 
+### 🧊 Cold Start Handling
+- **ColdStartImputer**: Hierarchical priors for new SKU/Store
+- **5-Level Cascade**: store_sku → store_category → category → brand → global
+- **Diagnostic Features**: `is_cold_start_sku`, `history_len_days`
+- **Leakage-Safe**: Fit on train-only, load priors for inference
+
 ### 💰 Dynamic Pricing
 - Demand-elasticity pricing
 - Competitor-aware strategies
@@ -106,7 +112,7 @@ datastorm/
 │   ├── core/                   # Configuration & utilities
 │   │   ├── config/             # YAML configuration loaders
 │   │   ├── database/           # Neo4j connectors
-│   │   └── utils/              # Alerting, logging, memory
+│   │   └── utils/              # Alerting, logging, memory, cold_start_imputer
 │   │
 │   ├── modules/                # 7 Business Intelligence Modules
 │   │   ├── demand_forecasting/
