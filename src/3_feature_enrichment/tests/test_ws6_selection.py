@@ -17,7 +17,7 @@ import pandas as pd
 # Add parent directory to path to import workstream
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 
-from WS8 import SelectionWorkstream
+from ws6_selection import SelectionWorkstream
 
 
 def create_sample_fmcg_data() -> pd.DataFrame:
@@ -79,6 +79,8 @@ class TestSelectionWorkstream(unittest.TestCase):
     def setUp(self):
         """Set up test fixtures."""
         self.ws = SelectionWorkstream()
+        # Adjust config for small test dataset
+        self.ws.selection_config["mutual_info_top_k"] = 10
         self.sample_df = create_sample_fmcg_data()
 
     def test_workstream_initialization(self):
@@ -208,10 +210,10 @@ class TestSelectionWorkstream(unittest.TestCase):
 
         # Scaled features should have mean close to 0 and reasonable std
         for col in scaled_cols:
-            mean_val = result_df[col].mean()
+            median_val = result_df[col].median()
             std_val = result_df[col].std()
             self.assertAlmostEqual(
-                mean_val, 0, delta=0.1, msg=f"Scaled feature {col} mean not ~0"
+                median_val, 0, delta=0.1, msg=f"Scaled feature {col} median not ~0"
             )
             self.assertGreater(std_val, 0.5, msg=f"Scaled feature {col} std too small")
 

@@ -473,7 +473,7 @@ class TemporalWorkstream(BaseWorkstream):
                         f"WARNING: POTENTIAL LEAKAGE: {feature} correlates {corr:.3f} with target"
                     )
                     leakage_detected = True
-            except:
+            except Exception:
                 continue
 
         if leakage_detected:

@@ -64,9 +64,8 @@ except ImportError:
     logger.warning("ProductionConfig not available, using development config")
 
 # Import performance monitor for optimized execution
-from src.monitoring.performance_monitor import PerformanceMonitor
-
 # Import modular pipeline steps and orchestrators (in execution order)
+from src.monitoring.performance_monitor import PerformanceMonitor
 from src.pipeline_steps import (
     InferencePipeline,
     # Orchestrators

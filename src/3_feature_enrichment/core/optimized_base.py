@@ -127,12 +127,12 @@ class OptimizedBaseWorkstream:
         if hasattr(self.config, "pipeline"):
             # FMCGConfig object
             pipeline_config = self.config.pipeline
-            features_config = getattr(self.config, "features", None)
+            # features_config not used but available if needed: getattr(self.config, "features", None)
             model_config = getattr(self.config, "model", None)
         else:
             # Dict config
+            # features_config = self.config.get("features", {})
             pipeline_config = self.config.get("pipeline", {})
-            features_config = self.config.get("features", {})
             model_config = self.config.get("model", {})
 
         # Handle both FMCGConfig and dict objects

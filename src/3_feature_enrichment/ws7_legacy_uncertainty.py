@@ -271,7 +271,7 @@ class UncertaintyFeaturesWorkstream(BaseWorkstream):
                 return losses.mean() if len(losses) > 0 else 0
 
             cvar_95 = rolling_returns.apply(
-                lambda x: calculate_cvar(x, var_95.loc[x.index[-1]])
+                lambda x, v=var_95: calculate_cvar(x, v.loc[x.index[-1]])
             )
             feature_name = f"{target_col}_cvar_95_{window}d"
             df[feature_name] = cvar_95.fillna(0)

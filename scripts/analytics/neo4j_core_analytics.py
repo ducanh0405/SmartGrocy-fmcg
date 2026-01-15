@@ -487,6 +487,7 @@ class FMCGCoreAnalytics:
                 try:
                     # Filter transfers by location
                     transfers = self.find_transfer_opportunities(min_value=min_gap)
+                    city = row["city"]  # Extract city from row
                     location_transfers = transfers[transfers["location"] == city]
                     results.extend(location_transfers.to_dict("records"))
                 except Exception as e:

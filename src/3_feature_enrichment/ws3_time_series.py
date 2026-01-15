@@ -68,7 +68,7 @@ class WS3Config(BaseModel):
     )
 
 
-class WS3_TimeSeriesFeatures(BaseWorkstream):
+class WS3TimeSeriesFeatures(BaseWorkstream):
     """
     WS3: Advanced Time Series Feature Engineering Workstream.
 

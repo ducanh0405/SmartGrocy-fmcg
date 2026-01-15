@@ -48,108 +48,107 @@ if str(current_dir) not in sys.path:
 workstream_modules = {}
 
 # Try relative imports first
-try:
-    from .WS1 import TemporalWorkstream
+# WS1: Temporal Features (No change needed as it was already correct or referenced elsewhere, but based on prev context WS1 was renamed to ws1_temporal.py. Let's check lines 52-64 in previous view. 
+# Wait, I viewed pipeline_orchestrator.py and it had:
+# from .WS1 import TemporalWorkstream
+# So WS1 might have been renamed earlier but imports not updated?
+# The user said "I have already renamed WS1-WS4 (promotional) to snake_case" in the TaskSummary of step 994.
+# But `pipeline_orchestrator.py` still has `from .WS1`.
+# I should check if `WS1.py` still exists or if it is `ws1_temporal.py`.
+# List dir showed `ws1_temporal.py` existing. so `WS1.py` is likely gone or I need to fix that import too.
+# Let's fix ALL imports in this file.
 
+try:
+    from .ws1_temporal import TemporalWorkstream
     workstream_modules["WS1"] = TemporalWorkstream
 except ImportError:
     try:
-        # Fallback to direct import
-        import WS1
-
-        workstream_modules["WS1"] = WS1.TemporalWorkstream
+        import ws1_temporal
+        workstream_modules["WS1"] = ws1_temporal.TemporalWorkstream
     except ImportError as e:
         print(f"Warning: WS1 not available: {e}")
         workstream_modules["WS1"] = None
 
 try:
-    from .WS7_Graph import WS7GraphAnalytics
-
+    from .ws7_graph import WS7GraphAnalytics
     workstream_modules["WS7"] = WS7GraphAnalytics
 except ImportError:
     try:
-        import WS7_Graph
-
-        workstream_modules["WS7"] = WS7_Graph.WS7GraphAnalytics
+        import ws7_graph
+        workstream_modules["WS7"] = ws7_graph.WS7GraphAnalytics
     except ImportError as e:
-        # WS7 is optional - only runs if graph features exist
+        # WS7 is optional
         print(f"Note: WS7 not available (optional): {e}")
         workstream_modules["WS7"] = None
 
 try:
-    from .WS8_advanced_features import WS8AdvancedFeatures
-
+    from .ws8_advanced_features import WS8AdvancedFeatures
     workstream_modules["WS8"] = WS8AdvancedFeatures
 except ImportError:
     try:
-        import WS8_advanced_features
-
-        workstream_modules["WS8"] = WS8_advanced_features.WS8AdvancedFeatures
+        import ws8_advanced_features
+        workstream_modules["WS8"] = ws8_advanced_features.WS8AdvancedFeatures
     except ImportError as e:
-        print(f"Warning: WS8 not available - skipping advanced features: {e}")
+        print(f"Warning: WS8 not available: {e}")
         workstream_modules["WS8"] = None
 
 try:
-    from .WS2 import AggregatedWorkstream as WS2AggregatedFeatures
-
+    from .ws2_aggregated import AggregatedWorkstream as WS2AggregatedFeatures
     workstream_modules["WS2"] = WS2AggregatedFeatures
 except ImportError:
     try:
-        import WS2
-
-        workstream_modules["WS2"] = WS2.AggregatedWorkstream
+        import ws2_aggregated
+        workstream_modules["WS2"] = ws2_aggregated.AggregatedWorkstream
     except ImportError as e:
         print(f"Warning: WS2 not available: {e}")
         workstream_modules["WS2"] = None
 
 try:
-    from .WS3 import WS3_TimeSeriesFeatures
-
-    workstream_modules["WS3"] = WS3_TimeSeriesFeatures
+    from .ws3_time_series import WS3TimeSeriesFeatures
+    workstream_modules["WS3"] = WS3TimeSeriesFeatures
 except ImportError:
     try:
-        import WS3
-
-        workstream_modules["WS3"] = WS3.WS3_TimeSeriesFeatures
+        import ws3_time_series
+        workstream_modules["WS3"] = ws3_time_series.WS3TimeSeriesFeatures
     except ImportError as e:
         print(f"Warning: WS3 not available: {e}")
         workstream_modules["WS3"] = None
 
 try:
-    from .WS4_UncertaintyAware import WS4_UncertaintyAware
-
+    from .ws4_uncertainty import WS4_UncertaintyAware
     workstream_modules["WS4"] = WS4_UncertaintyAware
 except ImportError:
     try:
-        import WS4_UncertaintyAware
-
-        workstream_modules["WS4"] = WS4_UncertaintyAware.WS4_UncertaintyAware
+        # Try both new and old class names if needed, but file is definitely renamed
+        try:
+            from .ws4_uncertainty import WS4_UncertaintyAware
+        except ImportError:
+             import ws4_uncertainty
+             WS4_UncertaintyAware = ws4_uncertainty.WS4_UncertaintyAware
+        
+        workstream_modules["WS4"] = WS4_UncertaintyAware
     except ImportError as e:
         print(f"Warning: WS4 not available: {e}")
         workstream_modules["WS4"] = None
 
 try:
-    from .WS5 import InteractionWorkstream as WS5InteractionFeatures
-
+    from .ws5_interaction import InteractionWorkstream as WS5InteractionFeatures
     workstream_modules["WS5"] = WS5InteractionFeatures
 except ImportError:
     try:
-        import WS5
-
-        workstream_modules["WS5"] = WS5.InteractionWorkstream
+        import ws5_interaction
+        workstream_modules["WS5"] = ws5_interaction.InteractionWorkstream
     except ImportError as e:
         print(f"Warning: WS5 not available: {e}")
         workstream_modules["WS5"] = None
 
 try:
-    from .WS6_selection import SelectionWorkstream as WS8FeatureSelection
-
+    from .ws6_selection import SelectionWorkstream as WS8FeatureSelection
     workstream_modules["WS6"] = WS8FeatureSelection
 except ImportError:
     try:
-        import WS6_selection
-
-        workstream_modules["WS6"] = WS6_selection.SelectionWorkstream
+        import ws6_selection
+        workstream_modules["WS6"] = ws6_selection.SelectionWorkstream
     except ImportError as e:
         print(f"Warning: WS6 not available: {e}")
         workstream_modules["WS6"] = None

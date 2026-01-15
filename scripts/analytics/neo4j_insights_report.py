@@ -64,8 +64,6 @@ class Neo4jInsightsReport:
     def calculate_roi_projections(self) -> Dict[str, Any]:
         """Calculate projected ROI for each initiative"""
         projections = {}
-
-        # Cross-selling ROI
         if len(self.cross_sell) > 0:
             _ = self.cross_sell["stores_both"].mean()
             total_pairs = len(self.cross_sell)
