@@ -45,6 +45,97 @@ class QuantilePredictor:
         """
         self.logger.info(f"Generating predictions for {len(X)} samples")
 
+        # ===== COLD START IMPUTATION FOR INFERENCE =====
+        # Load priors and transform features to handle cold start SKUs
+        try:
+            from src.core.utils.cold_start_imputer import ColdStartImputer
+            from src.core.config import get_config
+            from pathlib import Path
+            
+            config = get_config()
+            
+            # Get priors path from config
+            if hasattr(config, 'cold_start') and hasattr(config.cold_start, 'priors_path'):
+                priors_path = config.cold_start.priors_path
+                enabled = getattr(config.cold_start, 'enabled', True)
+            else:
+                # Fallback to default path
+                priors_path = Path(config.data_paths.models_dir) / "cold_start_priors.json"
+                enabled = True
+            
+            if enabled and Path(priors_path).exists():
+                self.logger.info(f"[COLD START] Loading priors from: {priors_path}")
+                
+                # Identify lag features in X
+                lag_features = [
+                    col for col in X.columns
+                    if "_lag_" in col or "_rolling_" in col or "_ma_" in col or "_ewm_" in col
+                ]
+                
+                if lag_features:
+                    # Check NaN before
+                    nan_before = X[lag_features].isna().sum().sum()
+                    total = X[lag_features].size
+                    
+                    if nan_before > 0:
+                        self.logger.info(
+                            f"[COLD START] Found {nan_before}/{total} NaN values in features"
+                        )
+                        
+                        # Load and transform
+                        imputer = ColdStartImputer.load_priors(str(priors_path))
+                        X = imputer.transform(X)
+                        
+                        # Check NaN after
+                        nan_after = X[lag_features].isna().sum().sum()
+                        self.logger.info(
+                            f"[COLD START] After imputation: {nan_after}/{total} NaN "
+                            f"({nan_before - nan_after} eliminated)"
+                        )
+                        
+                        # Check if critical features still have NaN
+                        if nan_after > 0:
+                            # Get environment and fail_on_nan setting
+                            fail_on_nan = getattr(config.cold_start, 'fail_on_nan_inference', False)
+                            environment = getattr(config.pipeline, 'environment', 'development')
+                            
+                            nan_cols = X[lag_features].isna().any()
+                            nan_col_names = nan_cols[nan_cols].index.tolist()
+                            
+                            msg = (
+                                f"[COLD START] {nan_after} NaN remain after imputation in {environment} mode. "
+                                f"Affected columns: {nan_col_names[:5]}..."
+                            )
+                            
+                            # Production: strict mode (raise error if NaN remains)
+                            if fail_on_nan or environment == "production":
+                                self.logger.error(f"[COLD START] PRODUCTION MODE: {msg}")
+                                raise ValueError(
+                                    f"Cold start imputation failed in production. "
+                                    f"{nan_after} NaN values remain in features. "
+                                    f"This indicates insufficient priors or data quality issues."
+                                )
+                            # Development: lenient mode (warn and continue)
+                            else:
+                                self.logger.warning(f"[COLD START] DEVELOPMENT MODE: {msg}")
+                                self.logger.warning("[COLD START] Proceeding with fillna(0) fallback")
+                    else:
+                        self.logger.info("[COLD START] No NaN found in lag features")
+                else:
+                    self.logger.info("[COLD START] No lag/rolling features found")
+            elif enabled:
+                self.logger.warning(
+                    f"[COLD START] Priors file not found: {priors_path}. "
+                    "Cold start imputation skipped."
+                )
+            else:
+                self.logger.info("[COLD START] Cold start imputation disabled in config")
+                
+        except Exception as e:
+            self.logger.error(f"[COLD START] Error during inference imputation: {e}")
+            self.logger.warning("[COLD START] Continuing without cold start imputation")
+        # ===== END COLD START IMPUTATION =====
+
         # Get expected features from first model
         first_model = list(self.models.values())[0]
         expected_features = first_model.feature_names
@@ -111,7 +202,17 @@ class QuantilePredictor:
         pred_df = pd.DataFrame(predictions, index=X.index)
 
         # Replace any remaining NaN/inf before rounding
-        pred_df = pred_df.replace([np.inf, -np.inf], np.nan).fillna(0)
+        pred_df = pred_df.replace([np.inf, -np.inf], np.nan)
+
+        # Check for NaN - should be handled by ColdStartImputer during feature engineering
+        if pred_df.isna().any().any():
+            nan_count = pred_df.isna().sum().sum()
+            self.logger.warning(
+                f"Predictions contain {nan_count} NaN values. "
+                "This should not happen if ColdStartImputer was applied correctly. "
+                "Falling back to fillna(0), but this may indicate a pipeline issue."
+            )
+            pred_df = pred_df.fillna(0)
 
         # Round to integers (sales are discrete)
         pred_df = pred_df.round().astype(int)

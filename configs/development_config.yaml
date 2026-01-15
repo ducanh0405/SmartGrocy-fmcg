@@ -112,6 +112,20 @@ model:
   min_prediction: 0.0
   max_prediction: 500.0
 
+cold_start:
+  enabled: true
+  priors_path: models/cold_start_priors.json
+  min_history_days: 7
+  hierarchy_levels:
+    - store_sku
+    - store_category
+    - category
+    - brand
+    - global
+  agg_method: median
+  fail_on_nan_inference: false  # DEVELOPMENT: Lenient mode - warn if NaN remains
+  log_imputation_stats: true
+
 validation:
   enable_smoke_tests: true
   enable_unit_tests: true

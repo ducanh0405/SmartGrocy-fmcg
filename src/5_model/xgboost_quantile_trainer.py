@@ -325,8 +325,16 @@ class XGBoostQuantileTrainer:
 
         # Check for NaN/Inf values
         if X_train.isna().any().any():
-            self.logger.warning(
-                "X_train contains NaN values, will be handled by XGBoost"
+            # Count NaN values per column for diagnostic purposes
+            nan_counts = X_train.isna().sum()
+            nan_cols = nan_counts[nan_counts > 0].to_dict()
+            total_nan = nan_counts.sum()
+            raise ValueError(
+                f"X_train contains {total_nan} NaN values across {len(nan_cols)} columns. "
+                "NaN should be eliminated by ColdStartImputer during feature engineering. "
+                "Please ensure: (1) Feature engineering step completed successfully, "
+                "(2) ColdStartImputer was applied after WS3 lag/rolling features, "
+                f"(3) Priors artifact exists. Columns with NaN: {list(nan_cols.keys())[:5]}..."
             )
 
         if y_train.isna().any():
@@ -438,6 +446,84 @@ class XGBoostQuantileTrainer:
 
             # Input validation
             self._validate_training_inputs(X_train, y_train, X_val, y_val)
+
+            # ===== COLD START IMPUTATION (LEAKAGE-SAFE) =====
+            # Fit imputer on TRAIN data only, apply to both train and val
+            self.logger.info("=" * 60)
+            self.logger.info("[COLD START] Applying leakage-safe imputation...")
+            self.logger.info("=" * 60)
+            
+            from src.core.utils.cold_start_imputer import ColdStartImputer
+            from pathlib import Path
+            
+            # Identify lag/rolling features
+            lag_features = [
+                col for col in X_train.columns
+                if "_lag_" in col or "_rolling_" in col or "_ma_" in col or "_ewm_" in col
+            ]
+            
+            if lag_features:
+                self.logger.info(f"[COLD START] Found {len(lag_features)} lag/rolling features")
+                
+                # Log NaN before
+                nan_before_train = X_train[lag_features].isna().sum().sum()
+                total_train = X_train[lag_features].size
+                nan_pct_before = (nan_before_train / total_train * 100) if total_train > 0 else 0
+                self.logger.info(
+                    f"[COLD START] Train NaN BEFORE: {nan_before_train}/{total_train} ({nan_pct_before:.1f}%)"
+                )
+                
+                # Fit imputer on TRAIN data only (leakage-safe)
+                imputer = ColdStartImputer()
+                self.logger.info(f"[COLD START] Fitting imputer on {len(X_train)} TRAIN rows ONLY...")
+                imputer.fit(X_train, lag_features=lag_features)
+                
+                # Transform train
+                X_train = imputer.transform(X_train)
+                nan_after_train = X_train[lag_features].isna().sum().sum()
+                nan_pct_after = (nan_after_train / total_train * 100) if total_train > 0 else 0
+                self.logger.info(
+                    f"[COLD START] Train NaN AFTER:  {nan_after_train}/{total_train} ({nan_pct_after:.1f}%)"
+                )
+                
+                # Transform val if provided
+                if X_val is not None:
+                    nan_before_val = X_val[lag_features].isna().sum().sum()
+                    X_val = imputer.transform(X_val)
+                    nan_after_val = X_val[lag_features].isna().sum().sum()
+                    self.logger.info(
+                        f"[COLD START] Val NaN: {nan_before_val} → {nan_after_val}"
+                    )
+                
+                # Save priors for inference
+                try:
+                    # Try to get priors path from config
+                    from src.core.config import get_config
+                    config = get_config()
+                    if hasattr(config, 'cold_start') and hasattr(config.cold_start, 'priors_path'):
+                        priors_path = config.cold_start.priors_path
+                    else:
+                        # Fallback
+                        priors_path = Path(config.data_paths.models_dir) / "cold_start_priors.json"
+                    
+                    Path(priors_path).parent.mkdir(parents=True, exist_ok=True)
+        imputer.save_priors(str(priors_path), train_rows=len(X_train))
+                    
+                    # Store priors path for later reference
+                    self._cold_start_priors_path = str(priors_path)
+                except Exception as e:
+                    self.logger.warning(f"[COLD START] Failed to save priors: {e}")
+                    self._cold_start_priors_path = None
+                
+                self.logger.info(
+                    f"[COLD START] ✅ Eliminated {nan_before_train - nan_after_train} NaN "
+                    f"({nan_pct_before:.1f}% → {nan_pct_after:.1f}%)"
+                )
+            else:
+                self.logger.warning("[COLD START] No lag/rolling features found")
+            
+            self.logger.info("=" * 60)
+            # ===== END COLD START IMPUTATION =====
 
             # Apply target transformation for MAPE improvement
             y_train_transformed = self._transform_target(y_train)

@@ -41,5 +41,5 @@ jobs:
 
     - name: Run unit tests
       run: |
-        # Run specific unit tests
-        pytest tests/unit/modules/ tests/unit/processing/ tests/unit/pipeline_steps/ -v
+        # Run all unit tests including new cold start imputer
+        pytest tests/unit/ -v --ignore=tests/unit/__pycache__

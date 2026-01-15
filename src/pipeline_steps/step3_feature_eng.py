@@ -200,6 +200,13 @@ def run_feature_engineering(force_reprocess: bool = False, config: Any = None) -
             summary["total_workstreams"],
         )
 
+        # Note: Cold start imputation moved to xgboost_quantile_trainer.py
+        # to ensure priors are fitted on TRAIN data only (no leakage)
+        logger.info(
+            "[COLD START] Imputation will be applied during model training "
+            "(after train/val split to prevent leakage)"
+        )
+
         return True
 
     except Exception as e:
