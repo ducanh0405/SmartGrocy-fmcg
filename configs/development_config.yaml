@@ -51,6 +51,20 @@ pipeline:
   max_workers: 18  # Optimized for i5 14600K
   memory_efficient: true
 
+cold_start:
+  enabled: true
+  priors_path: models/cold_start_priors.json
+  levels:
+    - store_sku
+    - store_category
+    - category
+    - brand
+    - global
+  min_history_days: 30
+  agg_method: median
+  fail_on_nan_inference: false
+  add_diagnostic_features: true
+
 features:
   temporal_lags:
     - 1

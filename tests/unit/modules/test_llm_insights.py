@@ -26,7 +26,7 @@ class TestGeminiClient:
 
     def test_client_initializes_with_api_key(self):
         """Client should attempt real mode with API key."""
-        with patch("src.modules.llm_insights.gemini_client.genai") as mock_genai:
+        with patch("src.modules.llm_insights.gemini_client.genai", create=True) as mock_genai:
             with patch("src.modules.llm_insights.gemini_client.GENAI_AVAILABLE", True):
                 mock_genai.configure = MagicMock()
                 mock_genai.GenerativeModel = MagicMock()
@@ -51,7 +51,7 @@ class TestGeminiClient:
                 or "placeholder" in response.lower()
             )
 
-    @patch("src.modules.llm_insights.gemini_client.genai")
+    @patch("src.modules.llm_insights.gemini_client.genai", create=True)
     @patch("src.modules.llm_insights.gemini_client.GENAI_AVAILABLE", True)
     def test_generate_with_mocked_api(self, mock_genai, mock_gemini_response):
         """Test generate calls Gemini API when available."""
