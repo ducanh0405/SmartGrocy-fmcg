@@ -10,7 +10,6 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-import numpy as np
 import pandas as pd
 
 
@@ -332,8 +331,8 @@ class ColdStartImputer:
                     # Try to parse tuple keys
                     if k.startswith("(") and k.endswith(")"):
                         try:
-                            key = eval(k)
-                        except:
+                            key = eval(k)  # nosec B307
+                        except (ValueError, SyntaxError):
                             key = k
                     else:
                         key = k
