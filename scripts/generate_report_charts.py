@@ -337,7 +337,7 @@ colors_status = ["#e74c3c", "#f39c12", "#2ecc71"]
 bars = ax2.barh(categories, counts, color=colors_status, height=0.6)
 ax2.set_xlabel("Number of SKUs", fontsize=11)
 ax2.set_title("Inventory Health Status Distribution", fontsize=13, weight="bold")
-for bar, count in zip(bars, counts):
+for bar, count in zip(bars, counts, strict=True):
     width = bar.get_width()
     ax2.text(
         width + 1,

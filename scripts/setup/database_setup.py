@@ -86,7 +86,7 @@ def stop_docker_containers():
             os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         )
 
-        result = subprocess.run(
+        _ = subprocess.run(
             ["docker-compose", "down"],
             cwd=project_dir,
             capture_output=True,

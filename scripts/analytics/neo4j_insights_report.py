@@ -336,7 +336,7 @@ Identified products with significant sales imbalances between nearby stores, ena
 
     def generate_action_plan_section(self) -> str:
         """Generate detailed action plan"""
-        projections = self.calculate_roi_projections()
+        _ = self.calculate_roi_projections()  # Used for side effects
 
         section = """## 💡 Implementation Action Plan
 
