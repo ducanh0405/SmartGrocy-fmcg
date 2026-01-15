@@ -251,7 +251,6 @@ class WS3TimeSeriesFeatures(BaseWorkstream):
         )
 
         target_col = self.config.target_column
-        group_cols = self.config.groupby_cols
 
         trend_features = []
 

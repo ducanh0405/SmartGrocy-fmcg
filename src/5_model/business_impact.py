@@ -42,7 +42,7 @@ class BusinessImpactAnalyzer:
 
         # 1. Forecast Accuracy Improvement
         mape_improvement = max(0, baseline_mape - current_mape)
-        improvement_pct = (mape_improvement / baseline_mape) * 100 if baseline_mape > 0 else 0
+        (mape_improvement / baseline_mape) * 100 if baseline_mape > 0 else 0
 
         # 2. Inventory Optimization Savings
         # Improved forecast reduces safety stock requirements

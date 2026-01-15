@@ -28,7 +28,7 @@ def create_sample_fmcg_data() -> pd.DataFrame:
     n_samples = 1000
 
     data = []
-    for i in range(n_samples):
+    for _i in range(n_samples):
         # Base sales
         base_sales = 50
         units_sold = np.random.poisson(base_sales)
@@ -240,7 +240,7 @@ class TestSelectionWorkstream(unittest.TestCase):
 
     def test_metadata_generation(self):
         """Test metadata generation."""
-        result_df = self.ws.execute(self.sample_df)
+        self.ws.execute(self.sample_df)
 
         # Should have metadata
         self.assertIsNotNone(self.ws.feature_metadata)
@@ -320,12 +320,12 @@ class TestSelectionWorkstream(unittest.TestCase):
     def test_feature_selection_reproducibility(self):
         """Test that feature selection is reproducible with same random seed."""
         # Run selection twice
-        result1 = self.ws.execute(self.sample_df.copy())
+        self.ws.execute(self.sample_df.copy())
         selected1 = self.ws.selected_features.copy()
 
         # Reset workstream and run again
         self.ws = SelectionWorkstream()
-        result2 = self.ws.execute(self.sample_df.copy())
+        self.ws.execute(self.sample_df.copy())
         selected2 = self.ws.selected_features.copy()
 
         # Should select same number of features (may not be identical due to MI randomness)
@@ -333,7 +333,7 @@ class TestSelectionWorkstream(unittest.TestCase):
 
     def test_execution_time_recorded(self):
         """Test execution time is properly recorded."""
-        result_df = self.ws.execute(self.sample_df)
+        self.ws.execute(self.sample_df)
 
         self.assertGreater(self.ws.execution_time, 0)
         self.assertIsInstance(self.ws.execution_time, float)
@@ -341,7 +341,7 @@ class TestSelectionWorkstream(unittest.TestCase):
     def test_no_data_leakage_in_selection(self):
         """Test that feature selection doesn't use future information."""
         # This is more of a conceptual test - the implementation should avoid data leakage
-        result_df = self.ws.execute(self.sample_df)
+        self.ws.execute(self.sample_df)
 
         # All selected features should exist in the original data
         for feature in self.ws.selected_features:

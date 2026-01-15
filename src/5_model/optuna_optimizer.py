@@ -33,7 +33,7 @@ try:
     OPTUNA_AVAILABLE = True
 except ImportError:
     OPTUNA_AVAILABLE = False
-    warnings.warn("Optuna not installed. Install with: pip install optuna")
+    warnings.warn("Optuna not installed. Install with: pip install optuna", stacklevel=2)
 
 from sklearn.metrics import r2_score
 

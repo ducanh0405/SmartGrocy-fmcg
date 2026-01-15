@@ -6,6 +6,7 @@ import sys
 from datetime import datetime
 from typing import Any, Dict
 
+
 class JsonFormatter(logging.Formatter):
     """
     Format log output to JSON for ELK/Datadog compatibility.

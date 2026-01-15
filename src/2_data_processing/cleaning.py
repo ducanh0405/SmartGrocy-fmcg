@@ -180,9 +180,9 @@ class DataCleaner:
                 try:
                     # Convert True/False to 1/0
                     df = df.with_columns(
-                        pl.when(pl.col(col) == True)
+                        pl.when(pl.col(col))
                         .then(1)
-                        .when(pl.col(col) == False)
+                        .when(not pl.col(col))
                         .then(0)
                         .otherwise(pl.col(col))
                         .cast(pl.Int32)
@@ -612,7 +612,7 @@ def test_data_cleaning():
         print(f"   [OK] Loaded {raw_df.shape[0]:,} rows × {raw_df.shape[1]} columns")
 
         # Profile data
-        profile = cleaner.profile_data()
+        cleaner.profile_data()
 
         # Clean data
         print("\n   [CLEAN] Cleaning data...")

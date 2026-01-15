@@ -79,6 +79,25 @@ ignore = [
     "N802",  # Lowercase function names (cho legacy compatibility)
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# B023: Lambda transform pattern, N807/N801: naming in legacy code
+"src/3_feature_enrichment/*.py" = ["B023", "N807", "N801"]
+# B023 + E722: Model training with legacy fallbacks
+"src/5_model/*.py" = ["B023", "E722"]
+# E402: Import order for path manipulation in scripts
+"src/1_data_ingestion/*.py" = ["E402"]
+"src/2_data_processing/*.py" = ["E402"]
+"scripts/*.py" = ["E402"]
+# E722: Bare except in legacy fallbacks
+"src/3_feature_enrichment/core/*.py" = ["E722"]
+"src/4_data_validation/tests/*.py" = ["E722"]
+# B904: raise-without-from in config fallbacks
+"src/core/config/*.py" = ["B904"]
+# F401: Unused imports in __init__.py (re-exports)
+"src/**/__init__.py" = ["F401"]
+# F821: Undefined names in type annotations (forward refs)
+"src/modules/*/*.py" = ["F821"]
+
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"

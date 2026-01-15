@@ -136,7 +136,6 @@ class IntegrationTests(BaseTestCategory):
                 submission_ok = False
                 issues.append("Predictions file not found")
             else:
-                best_file = None
                 best_predictions = None
                 best_diff = None
 
@@ -146,7 +145,6 @@ class IntegrationTests(BaseTestCategory):
                         diff = abs(len(preds) - expected_rows)
                         if best_diff is None or diff < best_diff:
                             best_diff = diff
-                            best_file = p
                             best_predictions = preds
                     except:
                         continue

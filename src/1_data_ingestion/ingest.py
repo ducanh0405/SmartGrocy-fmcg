@@ -389,7 +389,7 @@ def _write_chunks_to_parquet(
     df_combined = pd.concat(chunks, ignore_index=True)
 
     # Write mode
-    mode = "append" if append and parquet_path.exists() else "write"
+    "append" if append and parquet_path.exists() else "write"
 
     df_combined.to_parquet(
         parquet_path,

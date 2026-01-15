@@ -1118,7 +1118,7 @@ def benchmark_system() -> Dict[str, Any]:
 
     # CPU benchmark (simple)
     start = time.time()
-    result = sum(i * i for i in range(1000000))
+    sum(i * i for i in range(1000000))
     cpu_time = time.time() - start
 
     # Memory benchmark
@@ -1126,7 +1126,7 @@ def benchmark_system() -> Dict[str, Any]:
 
     start = time.time()
     arr = np.random.random((1000, 1000))
-    result = np.linalg.inv(arr)
+    np.linalg.inv(arr)
     memory_time = time.time() - start
 
     benchmark_results = {

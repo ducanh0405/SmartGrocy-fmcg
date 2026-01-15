@@ -817,7 +817,7 @@ class OutlierAnalyzer(FMCGStatisticalAnalyzer):
 
                 # Find outliers
                 outliers = data[(data < lower_bound) | (data > upper_bound)]
-                outlier_indices = outliers.index.tolist()
+                outliers.index.tolist()
 
                 # Get full rows for outliers
                 outlier_rows = self.df.filter(
@@ -874,7 +874,7 @@ class OutlierAnalyzer(FMCGStatisticalAnalyzer):
 
                 # Find outliers
                 outliers = data[z_scores > threshold]
-                outlier_indices = outliers.index.tolist()
+                outliers.index.tolist()
 
                 # Get full rows for outliers
                 outlier_mask = z_scores > threshold
@@ -997,8 +997,8 @@ class OutlierAnalyzer(FMCGStatisticalAnalyzer):
         try:
             # Analyze promotion-related outliers
             if "promo_flag" in outlier_data.columns:
-                promo_outliers = outlier_data[outlier_data["promo_flag"] == True]
-                non_promo_outliers = outlier_data[outlier_data["promo_flag"] == False]
+                promo_outliers = outlier_data[outlier_data["promo_flag"]]
+                non_promo_outliers = outlier_data[not outlier_data["promo_flag"]]
 
                 causes["promotion_impact"] = {
                     "promo_outliers": len(promo_outliers),
@@ -1018,9 +1018,9 @@ class OutlierAnalyzer(FMCGStatisticalAnalyzer):
 
             # Analyze stock-out related outliers
             if "stock_out_flag" in outlier_data.columns:
-                stockout_outliers = outlier_data[outlier_data["stock_out_flag"] == True]
+                stockout_outliers = outlier_data[outlier_data["stock_out_flag"]]
                 normal_stock_outliers = outlier_data[
-                    outlier_data["stock_out_flag"] == False
+                    not outlier_data["stock_out_flag"]
                 ]
 
                 causes["stockout_impact"] = {
@@ -1178,8 +1178,8 @@ class ExogenousFactorAnalyzer(FMCGStatisticalAnalyzer):
                 return results
 
             # Compare sales with/without promotion
-            promo_data = self.df.filter(pl.col("promo_flag") == True)
-            non_promo_data = self.df.filter(pl.col("promo_flag") == False)
+            promo_data = self.df.filter(pl.col("promo_flag"))
+            non_promo_data = self.df.filter(not pl.col("promo_flag"))
 
             print("\nSales comparison:")
             print("-" * 20)
@@ -1276,7 +1276,7 @@ class ExogenousFactorAnalyzer(FMCGStatisticalAnalyzer):
                 return results
 
             # Stock-out statistics
-            stockout_count = self.df.filter(pl.col("stock_out_flag") == True).height
+            stockout_count = self.df.filter(pl.col("stock_out_flag")).height
             total_count = self.df.height
             stockout_rate = (stockout_count / total_count) * 100
 
@@ -1285,8 +1285,8 @@ class ExogenousFactorAnalyzer(FMCGStatisticalAnalyzer):
             )
 
             # Sales impact analysis
-            stockout_data = self.df.filter(pl.col("stock_out_flag") == True)
-            normal_data = self.df.filter(pl.col("stock_out_flag") == False)
+            stockout_data = self.df.filter(pl.col("stock_out_flag"))
+            normal_data = self.df.filter(not pl.col("stock_out_flag"))
 
             sales_impact = {}
             for sales_col in ["net_sales", "units_sold"]:
@@ -1317,7 +1317,7 @@ class ExogenousFactorAnalyzer(FMCGStatisticalAnalyzer):
             for group_col in ["product_id", "store_id", "product_category"]:
                 if group_col in self.df.columns:
                     stockout_by_group = (
-                        self.df.filter(pl.col("stock_out_flag") == True)
+                        self.df.filter(pl.col("stock_out_flag"))
                         .group_by(group_col)
                         .len()
                         .sort("len", descending=True)

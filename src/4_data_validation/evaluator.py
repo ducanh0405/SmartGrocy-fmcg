@@ -3,23 +3,13 @@ Data Quality Evaluator - Main orchestrator for comprehensive data evaluation.
 """
 
 import json
-import logging
 import os
 import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, List
 
-import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
-import seaborn as sns
-from sklearn.metrics import (
-    mean_absolute_error,
-    mean_absolute_percentage_error,
-    mean_squared_error,
-    r2_score,
-)
 
 # Support running as script
 script_dir = os.path.dirname(os.path.abspath(__file__))

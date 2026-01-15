@@ -1,5 +1,4 @@
 import logging
-from typing import Optional
 
 import pandas as pd
 from mlxtend.frequent_patterns import apriori, association_rules

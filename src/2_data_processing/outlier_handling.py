@@ -57,7 +57,7 @@ class OutlierTreatmentEngine:
 
         # Step 3: Validation and reporting
         print("\n BƯỚC 3: VALIDATION & REPORTING")
-        validation_results = self.validate_outlier_treatment()
+        self.validate_outlier_treatment()
 
         print("\n OUTLIER TREATMENT COMPLETED")
         print(f" Total treatments applied: {len(self.outlier_log)}")
@@ -644,11 +644,11 @@ def test_outlier_treatment():
             original_vals = df[col].drop_nulls()
             treated_vals = treated_df[col].drop_nulls()
 
-            orig_q1, orig_q3 = (
+            _orig_q1, _orig_q3 = (
                 original_vals.quantile(0.25),
                 original_vals.quantile(0.75),
             )
-            treated_q1, treated_q3 = (
+            _treated_q1, _treated_q3 = (
                 treated_vals.quantile(0.25),
                 treated_vals.quantile(0.75),
             )

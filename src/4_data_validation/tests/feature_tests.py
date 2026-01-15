@@ -210,7 +210,7 @@ class FeatureTests(BaseTestCategory):
                 issues.append(f"Missing core temporal patterns: {missing_core}")
 
             # Optional patterns - just informational
-            missing_optional = [
+            [
                 p for p, found in found_optional.items() if len(found) == 0
             ]
 

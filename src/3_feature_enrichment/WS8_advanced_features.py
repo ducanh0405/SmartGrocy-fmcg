@@ -727,7 +727,7 @@ class WS8AdvancedFeatures(BaseWorkstream):
 
             scaler = StandardScaler()
             X_train_scaled = scaler.fit_transform(X_train)
-            X_test_scaled = scaler.transform(X_test)
+            scaler.transform(X_test)
 
             models = {}
 
@@ -762,7 +762,7 @@ class WS8AdvancedFeatures(BaseWorkstream):
 
         # Generate base model predictions for stacking
         stacking_features = []
-        stacking_targets = df_clean[target]
+        df_clean[target]
 
         for feature_set_name, features in feature_sets.items():
             if not features or f"{feature_set_name}_models" not in self.ensemble_models:
@@ -776,7 +776,7 @@ class WS8AdvancedFeatures(BaseWorkstream):
 
             for model_name, model in models.items():
                 pred_col = f"{feature_set_name}_{model_name}_pred"
-                predictions = model.predict(X_scaled)
+                model.predict(X_scaled)
                 df[pred_col] = model.predict(scaler.transform(df[features].fillna(0)))
                 stacking_features.append(pred_col)
                 self.created_features.append(pred_col)
@@ -876,7 +876,7 @@ class WS8AdvancedFeatures(BaseWorkstream):
                 dates.dt.year.iloc[0], holiday_month, holiday_day
             )
             days_diff = (holiday_date - dates).dt.days
-            future_mask = (days_diff > 0) & (days_diff <= 30)
+            (days_diff > 0) & (days_diff <= 30)
             days_to_holiday = pd.concat([days_to_holiday, days_diff], axis=1).min(
                 axis=1
             )
@@ -899,7 +899,7 @@ class WS8AdvancedFeatures(BaseWorkstream):
                 dates.dt.year.iloc[0], holiday_month, holiday_day
             )
             days_diff = (dates - holiday_date).dt.days
-            past_mask = (days_diff >= 0) & (days_diff <= 30)
+            (days_diff >= 0) & (days_diff <= 30)
             days_since_holiday = pd.concat([days_since_holiday, days_diff], axis=1).min(
                 axis=1
             )

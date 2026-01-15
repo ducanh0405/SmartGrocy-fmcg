@@ -1650,7 +1650,6 @@ class SelectionWorkstream(BaseWorkstream):
         # Create output directory
         Path(output_dir).mkdir(parents=True, exist_ok=True)
 
-        success = True
 
         try:
             # 1. Save selected features as parquet

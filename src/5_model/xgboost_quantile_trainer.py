@@ -1458,7 +1458,7 @@ class XGBoostQuantileTrainer:
 
                     # Save SHAP values (optional)
                     # Use unique name for json variable to avoid UnboundLocalError
-                    shap_json_str = shap_importance_df.to_json()
+                    shap_importance_df.to_json()
                     # (Code to save would go here if needed, but logging is sufficient for now)
 
                 except Exception as e:

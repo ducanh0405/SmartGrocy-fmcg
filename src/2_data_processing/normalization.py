@@ -243,7 +243,7 @@ class DataNormalizer:
         )
 
         # Add scaled columns to original dataframe
-        for orig_col, scaled_col in zip(numeric_cols, scaled_cols, strict=False):
+        for _orig_col, scaled_col in zip(numeric_cols, scaled_cols, strict=False):
             df_pd[scaled_col] = scaled_df[scaled_col]
 
         # Convert back to polars
@@ -516,7 +516,7 @@ def test_normalization():
                 print("\n Baseline modeling completed")
 
                 # Create normalization report
-                report = normalizer.create_normalization_report()
+                normalizer.create_normalization_report()
                 print("\n Normalization report created")
 
                 # Quality assessment

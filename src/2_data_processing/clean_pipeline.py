@@ -441,7 +441,7 @@ def main():
     cleaner = FMCGDataCleaner()
 
     # Run complete pipeline
-    report = cleaner.run_complete_pipeline()
+    cleaner.run_complete_pipeline()
 
     print("\n Pipeline execution completed!")
 

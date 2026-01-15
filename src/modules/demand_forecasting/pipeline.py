@@ -1,5 +1,6 @@
 
 from src.core.utils.logging_config import setup_logger
+
 # from src.modules.demand_forecasting.predictor import QuantilePredictor  # TODO: Integrate real predictor
 
 logger = setup_logger(__name__)

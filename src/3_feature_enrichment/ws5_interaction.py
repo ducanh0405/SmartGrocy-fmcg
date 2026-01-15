@@ -292,12 +292,12 @@ class InteractionWorkstream(BaseWorkstream):
         #         self._log(f"Warning: Could not create brand_store_popularity: {e}")
 
         # Category × Season interaction (using numeric features only)
-        category_agg_cols = [
+        [
             col
             for col in df.columns
             if col.startswith("category_") and col.endswith(("_7d", "_14d", "_28d"))
         ]
-        season_cols = [
+        [
             col
             for col in df.columns
             if ("season" in col.lower() and df[col].dtype in ["int64", "float64"])
@@ -417,7 +417,7 @@ class InteractionWorkstream(BaseWorkstream):
         if len(existing_features) > 0:
             selector = VarianceThreshold(threshold=0.01)
             try:
-                selected_data = selector.fit_transform(df[existing_features])
+                selector.fit_transform(df[existing_features])
                 selected_mask = selector.get_support()
                 selected_features = [
                     feat

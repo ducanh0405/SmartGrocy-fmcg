@@ -1,6 +1,5 @@
 
 from src.core.utils.logging_config import setup_logger
-from src.modules.inventory_management.inventory_manager import InventoryManager
 
 logger = setup_logger(__name__)
 

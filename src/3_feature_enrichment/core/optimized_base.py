@@ -177,7 +177,7 @@ class OptimizedBaseWorkstream:
         """Detect and optimize for available system resources."""
         try:
             # CPU detection and optimization
-            cpu_count = psutil.cpu_count(logical=True)
+            psutil.cpu_count(logical=True)
             physical_cpu_count = psutil.cpu_count(logical=False)
             total_memory_gb = psutil.virtual_memory().total / (1024**3)
 
