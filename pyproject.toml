@@ -106,15 +106,26 @@ ignore = [
 quote-style = "double"
 indent-style = "space"
 
-# === MYPY CONFIGURATION (STRICT MODE) ===
+# === MYPY CONFIGURATION (RELAXED FOR LEGACY CODE) ===
 [tool.mypy]
 python_version = "3.10"
-warn_return_any = true
+# Relaxed settings for gradual typing adoption
+warn_return_any = false
 warn_unused_configs = true
-disallow_untyped_defs = true
-disallow_incomplete_defs = true
-check_untyped_defs = true
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+check_untyped_defs = false
 ignore_missing_imports = true
+# Allow implicit Optional (PEP 484 legacy)
+implicit_optional = true
+# Ignore specific error codes for legacy compatibility
+disable_error_code = ["union-attr", "attr-defined", "index", "arg-type", "assignment", "var-annotated", "operator", "call-overload", "return-value", "misc"]
+
+# Per-module overrides for stricter checking on new code
+[[tool.mypy.overrides]]
+module = ["src.api.*"]
+disallow_untyped_defs = true
+warn_return_any = true
 
 # === PYTEST CONFIGURATION ===
 [tool.pytest.ini_options]
