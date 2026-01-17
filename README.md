@@ -21,19 +21,22 @@
 
 ### 📦 Inventory Management
 - **ABC Analysis**: Pareto 80/20 classification (A/B/C tiers)
+- **Dynamic Service Levels**: A=98%, B=95%, C=85% (Z-score based)
 - **EOQ Optimization**: 73.7% cost reduction potential
-- **Safety Stock & Reorder Points**: Service-level based
+- **Safety Stock Formula**: `Z × σ_demand × √(lead_time)`
+- **Capacity Constraints**: Warehouse overflow protection (Class C reduced first)
 
 ### 🧊 Cold Start Handling
-- **ColdStartImputer**: Hierarchical priors for new SKU/Store
-- **5-Level Cascade**: store_sku → store_category → category → brand → global
-- **Diagnostic Features**: `is_cold_start_sku`, `history_len_days`
-- **Leakage-Safe**: Fit on train-only, load priors for inference
+- **ColdStartEstimator**: Vectorized 3-level hierarchical fallback
+- **Cascade**: Category+Brand → Category → Global
+- **O(1) Lookups**: `pd.Series.map()` for performance
+- **Hybrid Prediction**: XGBoost + Cold Start fallback for new SKUs
 
 ### 💰 Dynamic Pricing
-- Demand-elasticity pricing
-- Competitor-aware strategies
-- Margin optimization
+- **Closed-Loop Feedback**: Pricing → Forecasting → Inventory
+- **Price Elasticity of Demand (PED)**: Category-specific (-0.5 to -1.8)
+- **Margin Protection**: Min margin constraint (5%)
+- **Competitor Capping**: Max premium over competitor (20%)
 
 ### 🧠 AI-Powered Insights
 - **Actionable Recommendations** with SITUATION-IMPACT-ACTION framework

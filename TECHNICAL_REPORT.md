@@ -240,12 +240,24 @@ upper_adjusted = q_high + q_alpha
 ### Module 2: Inventory Management (ABC + EOQ)
 **Location**: `src/modules/inventory_management/`
 
-**ABC Analysis Results**:
-| Class | SKUs | Revenue % | Service Level |
-|-------|------|-----------|---------------|
-| A | 49 (48%) | 79.4% | 99% |
-| B | 29 (28%) | 15.6% | 95% |
-| C | 24 (24%) | 5.0% | 90% |
+**Dynamic Service Levels** (Phase 1 Upgrade):
+| Class | SKUs | Revenue % | Service Level | Z-Score |
+|-------|------|-----------|---------------|--------|
+| A | 49 (48%) | 79.4% | **98%** | 2.05 |
+| B | 29 (28%) | 15.6% | **95%** | 1.65 |
+| C | 24 (24%) | 5.0% | **85%** | 1.04 |
+
+**Safety Stock Formula**:
+```python
+SafetyStock = Z × σ_demand × √(lead_time)
+
+# Example (Class A):
+SS = 2.05 × 5 × √7 = 28 units
+```
+
+**Capacity Constraints**:
+- When warehouse is full, reduce orders by priority: **C → B → A**
+- Class A items are NEVER reduced unless critical
 
 **EOQ Savings**: 45M VND/year (-73.7%)
 
@@ -279,9 +291,31 @@ upper_adjusted = q_high + q_alpha
 ### Module 7: Dynamic Pricing
 **Location**: `src/modules/dynamic_pricing/`
 
-- Demand-based pricing
-- Competitor-aware adjustment
-- Markdown optimization
+**Closed-Loop Feedback Pipeline** (Phase 1 Upgrade):
+```mermaid
+graph LR
+    A[Pricing Module] -->|price_updates| B[Forecasting Module]
+    B -->|adjusted_forecast| C[Inventory Module]
+```
+
+**Price Elasticity of Demand (PED)**:
+| Category | Elasticity | Meaning |
+|----------|------------|--------|
+| Beverages | -1.8 | Elastic (price-sensitive) |
+| Snacks | -1.6 | Elastic |
+| Dairy | -1.2 | Unit elastic |
+| Staples | -0.5 | Inelastic (price-insensitive) |
+
+**Demand Adjustment Formula**:
+```
+Demand Change % = Elasticity × Price Change %
+
+Example: -15% price × (-1.5) = +22.5% demand increase
+```
+
+**Constraints**:
+- Margin Protection: Min margin 5%
+- Competitor Capping: Max premium 20%
 
 ---
 
