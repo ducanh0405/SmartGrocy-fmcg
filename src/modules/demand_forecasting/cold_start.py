@@ -8,9 +8,8 @@ NO eval(), NO iterrows(), NO pickle - secure and performant.
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Dict, Optional
 
-import numpy as np
 import pandas as pd
 
 from src.core.utils.logging_config import setup_logger
@@ -134,7 +133,7 @@ class ColdStartEstimator:
                     key = self._create_cat_brand_key(cat, brand)
                     self.priors["cat_brand"][key] = float(value)
             
-            self.logger.info(f"  Category+Brand priors: {len(self.priors['cat_brand'])} combinations")
+            self.logger.info("  Category+Brand priors: %d combinations", len(self.priors["cat_brand"]))
         else:
             self.logger.warning(f"  Columns for Level 1 not found, skipping")
 
@@ -221,7 +220,7 @@ class ColdStartEstimator:
             Boolean Series indicating new SKUs
         """
         if sku_col not in df.columns:
-            self.logger.warning(f"Column '{sku_col}' not found, assuming all are new")
+            self.logger.warning("Column 'brand' not found, using category-only priors")
             return pd.Series(True, index=df.index)
 
         if not self.known_skus:

@@ -71,7 +71,7 @@ class TrainingPipeline:
     def ingester(self):
         """Lazy-load data ingestion module."""
         if self._ingester is None:
-            from src.pipeline_steps.step1_ingestion import run_data_ingestion
+            from archive.training_steps.step1_ingestion import run_data_ingestion
 
             self._ingester = run_data_ingestion
         return self._ingester
@@ -80,7 +80,7 @@ class TrainingPipeline:
     def cleaner(self):
         """Lazy-load data cleaning module."""
         if self._cleaner is None:
-            from src.pipeline_steps.step2_processing import run_data_processing
+            from archive.training_steps.step2_processing import run_data_processing
 
             self._cleaner = run_data_processing
         return self._cleaner
@@ -89,7 +89,7 @@ class TrainingPipeline:
     def feature_pipeline(self):
         """Lazy-load feature engineering module."""
         if self._feature_pipeline is None:
-            from src.pipeline_steps.step3_feature_eng import (
+            from archive.training_steps.step3_feature_eng import (
                 run_feature_engineering,
                 run_memory_optimization,
             )
@@ -101,7 +101,7 @@ class TrainingPipeline:
     def trainer(self):
         """Lazy-load model trainer."""
         if self._trainer is None:
-            from src.pipeline_steps.step4_training import run_model_training
+            from archive.training_steps.step4_training import run_model_training
 
             self._trainer = run_model_training
         return self._trainer

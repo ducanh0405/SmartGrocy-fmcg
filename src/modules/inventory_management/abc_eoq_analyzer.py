@@ -108,10 +108,11 @@ class ABCAnalyzer:
         df["abc_class"] = df["cumulative_pct"].apply(classify)
 
         # Add service level configuration
+        def get_config_value(x, config_col=None):
+            return self.SERVICE_LEVEL_CONFIG[x][config_col]
+        
         for col in ["service_level", "z_score", "priority", "control_level"]:
-            df[col] = df["abc_class"].map(
-                lambda x: self.SERVICE_LEVEL_CONFIG[x][col]
-            )
+            df[col] = df["abc_class"].apply(lambda x, c=col: get_config_value(x, c))
 
         self.logger.info(
             f"ABC Classification: A={len(df[df['abc_class']=='A'])}, "

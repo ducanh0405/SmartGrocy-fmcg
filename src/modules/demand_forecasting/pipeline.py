@@ -6,7 +6,7 @@ Adjusts demand forecasts based on price changes using elasticity.
 """
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, Optional, Union
 
 import pandas as pd
 
@@ -312,7 +312,7 @@ def _build_output(
     
     # Build forecast list
     forecast_list = []
-    for idx, row in forecasts.iterrows():
+    for _idx, row in forecasts.iterrows():
         forecast_item = {
             "sku_id": row.get("sku_id"),
             "store_id": row.get("store_id", "ALL"),
