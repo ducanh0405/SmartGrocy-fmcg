@@ -1,83 +1,81 @@
-
+import asyncio
+import logging
+import random
 import time
-from datetime import datetime
+import os
+import sys
 
-import schedule
+# Add the project root to sys.path to ensure absolute imports work
+sys.path.append(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+)
 
-from src.core.utils.alerting import send_slack_alert
-from src.core.utils.logging_config import setup_logger
-from src.modules.demand_forecasting.pipeline import run_forecasting
-from src.modules.dynamic_pricing.pipeline import run_pricing
-from src.modules.inventory_management.pipeline import run_inventory
-from src.modules.llm_insights.batch_generator import generate_daily_insights_batch
+from src.core.broker import broker  # The new Air-Gapped Broker
 
-# Setup Enterprise Logger
-logger = setup_logger(__name__)
+# Configure Beast Mode Logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%H:%M:%S",
+)
+logger = logging.getLogger("datastorm.orchestrator")
 
-def daily_job():
+
+async def main():
     """
-    Daily Batch Operation:
-    1. Data Ingestion (Mock)
-    2. Dynamic Pricing
-    3. Demand Forecasting
-    4. Inventory Optimization
-    5. Batch AI Insights (Cached)
+    Main Orchestrator - The Heart of the System.
     """
-    job_id = datetime.now().strftime("%Y%m%d_%H%M%S")
-    logger.info("=== STARTING DAILY BATCH JOB ===", extra={"job_id": job_id})
+    logger.info("🚀 DataStorm Engine v2.0 Starting...")
 
+    # 1. Connect to Infrastructure (Non-blocking / Fault Tolerant)
+    await broker.connect()
+
+    # 2. Main Physics Loop
     try:
-        # 1. Data Ingestion & Quality Check
-        logger.info("Step 1: Ingesting Data...", extra={"pipeline_step": "ingestion", "job_id": job_id})
-        # (Mocking ingestion for now)
+        tick_count = 0
+        while True:
+            # --- A. Simulate Heavy HFT Logic ---
+            # In reality, this would be complex inventory optimization / price calc
+            price = 100 + (random.random() * 10)
+            volume = random.randint(1, 1000)
 
-        # 2. Dynamic Pricing
-        logger.info("Step 2: Calculating Dynamic Prices...", extra={"pipeline_step": "pricing", "job_id": job_id})
-        price_updates = run_pricing(job_id=job_id)
+            # --- B. Fire-and-Forget Publish (Protobuf payload simulation) ---
+            # Create the MarketTick
+            tick = dashboard_pb2.MarketTick(
+                symbol="BTC-USD",
+                price=price,
+                volume=float(volume),
+                timestamp=int(time.time() * 1000),
+                momentum=random.random(),  # Placeholder logic
+            )
 
-        # 3. Demand Forecasting (Dependent on new prices)
-        logger.info("Step 3: Running Forecast Model...", extra={"pipeline_step": "forecasting", "job_id": job_id})
-        forecast_results = run_forecasting(price_updates, job_id=job_id)
+            # Wrap in the Envelope
+            event = dashboard_pb2.DashboardEvent(market_tick=tick)
 
-        # 4. Inventory Optimization
-        logger.info("Step 4: Calculating Replenishment (EOQ)...", extra={"pipeline_step": "inventory", "job_id": job_id})
-        orders = run_inventory(forecast_results, job_id=job_id)
+            # Serialize to binary
+            payload = event.SerializeToString()
 
-        # 5. Generate AI Report (Batch Cache)
-        logger.info("Step 5: Generating Batch AI Insights...", extra={"pipeline_step": "ai_insights", "job_id": job_id})
+            # Critical: This does NOT wait for network ack.
+            await broker.publish("dashboard.updates", payload)
 
-        # Prepare valid data verification summary for the prompt
-        # In a real scenario, these numbers would come from the previous steps' returns
-        data_summary = {
-            "job_id": job_id,
-            "revenue": 150000, # Mock value
-            "risk_sku": "SKU_12345", # Mock value
-            "risk_prob": 85, # Mock value
-            "total_orders": len(orders),
-            "total_items": sum(len(items) for items in orders.values()) if orders else 0
-        }
+            # --- C. Loop Control (50Hz target for now) ---
+            tick_count += 1
+            if tick_count % 100 == 0:
+                logger.info(
+                    f"⚡ Engine Heartbeat: {tick_count} ticks processed. Latest: {price:.2f}"
+                )
 
-        generate_daily_insights_batch(data_summary, output_path=f"data/daily_insights_{job_id}.json")
+            # Precise sleep to maintain loop rate (simple version)
+            await asyncio.sleep(0.02)  # 50ms = 20Hz approx
 
-        logger.info("=== DAILY JOB COMPLETED SUCCESSFULLY ===", extra={"job_id": job_id})
-        send_slack_alert(f"✅ Daily Pipeline {job_id} completed successfully.", level="INFO")
+    except KeyboardInterrupt:
+        logger.info("🛑 Stopping Engine...")
+    finally:
+        await broker.close()
 
-    except Exception as e:
-        logger.critical("=== JOB FAILED ===", extra={"error": str(e), "job_id": job_id})
-        send_slack_alert(f"🚨 Daily Pipeline {job_id} CRASHED!\nError: {str(e)}", level="ERROR")
-
-def start_scheduler():
-    # Schedule to run at 02:00 AM every day
-    schedule.every().day.at("02:00").do(daily_job)
-
-    logger.info("Orchestrator started. Waiting for next schedule...", extra={"service": "orchestrator"})
-
-    # Run once immediately for verification (Optional, usually for dev)
-    # daily_job() 
-
-    while True:
-        schedule.run_pending()
-        time.sleep(60)
 
 if __name__ == "__main__":
-    start_scheduler()
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass

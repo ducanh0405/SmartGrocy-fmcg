@@ -1,46 +1,44 @@
-﻿@tailwind base;
+@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --foreground-rgb: 248, 250, 252;
-  --background-rgb: 2, 6, 23;
+  --foreground-rgb: 255, 255, 255;
+  --background-start-rgb: 3, 0, 20;
+  --background-end-rgb: 10, 15, 28;
 }
 
 body {
-  @apply bg-background text-text-primary antialiased selection:bg-primary selection:text-white;
+  color: rgb(var(--foreground-rgb));
+  background: linear-gradient(
+      to bottom,
+      rgb(var(--background-start-rgb)),
+      rgb(var(--background-end-rgb))
+    )
+    fixed;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  overflow-x: hidden;
 }
 
-/* Glassmorphism Utilities */
-.glass-panel {
-  @apply bg-surface/50 backdrop-blur-md border border-border shadow-2xl;
-}
+@layer utilities {
+  .glass-panel {
+    @apply bg-glass-medium backdrop-blur-md border border-glass-border shadow-lg rounded-xl;
+  }
 
-.glass-card {
-  @apply bg-surface/40 backdrop-blur-sm border border-border/50 shadow-lg rounded-2xl transition-all duration-300 hover:bg-surface/60 hover:border-primary/30;
-}
+  .glass-button {
+    @apply bg-glass-subtle hover:bg-glass-heavy border border-glass-border transition-all duration-300;
+  }
 
-/* Bento Grid Utilities */
-.bento-grid {
-  @apply grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6 auto-rows-[minmax(180px,auto)];
-}
-
-/* Legacy overrides for instant re-skin */
-.card {
-  @apply glass-card p-6;
-}
-
-.section-title {
-  @apply text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-indigo-400 mb-6 uppercase tracking-wider text-sm;
-}
-
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-}
-::-webkit-scrollbar-track {
-  @apply bg-background;
-}
-::-webkit-scrollbar-thumb {
-  @apply bg-border rounded-full hover:bg-slate-600;
+  .text-glow {
+    text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+  }
 }

@@ -1,89 +1,77 @@
-﻿'use client';
+'use client';
 
-import { useEffect, useState } from 'react';
-import { useStore } from '@/components/StoreContext';
-import { useRouter } from 'next/navigation';
+import React, { useEffect, useState, useRef } from 'react';
+import { useWebSocketStore } from '@/hooks/useWebSocketStore';
+import { GlassPanel } from '@/components/ui/glass-panel';
 
 export default function Home() {
-  const { selectedStore } = useStore();
-  const router = useRouter();
+  const getData = useWebSocketStore();
+  
+  // Local state for rendering (Bridge from RAF to React)
+  // In a real app, we'd use Canvas/DeckGL which doesn't need this state.
+  // For this debug view, we force a re-render every 100ms to show numbers.
+  const [ticks, setTicks] = useState<any[]>([]);
+  const [health, setHealth] = useState<any>(null);
 
-  // Redirect if no store selected
   useEffect(() => {
-    if (!selectedStore) {
-      router.push('/stores');
-    }
-  }, [selectedStore, router]);
+    const interval = setInterval(() => {
+      const data = getData();
+      setTicks([...data.marketTicks].reverse().slice(0, 10)); // Show last 10
+      setHealth(data.systemHealth);
+    }, 100); // 10 FPS UI update
 
-  if (!selectedStore) return null;
+    return () => clearInterval(interval);
+  }, [getData]);
 
   return (
-    <div className="space-y-6">
-      {/* Welcome Banner */}
-      <div className="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-2xl p-8 text-white shadow-xl relative overflow-hidden">
-        <div className="relative z-10">
-          <h1 className="text-3xl font-bold mb-2">Welcome Back 👋</h1>
-          <p className="text-blue-100 text-lg mb-6">
-            Here's what's happening at <span className="font-bold text-white bg-white/20 px-2 py-1 rounded">{selectedStore.name}</span> today.
-          </p>
-          <div className="flex gap-4">
-            <a href="/forecasts" className="px-6 py-2 bg-white text-blue-600 font-semibold rounded-lg hover:bg-blue-50 transition">
-              View Forecasts
-            </a>
-            <a href="/inventory" className="px-6 py-2 bg-blue-500/30 text-white font-semibold rounded-lg hover:bg-blue-500/40 transition">
-              Manage Inventory
-            </a>
-          </div>
-        </div>
+    <main className="flex min-h-screen flex-col items-center justify-between p-24 relative overflow-hidden">
+      {/* Background Glow */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-neon-purple opacity-20 blur-[120px] rounded-full pointer-events-none" />
 
-        {/* Decorative Circles */}
-        <div className="absolute top-0 right-0 -mt-10 -mr-10 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
-        <div className="absolute bottom-0 left-0 -mb-10 -ml-10 w-48 h-48 bg-blue-500/20 rounded-full blur-2xl"></div>
+      <div className="z-10 w-full max-w-5xl items-center justify-between font-mono text-sm lg:flex">
+        <p className="fixed left-0 top-0 flex w-full justify-center border-b border-glass-border bg-glass-subtle pb-6 pt-8 backdrop-blur-2xl lg:static lg:w-auto lg:rounded-xl lg:border lg:p-4">
+          DataStorm Engine v2.0
+          <span className="ml-2 text-neon-green">● Connected</span>
+        </p>
       </div>
 
-      {/* Quick Access Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <a href="/forecasts" className="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition">
-          <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center text-2xl mb-4 group-hover:bg-blue-600 group-hover:text-white transition">
-            📈
-          </div>
-          <h3 className="text-xl font-bold text-gray-900 mb-2">Demand Forecasts</h3>
-          <p className="text-gray-500 text-sm">View predicted sales (Conservative vs Optimistic) for the next 30 days.</p>
-        </a>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-5xl z-10 mt-10">
+        
+        {/* System Health Panel */}
+        <GlassPanel variant="scanner" className="h-64 flex flex-col justify-center items-center relative">
+          <h2 className="text-xl font-bold mb-4 text-neon-cyan text-glow">System Core</h2>
+          {health ? (
+             <div className="space-y-2 text-center">
+               <div className="text-4xl font-mono">{health.cpuUsage?.toFixed(1)}% <span className="text-sm text-gray-400">CPU</span></div>
+               <div className="text-2xl font-mono text-neon-pink">{health.ramUsage?.toFixed(1)}% <span className="text-sm text-gray-400">RAM</span></div>
+               <div className="text-xs text-gray-500 mt-2">ID: {health.serviceId}</div>
+             </div>
+          ) : (
+            <div className="animate-pulse text-gray-500">Waiting for Telemetry...</div>
+          )}
+        </GlassPanel>
 
-        <a href="/pricing" className="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition">
-          <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center text-2xl mb-4 group-hover:bg-green-600 group-hover:text-white transition">
-            🏷️
-          </div>
-          <h3 className="text-xl font-bold text-gray-900 mb-2">Dynamic Pricing</h3>
-          <p className="text-gray-500 text-sm">Optimize prices based on demand elasticity and competitor data.</p>
-        </a>
+        {/* Live Ticker Panel */}
+        <GlassPanel className="h-64 overflow-hidden relative">
+           <h2 className="text-xl font-bold mb-4 text-neon-purple text-glow">Market Feed (Live)</h2>
+           <div className="space-y-2 font-mono text-xs">
+             <div className="grid grid-cols-3 text-gray-500 border-b border-gray-800 pb-1">
+               <span>SYMBOL</span>
+               <span>PRICE</span>
+               <span>VOL</span>
+             </div>
+             {ticks.map((t, i) => (
+               <div key={i} className="grid grid-cols-3 hover:bg-white/5 transition-colors">
+                 <span className="text-neon-cyan">{t.symbol}</span>
+                 <span>${t.price?.toFixed(2)}</span>
+                 <span className="text-gray-400">{t.volume?.toFixed(0)}</span>
+               </div>
+             ))}
+             {ticks.length === 0 && <div className="text-gray-500 mt-4">Connecting to NATS Stream...</div>}
+           </div>
+        </GlassPanel>
 
-        <a href="/inventory" className="group block bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition">
-          <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center text-2xl mb-4 group-hover:bg-purple-600 group-hover:text-white transition">
-            📦
-          </div>
-          <h3 className="text-xl font-bold text-gray-900 mb-2">Inventory Management</h3>
-          <p className="text-gray-500 text-sm">Track stock levels, reorder points, and reduce stockout risks.</p>
-        </a>
       </div>
-
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-bold text-gray-900">Current Store Config</h3>
-          <a href="/stores" className="text-blue-600 hover:text-blue-700 text-sm font-medium">Change Store &rarr;</a>
-        </div>
-        <div className="grid grid-cols-2 gap-4 text-sm">
-          <div className="p-3 bg-gray-50 rounded-lg">
-            <span className="text-gray-500 block">Store ID</span>
-            <span className="font-mono font-medium text-gray-900">{selectedStore.id}</span>
-          </div>
-          <div className="p-3 bg-gray-50 rounded-lg">
-            <span className="text-gray-500 block">Region</span>
-            <span className="font-medium text-gray-900">{selectedStore.name.split(' - ')[1]}</span>
-          </div>
-        </div>
-      </div>
-    </div>
+    </main>
   );
 }

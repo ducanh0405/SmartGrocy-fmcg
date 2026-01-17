@@ -1,31 +1,37 @@
 version: '3.8'
 
 services:
-  # Neo4j - Graph Database for FMCG Relationship Analytics (Optimized for 20GB RAM)
-  neo4j:
-    image: neo4j:5.15-community
-    container_name: datastorm_neo4j
-    environment:
-      NEO4J_AUTH: neo4j/datastorm2025
-      NEO4J_PLUGINS: '["graph-data-science", "apoc"]'
-      NEO4J_dbms_memory_heap_initial__size: 2G # Increased for 20GB system
-      NEO4J_dbms_memory_heap_max__size: 8G # Increased for performance
-      NEO4J_dbms_memory_pagecache_size: 4G # Increased for caching
+  # ---------------------------------------------------------------------------
+  # THE BROKER LAYER (Air-Gapped Intermediary)
+  # ---------------------------------------------------------------------------
+  nats:
+    image: nats:alpine
+    container_name: datastorm_nats
     ports:
-      - "7474:7474" # HTTP Browser
-      - "7687:7687" # Bolt port (for Python connection)
-    volumes:
-      - neo4j_data:/data
-      - neo4j_logs:/logs
-      - neo4j_import:/var/lib/neo4j/import
+      - "4222:4222" # TCP Client Port (Python Engine)
+      - "8222:8222" # HTTP Monitoring
+      - "9222:9222" # WebSocket Port (Browser Dashboard)
+    # Enable JetStream (-js) and WebSockets (--config not used, passing flags strictly)
+    # Note: For simple WebSocket enable in CLI: --websocket_port 9222 cannot be mixed easily sometimes.
+    # Best practice: create a config file or use a robust command. 
+    # Current alpine image supports command flags.
+    command: >
+      -p 4222 
+      -m 8222 
+      --websocket_listen_address 0.0.0.0 
+      --websocket_port 9222 
+      --name datastorm-broker
+    networks:
+      - cosmic_ocean
     healthcheck:
-      test: [ "CMD", "cypher-shell", "-u", "neo4j", "-p", "datastorm2025", "MATCH () RETURN count(*) limit 1" ]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 30s
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/varz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
-  # PostgreSQL - Relational Database for FMCG Data Warehouse
+  # ---------------------------------------------------------------------------
+  # THE PERSISTENCE LAYER (Supabase Emulation + Vector Memory)
+  # ---------------------------------------------------------------------------
   postgres:
     image: postgres:16-alpine
     container_name: datastorm_postgres
@@ -33,37 +39,62 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: "Ducanh0405"
       POSTGRES_DB: fmcg_sales
-      PGDATA: /var/lib/postgresql/data/pgdata
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./scripts/sql:/docker-entrypoint-initdb.d # Init scripts
+    networks:
+      - cosmic_ocean
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U postgres -d fmcg_sales" ]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fmcg_sales"]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 10s
 
-  # pgAdmin - PostgreSQL Web Admin Interface
-  pgadmin:
-    image: dpage/pgadmin4:latest
-    container_name: datastorm_pgadmin
-    environment:
-      PGADMIN_DEFAULT_EMAIL: admin@datastorm.local
-      PGADMIN_DEFAULT_PASSWORD: datastorm2025
-      PGADMIN_CONFIG_SERVER_MODE: 'False'
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: datastorm_qdrant
     ports:
-      - "5050:80"
+      - "6333:6333" # REST API
     volumes:
-      - pgadmin_data:/var/lib/pgadmin
+      - qdrant_data:/qdrant/storage
+    networks:
+      - cosmic_ocean
+    environment:
+      QDRANT__SERVICE__ENABLE_TLS: "false"
+
+  # ---------------------------------------------------------------------------
+  # THE CORE ENGINE (Physics / Business Logic)
+  # ---------------------------------------------------------------------------
+  python_core:
+    build: .
+    container_name: datastorm_engine
     depends_on:
-      - postgres
+      nats:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      - NATS_URL=nats://nats:4222
+      - POSTGRES_URL=postgresql://postgres:Ducanh0405@postgres:5432/fmcg_sales
+      - QDRANT_URL=http://qdrant:6333
+      - ENVIRONMENT=production
+    networks:
+      - cosmic_ocean
+    volumes:
+      - ./src:/app/src # Hot-reload for dev
+      - ./logs:/app/logs
+
+  # ---------------------------------------------------------------------------
+  # THE FRONTEND (Run locally via npm run dev, but linked via network)
+  # ---------------------------------------------------------------------------
+  # Note: Frontend connects to NATS at localhost:9222 (WebSocket) 
+  # and API at localhost:8000 (if FastAPI is running).
+
+networks:
+  cosmic_ocean:
+    driver: bridge
 
 volumes:
-  neo4j_data:
-  neo4j_logs:
-  neo4j_import:
   postgres_data:
-  pgadmin_data:
+  qdrant_data:

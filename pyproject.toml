@@ -38,6 +38,10 @@ dependencies = [
     "pydantic>=2.0.0",       # Enterprise Data Validation
     "fastapi>=0.100.0",      # API backend cho Dashboard
     "uvicorn>=0.23.0",       # Server cho FastAPI
+    "nats-py>=2.7.0",        # High-performance NATS Client
+    "protobuf>=4.25.0",      # Google Protocol Buffers
+    "qdrant-client>=1.7.0",  # Vector Database Client
+    "tenacity>=8.2.0",       # Retry logic for robustness
 ]
 
 [project.optional-dependencies]
