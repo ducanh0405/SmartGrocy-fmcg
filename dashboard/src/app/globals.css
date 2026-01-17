@@ -3,32 +3,44 @@
 @tailwind utilities;
 
 :root {
-  --foreground-rgb: 0, 0, 0;
-  --background-rgb: 245, 245, 245;
+  --foreground-rgb: 248, 250, 252;
+  --background-rgb: 2, 6, 23;
 }
 
 body {
-  color: rgb(var(--foreground-rgb));
-  background: rgb(var(--background-rgb));
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  @apply bg-background text-text-primary antialiased selection:bg-primary selection:text-white;
 }
 
+/* Glassmorphism Utilities */
+.glass-panel {
+  @apply bg-surface/50 backdrop-blur-md border border-border shadow-2xl;
+}
+
+.glass-card {
+  @apply bg-surface/40 backdrop-blur-sm border border-border/50 shadow-lg rounded-2xl transition-all duration-300 hover:bg-surface/60 hover:border-primary/30;
+}
+
+/* Bento Grid Utilities */
+.bento-grid {
+  @apply grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6 auto-rows-[minmax(180px,auto)];
+}
+
+/* Legacy overrides for instant re-skin */
 .card {
-  @apply bg-white rounded-xl shadow-md p-6 transition-shadow hover:shadow-lg;
-}
-
-.kpi-value {
-  @apply text-4xl font-bold text-gray-900;
-}
-
-.kpi-label {
-  @apply text-sm text-gray-500 mt-1;
+  @apply glass-card p-6;
 }
 
 .section-title {
-  @apply text-xl font-semibold text-gray-800 mb-4;
+  @apply text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-indigo-400 mb-6 uppercase tracking-wider text-sm;
 }
 
-.badge-critical { @apply bg-red-100 text-red-800 px-3 py-1 rounded-full text-xs font-medium; }
-.badge-warning { @apply bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-xs font-medium; }
-.badge-success { @apply bg-green-100 text-green-800 px-3 py-1 rounded-full text-xs font-medium; }
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  @apply bg-background;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-border rounded-full hover:bg-slate-600;
+}

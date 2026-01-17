@@ -1,4 +1,5 @@
 ﻿'use client';
+import { motion } from 'framer-motion';
 
 interface KPIData {
   totalRevenue: number;
@@ -16,47 +17,58 @@ export function KPICards({ data }: { data: KPIData }) {
 
   const kpis = [
     { 
-      label: 'Total Revenue', 
+      label: 'TOTAL REVENUE', 
       value: formatCurrency(data.totalRevenue), 
-      icon: '',
-      color: 'text-blue-600',
-      bg: 'bg-blue-50'
+      icon: '💰',
+      gradient: 'from-blue-500/20 to-cyan-500/20',
+      text: 'text-blue-400'
     },
     { 
-      label: 'Active Alerts', 
+      label: 'ACTIVE ALERTS', 
       value: data.activeAlerts.toString(), 
-      icon: '',
-      color: 'text-red-600',
-      bg: 'bg-red-50'
+      icon: '⚠️',
+      gradient: 'from-amber-500/20 to-orange-500/20',
+      text: 'text-amber-400'
     },
     { 
-      label: 'Growth Rate', 
+      label: 'GROWTH RATE', 
       value: '+' + data.growthRate + '%', 
-      icon: '',
-      color: 'text-green-600',
-      bg: 'bg-green-50'
+      icon: '📈',
+      gradient: 'from-emerald-500/20 to-green-500/20',
+      text: 'text-emerald-400'
     },
     { 
-      label: 'Forecast Accuracy', 
+      label: 'FORECAST ACCURACY', 
       value: data.accuracy + '%', 
-      icon: '',
-      color: 'text-purple-600',
-      bg: 'bg-purple-50'
+      icon: '🎯',
+      gradient: 'from-purple-500/20 to-pink-500/20',
+      text: 'text-purple-400'
     },
   ];
 
   return (
-    <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'>
+    <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6'>
       {kpis.map((kpi, idx) => (
-        <div key={idx} className='card flex items-start gap-4'>
-          <div className={'w-12 h-12 rounded-lg flex items-center justify-center text-2xl ' + kpi.bg}>
-            {kpi.icon}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: idx * 0.1 }}
+          key={idx}
+          className="glass-card p-6 relative overflow-hidden group border border-slate-800/60"
+        >
+          {/* Hover Glow Background */}
+          <div className={`absolute inset-0 bg-gradient-to-br ${kpi.gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-500`} />
+          
+          <div className="relative z-10">
+            <div className="flex justify-between items-start mb-4">
+              <span className={`text-xs font-bold tracking-widest text-text-muted`}>{kpi.label}</span>
+              <span className="text-2xl opacity-80 group-hover:scale-110 transition-transform duration-300">{kpi.icon}</span>
+            </div>
+            <div className={`text-3xl font-bold tracking-tight ${kpi.text} drop-shadow-sm`}>
+              {kpi.value}
+            </div>
           </div>
-          <div>
-            <div className={'text-3xl font-bold ' + kpi.color}>{kpi.value}</div>
-            <div className='text-sm text-gray-500'>{kpi.label}</div>
-          </div>
-        </div>
+        </motion.div>
       ))}
     </div>
   );

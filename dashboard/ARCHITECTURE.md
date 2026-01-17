@@ -1,6 +1,6 @@
 # 🏗️ DataStorm Dashboard - Cấu Trúc & Workflow
 
-**Version**: 1.0 | **Port**: 3001 | **URL**: http://localhost:3001
+**Version**: 1.0 | **Port**: 3001 | **URL**: http://localhost:3000
 
 ---
 
@@ -78,7 +78,7 @@ dashboard/
 ```
 User Opens Browser
     ↓
-Navigate to: http://localhost:3001
+Navigate to: http://localhost:3000
     ↓
 Next.js Renders layout.tsx
     ↓
@@ -245,7 +245,7 @@ npm install
 npm run dev
 
 # 3. Open browser
-http://localhost:3001
+http://localhost:3000
 ```
 
 **Development**: Code changes → Hot reload → Instant preview  

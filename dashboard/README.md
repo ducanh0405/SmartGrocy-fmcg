@@ -82,7 +82,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_key
 npm run dev
 
 # 4. Open browser
-# http://localhost:2820
+# http://localhost:3000
 ```
 
 ---
@@ -324,7 +324,7 @@ vercel --prod
 docker build -t smart-grocy-dashboard .
 
 # Run container
-docker run -p 2820:2820 smart-grocy-dashboard
+docker run -p 3000:3000 smart-grocy-dashboard
 ```
 
 ---
@@ -449,7 +449,7 @@ MIT License - see [LICENSE](../LICENSE) for details
 
 - **Main Project**: [Smart Grocy](https://github.com/ducanh0405/datastorm)
 - **Documentation**: [Docs](../docs/)
-- **Dashboard Live**: http://localhost:2820
+- **Dashboard Live**: http://localhost:3000
 
 ---
 
