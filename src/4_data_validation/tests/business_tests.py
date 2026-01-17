@@ -167,7 +167,7 @@ class BusinessLogicTests(BaseTestCategory):
                             corr = abs(self.df[price_col].corr(sales))
                             if corr > 0.3:
                                 strong_price_corr += 1
-                        except:
+                        except Exception:
                             pass
 
                 if strong_price_corr == 0 and len(price_cols) > 0:
@@ -193,7 +193,7 @@ class BusinessLogicTests(BaseTestCategory):
                                         f"Promotional impact too small in {promo_col}"
                                     )
                                 break
-                        except:
+                        except Exception:
                             pass
 
             # Check seasonal patterns

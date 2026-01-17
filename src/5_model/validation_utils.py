@@ -447,7 +447,7 @@ def compute_segment_metrics(
         # R²
         try:
             r2 = r2_score(y_t, y_p)
-        except:
+        except Exception:
             r2 = 0.0
 
         # Coverage

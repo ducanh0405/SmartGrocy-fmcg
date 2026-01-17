@@ -274,7 +274,7 @@ class OptimizedBaseWorkstream:
                 self.performance_config["use_gpu"] = True
                 self._log(" Intel integrated GPU detected")
                 return
-        except:
+        except Exception:
             pass
 
         self.performance_config["use_gpu"] = False

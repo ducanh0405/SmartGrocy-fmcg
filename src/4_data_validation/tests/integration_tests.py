@@ -146,7 +146,7 @@ class IntegrationTests(BaseTestCategory):
                         if best_diff is None or diff < best_diff:
                             best_diff = diff
                             best_predictions = preds
-                    except:
+                    except Exception:
                         continue
 
                 if best_predictions is not None:

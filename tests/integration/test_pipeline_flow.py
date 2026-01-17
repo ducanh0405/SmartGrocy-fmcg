@@ -88,14 +88,14 @@ class TestPipelineFlow:
             'gross_sales': mock_inventory_data['annual_demand'] * mock_inventory_data['unit_cost'],
         })
         
-        abc_result = abc_analyzer.analyze(sales_data)
+        classification_df, _ = abc_analyzer.analyze(sales_data)
         
         # Step 2: EOQ Optimization (for A-class items)
         eoq_optimizer = EOQOptimizer()
         eoq_result = eoq_optimizer.optimize_batch(mock_inventory_data)
         
         # Verify SKU IDs are consistent
-        abc_skus = set(abc_result['sku_id'].tolist())
+        abc_skus = set(classification_df['sku_id'].tolist())
         eoq_skus = set(eoq_result['sku_id'].tolist())
         
         assert abc_skus == eoq_skus, "SKU IDs should be consistent across modules"
@@ -127,7 +127,10 @@ class TestPipelineFlow:
         
         project_root = Path(__file__).resolve().parent.parent.parent
         src_path = project_root / "src"
-        ws1_path = src_path / "3_feature_enrichment" / "WS1.py"
+        ws1_path = src_path / "3_feature_enrichment" / "ws1_temporal.py"
+        
+        import sys
+        sys.path.append(str(ws1_path.parent))
         
         spec = importlib.util.spec_from_file_location("WS1", ws1_path)
         module = importlib.util.module_from_spec(spec)
@@ -167,7 +170,7 @@ class TestDataPipelineIntegrity:
         
         project_root = Path(__file__).resolve().parent.parent.parent
         src_path = project_root / "src"
-        ws1_path = src_path / "3_feature_enrichment" / "WS1.py"
+        ws1_path = src_path / "3_feature_enrichment" / "ws1_temporal.py"
         
         spec = importlib.util.spec_from_file_location("WS1", ws1_path)
         module = importlib.util.module_from_spec(spec)

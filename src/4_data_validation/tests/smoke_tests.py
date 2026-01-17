@@ -119,7 +119,7 @@ class SmokeTests(BaseTestCategory):
             if "date" in df.columns and df["date"].dtype == "object":
                 try:
                     df["date"] = pd.to_datetime(df["date"])
-                except:
+                except Exception:
                     pass
 
             gc.collect()
