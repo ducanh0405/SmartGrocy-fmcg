@@ -8,8 +8,8 @@ like Tết peaks while removing genuine data errors.
 import logging
 from typing import Optional, Tuple
 
-import pandas as pd
 import numpy as np
+import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -146,7 +146,7 @@ class ContextualOutlierDetector:
                 )
 
                 # Apply group filter
-                for col, val in zip(group_cols, group_values if isinstance(group_values, tuple) else [group_values]):
+                for col, val in zip(group_cols, group_values if isinstance(group_values, tuple) else [group_values], strict=False):
                     last_year_mask &= df[col] == val
 
                 last_year_values = df.loc[last_year_mask, target_col]

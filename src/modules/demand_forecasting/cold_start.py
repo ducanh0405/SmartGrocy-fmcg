@@ -135,7 +135,7 @@ class ColdStartEstimator:
             
             self.logger.info("  Category+Brand priors: %d combinations", len(self.priors["cat_brand"]))
         else:
-            self.logger.warning(f"  Columns for Level 1 not found, skipping")
+            self.logger.warning("  Columns for Level 1 not found, skipping")
 
         self.fitted = True
         self.logger.info("[ColdStartEstimator] Fitting complete")

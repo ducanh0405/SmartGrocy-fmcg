@@ -11,7 +11,7 @@ Coordinates all modules with real data flow:
 
 import time
 from datetime import datetime
-from typing import Dict, Any
+from typing import Any, Dict
 
 import schedule
 
@@ -66,7 +66,6 @@ def _extract_real_summary(
     
     # Find highest risk SKU
     risk_sku = "N/A"
-    risk_prob = 0.0
     for store_orders in inventory_orders.values():
         for order in store_orders:
             # Check if this has risk info
