@@ -18,21 +18,21 @@ import {
 interface ChartDataPoint {
   month: string;
   sales: number | null;
-  forecast: number;
-  forecastLow?: number;
-  forecastHigh?: number;
+  q50: number; // Median forecast
+  q5?: number; // 5th percentile (lower bound of 90% CI)
+  q95?: number; // 95th percentile (upper bound of 90% CI)
   isFuture?: boolean;
 }
 
 // Fallback mock data for development
 const fallbackSalesData: ChartDataPoint[] = [
-  { month: 'Nov', sales: 45000, forecast: 42000, isFuture: false },
-  { month: 'Dec', sales: 52000, forecast: 48000, isFuture: false },
-  { month: 'Jan', sales: 48000, forecast: 50000, isFuture: false }, // Current month
-  { month: 'Feb', sales: null, forecast: 55000, forecastLow: 48000, forecastHigh: 62000, isFuture: true },
-  { month: 'Mar', sales: null, forecast: 58000, forecastLow: 50000, forecastHigh: 66000, isFuture: true },
-  { month: 'Apr', sales: null, forecast: 62000, forecastLow: 54000, forecastHigh: 70000, isFuture: true },
-  { month: 'May', sales: null, forecast: 68000, forecastLow: 58000, forecastHigh: 78000, isFuture: true },
+  { month: 'Nov', sales: 45000, q50: 42000, isFuture: false },
+  { month: 'Dec', sales: 52000, q50: 48000, isFuture: false },
+  { month: 'Jan', sales: 48000, q50: 50000, isFuture: false }, // Current month
+  { month: 'Feb', sales: null, q50: 55000, q5: 48000, q95: 62000, isFuture: true },
+  { month: 'Mar', sales: null, q50: 58000, q5: 50000, q95: 66000, isFuture: true },
+  { month: 'Apr', sales: null, q50: 62000, q5: 54000, q95: 70000, isFuture: true },
+  { month: 'May', sales: null, q50: 68000, q5: 58000, q95: 78000, isFuture: true },
 ];
 
 const formatCurrency = (value: number): string => {
@@ -50,13 +50,13 @@ const formatNumber = (value: number): string => {
 
 const generateSalesData = (baseValue: number) => {
   return [
-    { month: 'Nov', sales: Math.round(baseValue * 0.95), forecast: Math.round(baseValue * 0.92), isFuture: false },
-    { month: 'Dec', sales: Math.round(baseValue * 1.15), forecast: Math.round(baseValue * 1.10), isFuture: false },
-    { month: 'Jan', sales: Math.round(baseValue * 0.85), forecast: Math.round(baseValue * 0.88), isFuture: false },
-    { month: 'Feb', sales: null, forecast: Math.round(baseValue * 0.95), forecastLow: Math.round(baseValue * 0.85), forecastHigh: Math.round(baseValue * 1.05), isFuture: true },
-    { month: 'Mar', sales: null, forecast: Math.round(baseValue * 1.02), forecastLow: Math.round(baseValue * 0.90), forecastHigh: Math.round(baseValue * 1.14), isFuture: true },
-    { month: 'Apr', sales: null, forecast: Math.round(baseValue * 1.08), forecastLow: Math.round(baseValue * 0.95), forecastHigh: Math.round(baseValue * 1.21), isFuture: true },
-    { month: 'May', sales: null, forecast: Math.round(baseValue * 1.12), forecastLow: Math.round(baseValue * 0.98), forecastHigh: Math.round(baseValue * 1.26), isFuture: true },
+    { month: 'Nov', sales: Math.round(baseValue * 0.95), q50: Math.round(baseValue * 0.92), isFuture: false },
+    { month: 'Dec', sales: Math.round(baseValue * 1.15), q50: Math.round(baseValue * 1.10), isFuture: false },
+    { month: 'Jan', sales: Math.round(baseValue * 0.85), q50: Math.round(baseValue * 0.88), isFuture: false },
+    { month: 'Feb', sales: null, q50: Math.round(baseValue * 0.95), q5: Math.round(baseValue * 0.85), q95: Math.round(baseValue * 1.05), isFuture: true },
+    { month: 'Mar', sales: null, q50: Math.round(baseValue * 1.02), q5: Math.round(baseValue * 0.90), q95: Math.round(baseValue * 1.14), isFuture: true },
+    { month: 'Apr', sales: null, q50: Math.round(baseValue * 1.08), q5: Math.round(baseValue * 0.95), q95: Math.round(baseValue * 1.21), isFuture: true },
+    { month: 'May', sales: null, q50: Math.round(baseValue * 1.12), q5: Math.round(baseValue * 0.98), q95: Math.round(baseValue * 1.26), isFuture: true },
   ];
 };
 
@@ -298,11 +298,11 @@ export function ExecutiveDashboard() {
             </div>
             <div className="flex items-center gap-2">
               <div className="w-4 h-0.5 bg-[#22c55e]" style={{ borderTop: '3px dashed #22c55e' }}></div>
-              <span className="text-sm text-gray-600 dark:text-gray-300">Forecast</span>
+              <span className="text-sm text-gray-600 dark:text-gray-300">q50 (Median)</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-4 h-3 bg-green-100 dark:bg-green-900/30 rounded"></div>
-              <span className="text-sm text-gray-600 dark:text-gray-300">Confidence Band</span>
+              <span className="text-sm text-gray-600 dark:text-gray-300">90% CI (q5–q95)</span>
             </div>
           </div>
         </div>
@@ -335,33 +335,54 @@ export function ExecutiveDashboard() {
             />
             <YAxis stroke="#888888" style={{ fontSize: 12 }} tickFormatter={(value) => formatCurrency(value)} />
             <Tooltip
-              contentStyle={{ backgroundColor: 'var(--tooltip-bg, #fff)', borderColor: '#eee' }}
+              contentStyle={{ backgroundColor: 'var(--tooltip-bg, #fff)', borderColor: '#eee', borderRadius: '8px', padding: '12px' }}
               itemStyle={{ color: '#333' }}
-              formatter={(value: any, name: any) => {
+              formatter={(value: any, name: any, props: any) => {
                 if (value === null) return ['-', name];
-                return [formatCurrency(value), name === 'sales' ? 'Actual' : name === 'forecast' ? 'Forecast' : name];
+                const labelMap: Record<string, string> = {
+                  sales: 'Actual Sales',
+                  q50: 'Forecast (Median)',
+                  q5: 'Lower Bound (q5)',
+                  q95: 'Upper Bound (q95)'
+                };
+                return [formatCurrency(value), labelMap[name] || name];
               }}
               labelFormatter={(label) => {
                 const dataPoint = salesData.find(d => d.month === label);
-                return dataPoint?.isFuture ? `${label} (Predicted)` : label;
+                if (dataPoint?.isFuture) {
+                  return `${label} (Predicted)\n90% Confidence Interval (±10% error tolerance)`;
+                }
+                return label;
               }}
             />
+            {/* Confidence Band: Area between q5 and q95 (90% CI) */}
             <Area
               type="monotone"
-              dataKey="forecastHigh"
+              dataKey="q95"
               stroke="none"
               fill="url(#colorForecast)"
               fillOpacity={1}
+              name="q95"
             />
             <Area
               type="monotone"
-              dataKey="forecast"
+              dataKey="q5"
+              stroke="none"
+              fill="#fff"
+              fillOpacity={1}
+              name="q5"
+            />
+            {/* Forecast line: q50 (median) - dashed blue/green line */}
+            <Area
+              type="monotone"
+              dataKey="q50"
               stroke="#22c55e"
-              strokeWidth={4}
+              strokeWidth={3}
               fill="none"
               strokeDasharray="8 4"
               dot={{ fill: '#22c55e', strokeWidth: 2, r: 5 }}
               activeDot={{ r: 8, fill: '#22c55e' }}
+              name="q50"
             />
             <Area
               type="monotone"
@@ -376,7 +397,7 @@ export function ExecutiveDashboard() {
           </AreaChart>
         </ResponsiveContainer>
         <div className="mt-2 text-xs text-gray-400 text-right">
-          * Future months - AI predicted values with confidence intervals
+          * Future months - AI predicted values with 90% Confidence Interval (q5–q95, ±10% error tolerance)
         </div>
       </div>
 
