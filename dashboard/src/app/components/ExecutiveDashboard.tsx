@@ -1,39 +1,32 @@
 import { useState, useEffect } from 'react';
-import { TrendingUp, DollarSign, Package, ShoppingCart, AlertTriangle, RefreshCw, Info } from 'lucide-react';
+import { DollarSign, Package, ShoppingCart, AlertTriangle, RefreshCw, Info } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useDashboard } from '@/context/DashboardContext';
 import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/app/components/ui/tooltip';
 import {
   loadInventoryRecommendations,
   loadPricingRecommendations,
+  loadDemandForecasts,
   computeKPIs,
   getTopAlerts,
   type InventoryData,
   type PricingData,
   type KPIData,
   type DashboardAlert,
+  type DemandForecastData,
 } from '@/services';
 
-// Type for chart data with optional future forecasts
-interface ChartDataPoint {
-  month: string;
-  sales: number | null;
+// Type for daily forecast chart data
+interface DailyForecastPoint {
+  date: string;
+  displayDate: string;
   q50: number; // Median forecast
-  q5?: number; // 5th percentile (lower bound of 90% CI)
-  q95?: number; // 95th percentile (upper bound of 90% CI)
-  isFuture?: boolean;
+  q5: number; // 5th percentile (lower bound of 90% CI)
+  q95: number; // 95th percentile (upper bound of 90% CI)
 }
 
 // Fallback mock data for development
-const fallbackSalesData: ChartDataPoint[] = [
-  { month: 'Nov', sales: 45000, q50: 42000, isFuture: false },
-  { month: 'Dec', sales: 52000, q50: 48000, isFuture: false },
-  { month: 'Jan', sales: 48000, q50: 50000, isFuture: false }, // Current month
-  { month: 'Feb', sales: null, q50: 55000, q5: 48000, q95: 62000, isFuture: true },
-  { month: 'Mar', sales: null, q50: 58000, q5: 50000, q95: 66000, isFuture: true },
-  { month: 'Apr', sales: null, q50: 62000, q5: 54000, q95: 70000, isFuture: true },
-  { month: 'May', sales: null, q50: 68000, q5: 58000, q95: 78000, isFuture: true },
-];
+const fallbackDailyData: DailyForecastPoint[] = [];
 
 const formatCurrency = (value: number): string => {
   if (value >= 1000000) {
@@ -48,16 +41,46 @@ const formatNumber = (value: number): string => {
   return value.toLocaleString();
 };
 
-const generateSalesData = (baseValue: number) => {
-  return [
-    { month: 'Nov', sales: Math.round(baseValue * 0.95), q50: Math.round(baseValue * 0.92), isFuture: false },
-    { month: 'Dec', sales: Math.round(baseValue * 1.15), q50: Math.round(baseValue * 1.10), isFuture: false },
-    { month: 'Jan', sales: Math.round(baseValue * 0.85), q50: Math.round(baseValue * 0.88), isFuture: false },
-    { month: 'Feb', sales: null, q50: Math.round(baseValue * 0.95), q5: Math.round(baseValue * 0.85), q95: Math.round(baseValue * 1.05), isFuture: true },
-    { month: 'Mar', sales: null, q50: Math.round(baseValue * 1.02), q5: Math.round(baseValue * 0.90), q95: Math.round(baseValue * 1.14), isFuture: true },
-    { month: 'Apr', sales: null, q50: Math.round(baseValue * 1.08), q5: Math.round(baseValue * 0.95), q95: Math.round(baseValue * 1.21), isFuture: true },
-    { month: 'May', sales: null, q50: Math.round(baseValue * 1.12), q5: Math.round(baseValue * 0.98), q95: Math.round(baseValue * 1.26), isFuture: true },
-  ];
+// Aggregate daily forecasts from raw data
+const aggregateDailyForecasts = (
+  forecasts: DemandForecastData,
+  storeId?: string,
+  limit = 30 // Show last 30 days by default
+): DailyForecastPoint[] => {
+  // Group by date and aggregate across SKUs
+  const dailyMap = new Map<string, { q50: number; q5: number; q95: number; count: number }>();
+
+  forecasts.predictions
+    .filter(p => !storeId || storeId === 'All Locations' || p.store_id === storeId)
+    .forEach(p => {
+      const dateKey = p.date.split(' ')[0]; // Get just the date part
+      const existing = dailyMap.get(dateKey) || { q50: 0, q5: 0, q95: 0, count: 0 };
+
+      existing.q50 += p.q_50;
+      // Approximate q5 and q95 from q_02 and q_98
+      // q5 ≈ q_02 + (q_50 - q_02) * 0.3
+      // q95 ≈ q_50 + (q_98 - q_50) * 0.7
+      existing.q5 += p.q_02 + (p.q_50 - p.q_02) * 0.15;
+      existing.q95 += p.q_50 + (p.q_98 - p.q_50) * 0.85;
+      existing.count += 1;
+
+      dailyMap.set(dateKey, existing);
+    });
+
+  return Array.from(dailyMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-limit)
+    .map(([date, data]) => {
+      const d = new Date(date);
+      const displayDate = `${d.getMonth() + 1}/${d.getDate()}`;
+      return {
+        date,
+        displayDate,
+        q50: Math.round(data.q50),
+        q5: Math.round(data.q5),
+        q95: Math.round(data.q95),
+      };
+    });
 };
 
 export function ExecutiveDashboard() {
@@ -67,10 +90,10 @@ export function ExecutiveDashboard() {
   const [lastUpdated, setLastUpdated] = useState<string>('Loading...');
 
   // Data states
-  const [rawData, setRawData] = useState<{ inventory: InventoryData, pricing: PricingData } | null>(null);
+  const [rawData, setRawData] = useState<{ inventory: InventoryData, pricing: PricingData, forecasts: DemandForecastData } | null>(null);
   const [kpis, setKpis] = useState<KPIData | null>(null);
   const [alerts, setAlerts] = useState<DashboardAlert[]>([]);
-  const [salesData, setSalesData] = useState(fallbackSalesData);
+  const [dailyForecasts, setDailyForecasts] = useState<DailyForecastPoint[]>(fallbackDailyData);
 
   const loadData = async () => {
     setLoading(true);
@@ -78,12 +101,13 @@ export function ExecutiveDashboard() {
 
     try {
       // Load data in parallel
-      const [inventoryData, pricingData]: [InventoryData, PricingData] = await Promise.all([
+      const [inventoryData, pricingData, forecastsData]: [InventoryData, PricingData, DemandForecastData] = await Promise.all([
         loadInventoryRecommendations(),
         loadPricingRecommendations(),
+        loadDemandForecasts(),
       ]);
 
-      const data = { inventory: inventoryData, pricing: pricingData };
+      const data = { inventory: inventoryData, pricing: pricingData, forecasts: forecastsData };
       setRawData(data);
       updateDashboard(data, selectedStore);
       // Force current date to ensure consistency with other pages
@@ -106,8 +130,8 @@ export function ExecutiveDashboard() {
     }
   };
 
-  const updateDashboard = (data: { inventory: InventoryData, pricing: PricingData }, store: string) => {
-    const { inventory, pricing } = data;
+  const updateDashboard = (data: { inventory: InventoryData, pricing: PricingData, forecasts: DemandForecastData }, store: string) => {
+    const { inventory, pricing, forecasts } = data;
 
     const filteredInventory = {
       ...inventory,
@@ -131,16 +155,9 @@ export function ExecutiveDashboard() {
 
     setLastUpdated(inventory.generated_date || new Date().toISOString().split('T')[0]);
 
-    const inventoryValue = filteredInventory.recommendations.reduce(
-      (sum, r) => sum + (r.current_stock * 50),
-      0
-    );
-
-    // Create base monthly value
-    const baseValue = (inventoryValue / 4) || 50000; // Fallback if inventory is empty
-
-    const genSalesData = generateSalesData(baseValue);
-    setSalesData(genSalesData);
+    // Aggregate daily forecasts
+    const dailyData = aggregateDailyForecasts(forecasts, store, 30);
+    setDailyForecasts(dailyData);
   };
 
   useEffect(() => {
@@ -284,18 +301,14 @@ export function ExecutiveDashboard() {
         )}
       </div>
 
-      {/* Main Chart */}
+      {/* Main Chart - Daily Forecast */}
       <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-[0px_4px_20px_rgba(0,0,0,0.05)]">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Demand Forecast</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Historical + Next 4 Months Prediction</p>
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Daily Demand Forecast</h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Last 30 Days - Aggregated across all SKUs</p>
           </div>
           <div className="flex items-center gap-6">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-[#4318FF]"></div>
-              <span className="text-sm text-gray-600 dark:text-gray-300">Actual Sales</span>
-            </div>
             <div className="flex items-center gap-2">
               <div className="w-4 h-0.5 bg-[#22c55e]" style={{ borderTop: '3px dashed #22c55e' }}></div>
               <span className="text-sm text-gray-600 dark:text-gray-300">q50 (Median)</span>
@@ -307,7 +320,7 @@ export function ExecutiveDashboard() {
           </div>
         </div>
         <ResponsiveContainer width="100%" height={320}>
-          <AreaChart data={salesData}>
+          <AreaChart data={dailyForecasts}>
             <defs>
               <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#4318FF" stopOpacity={0.4} />
@@ -320,37 +333,29 @@ export function ExecutiveDashboard() {
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" className="dark:opacity-10" />
             <XAxis
-              dataKey="month"
+              dataKey="displayDate"
               stroke="#888888"
-              style={{ fontSize: 12 }}
-              tick={({ x, y, payload }) => {
-                const dataPoint = salesData.find(d => d.month === payload.value);
-                const isFuture = dataPoint?.isFuture;
-                return (
-                  <text x={x} y={y + 15} textAnchor="middle" fill={isFuture ? '#22c55e' : '#888888'} fontSize={12} fontWeight={isFuture ? 600 : 400}>
-                    {payload.value}{isFuture ? ' *' : ''}
-                  </text>
-                );
-              }}
+              style={{ fontSize: 11 }}
+              interval="preserveStartEnd"
+              tickMargin={8}
             />
             <YAxis stroke="#888888" style={{ fontSize: 12 }} tickFormatter={(value) => formatCurrency(value)} />
             <Tooltip
               contentStyle={{ backgroundColor: 'var(--tooltip-bg, #fff)', borderColor: '#eee', borderRadius: '8px', padding: '12px' }}
               itemStyle={{ color: '#333' }}
-              formatter={(value: any, name: any, props: any) => {
+              formatter={(value: number, name: string) => {
                 if (value === null) return ['-', name];
                 const labelMap: Record<string, string> = {
-                  sales: 'Actual Sales',
                   q50: 'Forecast (Median)',
                   q5: 'Lower Bound (q5)',
                   q95: 'Upper Bound (q95)'
                 };
                 return [formatCurrency(value), labelMap[name] || name];
               }}
-              labelFormatter={(label) => {
-                const dataPoint = salesData.find(d => d.month === label);
-                if (dataPoint?.isFuture) {
-                  return `${label} (Predicted)\n90% Confidence Interval (±10% error tolerance)`;
+              labelFormatter={(label: string, payload) => {
+                if (payload && payload[0]) {
+                  const date = payload[0].payload.date;
+                  return `${date}\n90% Confidence Interval (±10% error tolerance)`;
                 }
                 return label;
               }}
@@ -372,32 +377,22 @@ export function ExecutiveDashboard() {
               fillOpacity={1}
               name="q5"
             />
-            {/* Forecast line: q50 (median) - dashed blue/green line */}
+            {/* Forecast line: q50 (median) - dashed green line */}
             <Area
               type="monotone"
               dataKey="q50"
               stroke="#22c55e"
-              strokeWidth={3}
+              strokeWidth={2}
               fill="none"
-              strokeDasharray="8 4"
-              dot={{ fill: '#22c55e', strokeWidth: 2, r: 5 }}
-              activeDot={{ r: 8, fill: '#22c55e' }}
+              strokeDasharray="6 3"
+              dot={false}
+              activeDot={{ r: 6, fill: '#22c55e' }}
               name="q50"
-            />
-            <Area
-              type="monotone"
-              dataKey="sales"
-              stroke="#4318FF"
-              strokeWidth={3}
-              fillOpacity={1}
-              fill="url(#colorSales)"
-              dot={{ fill: '#4318FF', strokeWidth: 2, r: 4 }}
-              connectNulls={false}
             />
           </AreaChart>
         </ResponsiveContainer>
         <div className="mt-2 text-xs text-gray-400 text-right">
-          * Future months - AI predicted values with 90% Confidence Interval (q5–q95, ±10% error tolerance)
+          Daily forecast with 90% Confidence Interval (q5–q95, ±10% error tolerance)
         </div>
       </div>
 
